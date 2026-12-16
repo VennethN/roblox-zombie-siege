@@ -8,6 +8,7 @@ local Heroes = require(Shared.Config.Heroes)
 local Remotes = require(Shared.Remotes)
 local Util = require(Shared.Util)
 local GameState = require(script.Parent.GameState)
+local Shields = require(script.Parent.Shields)
 
 local PlayerService = {}
 
@@ -124,6 +125,7 @@ local function applyHero(player: Player, character: Model)
 		return
 	end
 	ctx.Assets.removeWeapons(character)
+	ctx.Assets.removeArmor(character)
 	local heroName = player:GetAttribute("Hero")
 	local hero = PlayerService.heroOf(player)
 	if not hero then
@@ -133,9 +135,12 @@ local function applyHero(player: Player, character: Model)
 	end
 	humanoid.MaxHealth = math.floor(hero.MaxHealth * ctx.Stats.get(player, "MaxHealth"))
 	humanoid.Health = humanoid.MaxHealth
-	humanoid.WalkSpeed = hero.WalkSpeed + ctx.Stats.get(player, "MoveSpeed")
+	Util.setWalkSpeed(humanoid, hero.WalkSpeed + ctx.Stats.get(player, "MoveSpeed"))
+	-- Heavy, grounded movement: no jumping in the match (Space dodges and sprints instead).
 	humanoid.UseJumpPower = true
-	humanoid.JumpPower = 50
+	humanoid.JumpPower = 0
+	Shields.setup(player, player, hero.MaxShield)
+	ctx.Assets.mountArmor(character, heroName)
 	character:SetAttribute("Hero", heroName)
 	character:SetAttribute("HoldAnim", hero.HoldAnim)
 	for _, weapon in hero.Weapons do
@@ -211,7 +216,7 @@ function PlayerService.refreshStats(player: Player)
 	humanoid.MaxHealth = math.floor(hero.MaxHealth * ctx.Stats.get(player, "MaxHealth"))
 	if not PlayerService.isDowned(player) then
 		humanoid.Health = math.max(1, humanoid.MaxHealth * fraction)
-		humanoid.WalkSpeed = hero.WalkSpeed + ctx.Stats.get(player, "MoveSpeed")
+		Util.setWalkSpeed(humanoid, hero.WalkSpeed + ctx.Stats.get(player, "MoveSpeed"))
 	end
 	local size = ctx.Combat.magazineSize(ctx.Combat.actorForPlayer(player))
 	if size then
@@ -243,8 +248,7 @@ function PlayerService.revive(player: Player, reviver: Player?, reviverName: str
 		prompt:Destroy()
 	end
 	local hero = PlayerService.heroOf(player)
-	humanoid.WalkSpeed = (if hero then hero.WalkSpeed else 16) + ctx.Stats.get(player, "MoveSpeed")
-	humanoid.JumpPower = 50
+	Util.setWalkSpeed(humanoid, (if hero then hero.WalkSpeed else 16) + ctx.Stats.get(player, "MoveSpeed"))
 	humanoid.Health = humanoid.MaxHealth * Config.ReviveHealthFraction
 	ctx.Combat.setInvulnerable(player, 1.5)
 	if reviver then
@@ -264,7 +268,7 @@ local function enterDowned(player: Player, character: Model, humanoid: Humanoid)
 	state.DownedToken += 1
 	local token = state.DownedToken
 	humanoid.Health = 1
-	humanoid.WalkSpeed = Config.DownedCrawlSpeed
+	Util.setWalkSpeed(humanoid, Config.DownedCrawlSpeed)
 	humanoid.UseJumpPower = true
 	humanoid.JumpPower = 0
 	player:SetAttribute("Downed", true)
@@ -334,17 +338,29 @@ function PlayerService.damage(player: Player, amount: number): number
 		return 0
 	end
 	amount *= multiplier
+	-- The shield takes the hit first.
+	local total = amount
+	amount = Shields.absorb(player, amount)
+	local root = Util.getRoot(character)
+	if amount <= 0 then
+		if root then
+			GameState.fx("ShieldHit", { Position = root.Position })
+		end
+		return total
+	end
 	amount = math.max(1, math.floor(amount + 0.5))
 	if humanoid.Health - amount <= 0 then
 		enterDowned(player, character, humanoid)
 	else
 		humanoid.Health -= amount
+		if amount >= Config.Movement.FlinchThreshold then
+			Remotes.get("Flinch"):FireClient(player)
+		end
 	end
-	local root = Util.getRoot(character)
 	if root then
 		GameState.fx("PlayerHit", { Position = root.Position, Amount = amount })
 	end
-	return amount
+	return total
 end
 
 ---------------------------------------------------------------------------------------------------

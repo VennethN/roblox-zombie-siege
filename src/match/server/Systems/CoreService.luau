@@ -20,9 +20,9 @@ function CoreService.placeModel()
 	if model then
 		model:Destroy()
 	end
-	model = ctx.Assets.placeProp("PowerCore", ctx.Map.CoreAnchor, ctx.Map.Folder)
-	local crystal = model and model:FindFirstChild("Crystal", true)
-	if crystal and crystal:IsA("BasePart") then
+	model = ctx.Assets.placeProp("ReactorDome", ctx.Map.CoreAnchor, ctx.Map.Folder)
+	local crystal = model and model:FindFirstChild("Glow", true)
+	if crystal and crystal:IsA("BasePart") and not crystal:FindFirstChildOfClass("PointLight") then
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(90, 220, 255)
 		light.Range = 30

@@ -75,7 +75,7 @@ Cards.List = {
 		Rarity = "Common",
 		Text = "+50% magazine size and 25% faster reloads",
 		Effects = { { Stat = "MagSize", Add = 0.5 }, { Stat = "ReloadSpeed", Add = 0.25 } },
-		Heroes = { "Gunslinger" },
+		Heroes = { "Commando" },
 	},
 	{ Id = "LongReach", Name = "Long Reach", Rarity = "Common", Text = "+20% melee reach", Effects = { { Stat = "MeleeReach", Add = 0.2 } }, Heroes = { "Vanguard", "Ravager" } },
 	{ Id = "QuickRecovery", Name = "Quick Recovery", Rarity = "Rare", Text = "-15% ability cooldowns", Effects = { { Stat = "Cooldown", Add = -0.15 } } },

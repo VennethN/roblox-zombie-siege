@@ -254,6 +254,34 @@ function AnimationController.adjustSpeed(model: Model, name: string, speed: numb
 	end
 end
 
+-- Freezes a model's animations for a moment (the "hit-stop" that makes melee hits feel heavy).
+function AnimationController.hitStop(model: Model, duration: number)
+	local state = states[model]
+	if not state then
+		return
+	end
+	local frozen: { [AnimationTrack]: number } = {}
+	for _, track in state.Tracks do
+		if track.IsPlaying then
+			frozen[track] = track.Speed
+			track:AdjustSpeed(0.03)
+		end
+	end
+	local records: { [any]: number } = {}
+	for _, record in state.Records do
+		records[record] = record.Speed
+		record.Speed *= 0.03
+	end
+	task.delay(duration, function()
+		for track, speed in frozen do
+			track:AdjustSpeed(speed)
+		end
+		for record, speed in records do
+			record.Speed = speed
+		end
+	end)
+end
+
 -- Plays on your own character, and asks the server to pass fallback animations on to other clients.
 function AnimationController.playOwn(name: string, options: PlayOptions?)
 	local character = LocalPlayer.Character

@@ -81,36 +81,45 @@ local function update()
 		local heroName = player:GetAttribute("Hero")
 		table.insert(lines, string.format("%s%s — %s", if playerReady then "✓ " else "", player.DisplayName, if heroName and heroName ~= "" then heroName else "choosing…"))
 	end
-	playersLabel.Text = string.format("Squad (%d/%d ready)\n", readyCount, #all) .. table.concat(lines, "\n")
+	playersLabel.Text = string.format("SQUAD  ·  %d/%d READY\n", readyCount, #all) .. table.concat(lines, "\n")
 	openButton.Visible = not isOpen and (phase == "Waiting" or phase == "Prep")
 end
 
 function HeroSelect.init()
 	gui = UIKit.screen("HeroSelect", 5)
-	root = UIKit.frame(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, Visible = false })
-	UIKit.label(root, "CHOOSE YOUR HERO", {
+	root = UIKit.frame(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(2, 8, 12), BackgroundTransparency = 0.25, Visible = false })
+	UIKit.label(root, "SELECT OPERATIVE", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 40),
-		Size = UDim2.fromOffset(700, 46),
-		TextSize = 40,
-		Font = Enum.Font.GothamBlack,
+		Position = UDim2.new(0.5, 0, 0, 34),
+		Size = UDim2.fromOffset(800, 44),
+		TextSize = 34,
+		Font = UIKit.Fonts.Title,
+		TextColor3 = UIKit.Colors.Text,
 	})
-	UIKit.label(root, "Defend the core for 10 waves, then make it to the extraction chopper.", {
+	UIKit.frame(root, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 80),
+		Size = UDim2.fromOffset(360, 2),
+		BackgroundColor3 = UIKit.Colors.Accent,
+		BackgroundTransparency = 0.2,
+	})
+	UIKit.label(root, "Hold the reactor for 10 waves, then reach the extraction chopper.", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 88),
 		Size = UDim2.fromOffset(700, 22),
-		TextSize = 16,
+		TextSize = 15,
 		TextColor3 = UIKit.Colors.Muted,
-		Font = Enum.Font.GothamMedium,
+		Font = UIKit.Fonts.Light,
 	})
 	cards = HeroCards.build(root, function(heroName)
 		Remotes.get("SelectHero"):FireServer(heroName)
 	end)
 	readyButton = UIKit.button(root, "READY", {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -70),
-		Size = UDim2.fromOffset(260, 52),
-		TextSize = 24,
+		Position = UDim2.new(0.5, 0, 1, -62),
+		Size = UDim2.fromOffset(240, 48),
+		TextSize = 18,
+		Font = UIKit.Fonts.Title,
 	}, function()
 		local ready = LocalPlayer:GetAttribute("Ready") == true
 		Remotes.get("SetReady"):FireServer(not ready)
@@ -124,49 +133,58 @@ function HeroSelect.init()
 		Size = UDim2.fromOffset(110, 38),
 		BackgroundColor3 = UIKit.Colors.PanelLight,
 		TextColor3 = UIKit.Colors.Text,
-		TextSize = 16,
+		TextSize = 14,
+		Font = UIKit.Fonts.Title,
 	}, function()
 		setOpen(false)
 	end)
 	botsButton = UIKit.button(root, "FILL EMPTY SLOTS WITH BOTS", {
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(0.5, -140, 1, -70),
-		Size = UDim2.fromOffset(330, 52),
-		TextSize = 16,
+		Position = UDim2.new(0.5, -132, 1, -62),
+		Size = UDim2.fromOffset(330, 48),
+		TextSize = 13,
+		Font = UIKit.Fonts.Title,
 		Visible = false,
 	}, function()
 		Remotes.get("SquadAction"):FireServer("ToggleBots")
 	end)
 	startButton = UIKit.button(root, "START MISSION", {
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0.5, 140, 1, -70),
-		Size = UDim2.fromOffset(220, 52),
-		TextSize = 20,
-		BackgroundColor3 = UIKit.Colors.Gold,
+		Position = UDim2.new(0.5, 132, 1, -62),
+		Size = UDim2.fromOffset(240, 48),
+		TextSize = 15,
+		Font = UIKit.Fonts.Title,
+		BackgroundColor3 = UIKit.Colors.Orange,
 		Visible = false,
 	}, function()
 		Remotes.get("SquadAction"):FireServer("Start")
 	end)
 	statusLabel = UIKit.label(root, "", {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -36),
-		Size = UDim2.fromOffset(700, 24),
-		TextSize = 15,
-		TextColor3 = UIKit.Colors.Muted,
-	})
-	playersLabel = UIKit.label(root, "", {
-		Position = UDim2.fromOffset(24, 24),
-		Size = UDim2.fromOffset(260, 140),
+		Position = UDim2.new(0.5, 0, 1, -28),
+		Size = UDim2.fromOffset(760, 24),
 		TextSize = 14,
+		TextColor3 = UIKit.Colors.Muted,
+		Font = UIKit.Fonts.Light,
+	})
+	local roster = UIKit.panel(root, {
+		Position = UDim2.fromOffset(24, 24),
+		Size = UDim2.fromOffset(270, 150),
+	})
+	playersLabel = UIKit.label(roster, "", {
+		Position = UDim2.fromOffset(12, 10),
+		Size = UDim2.new(1, -24, 1, -20),
+		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		Font = Enum.Font.GothamMedium,
+		Font = UIKit.Fonts.Light,
 	})
 	openButton = UIKit.button(gui, "HEROES (H)", {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 60),
-		Size = UDim2.fromOffset(130, 36),
-		TextSize = 15,
+		Position = UDim2.new(1, -16, 0, 16),
+		Size = UDim2.fromOffset(140, 34),
+		TextSize = 12,
+		Font = UIKit.Fonts.Title,
 	}, function()
 		setOpen(true)
 	end)

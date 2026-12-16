@@ -65,7 +65,7 @@ check(#animationFailures == 0, #animationFailures .. " animations failed to load
 GameState.setPhase("Wave")
 ctx.Bots.Paused = true
 local vanguard = ctx.Bots.add("Vanguard")
-local gunslinger = ctx.Bots.add("Gunslinger")
+local gunslinger = ctx.Bots.add("Commando")
 local ravager = ctx.Bots.add("Ravager")
 for index, bot in { vanguard, gunslinger, ravager } do
 	local height = (bot.Root :: BasePart).Position.Y
@@ -82,7 +82,7 @@ for _, bot in { vanguard, gunslinger, ravager } do
 	mounted[bot.HeroName] = count
 end
 report.weaponsMounted = mounted
-check(mounted.Vanguard == 1 and mounted.Gunslinger == 2 and mounted.Ravager == 2, "bots are missing weapons")
+check(mounted.Vanguard == 1 and mounted.Commando == 1 and mounted.Ravager == 2, "bots are missing weapons")
 
 -- Park a zombie in front of an actor and return it.
 local function zombieInFront(actor: any, distance: number, typeName: string?): any
@@ -101,12 +101,37 @@ task.wait(0.5)
 report.melee = { Swung = swung, Before = before, After = target.Humanoid.Health }
 check(swung and target.Humanoid.Health < before, "Vanguard's sword swing did no damage")
 
+-- Heavy attack costs stamina and hits harder.
+local heavyTarget = zombieInFront(vanguard, 4)
+local staminaBefore = ctx.Combat.stamina(vanguard.Actor)
+local heavyBefore = heavyTarget.Humanoid.Health
+task.wait(0.8)
+local heavied = ctx.Combat.heavy(vanguard.Actor)
+task.wait(0.8)
+report.heavy = { Used = heavied, Before = heavyBefore, After = heavyTarget.Humanoid.Health, StaminaBefore = staminaBefore, StaminaAfter = ctx.Combat.stamina(vanguard.Actor) }
+check(heavied and heavyTarget.Humanoid.Health < heavyBefore, "Vanguard's heavy attack did no damage")
+
+-- Dodge spends stamina and makes the bot briefly untouchable.
+task.wait(1.5)
+local dodgeStamina = ctx.Combat.stamina(ravager.Actor)
+local dodged = ctx.Combat.dodge(ravager.Actor)
+report.dodge = { Dodged = dodged, StaminaBefore = dodgeStamina, StaminaAfter = ctx.Combat.stamina(ravager.Actor), Immune = ctx.Combat.incomingMultiplier(ravager) == 0 }
+check(dodged and ctx.Combat.stamina(ravager.Actor) < dodgeStamina, "dodge did not spend stamina")
+
+-- Shields soak damage before health.
+task.wait(0.5)
+local shieldBefore = vanguard.Model:GetAttribute("Shield")
+local healthBefore = vanguard.Humanoid.Health
+ctx.Bots.damage(vanguard, 30)
+report.shield = { ShieldBefore = shieldBefore, ShieldAfter = vanguard.Model:GetAttribute("Shield"), HealthBefore = healthBefore, HealthAfter = vanguard.Humanoid.Health }
+check((shieldBefore or 0) > 0 and vanguard.Model:GetAttribute("Shield") < shieldBefore and vanguard.Humanoid.Health == healthBefore, "the shield did not absorb a hit")
+
 -- Gun hit.
 local shotTarget = zombieInFront(gunslinger, 18)
 local shotBefore = shotTarget.Humanoid.Health
 local fired = ctx.Combat.primary(gunslinger.Actor, shotTarget.Root.Position, nil)
 task.wait(0.2)
-report.gun = { Fired = fired, Before = shotBefore, After = shotTarget.Humanoid.Health, Ammo = gunslinger.Model:GetAttribute("Ammo") }
+report.gun = { Fired = fired, Before = shotBefore, After = shotTarget.Humanoid.Health, Ammo = gunslinger.Model:GetAttribute("Ammo"), MaxAmmo = gunslinger.Model:GetAttribute("MaxAmmo") }
 check(fired and shotTarget.Humanoid.Health < shotBefore, "Gunslinger's shot did no damage")
 
 -- Ability: Ravager whirlwind around a cluster.
@@ -150,10 +175,26 @@ report.botAI = aiResults
 -- Zombie hits a bot (AI runs on Heartbeat; the zombie is already in reach).
 local biter = zombieInFront(ravager, 3, "Brute")
 biter.Humanoid.WalkSpeed = 0
-local botBefore = ravager.Humanoid.Health
+local function toughness(bot: any): number
+	return bot.Humanoid.Health + (bot.Model:GetAttribute("Shield") or 0)
+end
+local botBefore = toughness(ravager)
 task.wait(4)
-report.zombieOnBot = { Before = botBefore, After = ravager.Humanoid.Health, Downed = ravager.Downed }
-check(ravager.Humanoid.Health < botBefore or ravager.Downed, "a zombie next to a bot never hurt it")
+report.zombieOnBot = { Before = botBefore, After = toughness(ravager), Downed = ravager.Downed }
+check(toughness(ravager) < botBefore or ravager.Downed, "a zombie next to a bot never hurt it (health + shield)")
+
+-- Auto turret on a pad.
+-- An owner that has "left the game", so kills don't try to pay coins to a fake player.
+local fakeOwner = { DisplayName = "Smoke test", UserId = 0, Parent = nil } :: any
+local pad = ctx.Map.Pads[1]
+local placed = ctx.Defenders.placeTurret(fakeOwner, pad, "Turret", require(ReplicatedStorage.Shared.Config.Defenders).Turret)
+local turretTarget = ctx.Zombies.spawn("Walker", 1, 1)
+turretTarget.Model:PivotTo(CFrame.new(pad.Position - pad.Facing * 12 + Vector3.new(0, 3, 0)))
+turretTarget.Humanoid.WalkSpeed = 0
+local turretBefore = turretTarget.Humanoid.Health
+task.wait(4)
+report.turret = { Placed = placed, Before = turretBefore, After = turretTarget.Humanoid.Health }
+check(placed and turretTarget.Humanoid.Health < turretBefore, "the auto turret did not shoot")
 
 -- Cards.
 ctx.Cards.offerAll(2)

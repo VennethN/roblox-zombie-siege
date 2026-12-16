@@ -2,7 +2,19 @@
 
 local Defenders = {}
 
-Defenders.Order = { "Rifleman", "Knight", "Medic" }
+Defenders.Order = { "Turret", "Rifleman", "Knight", "Medic" }
+
+Defenders.Turret = {
+	DisplayName = "Auto Turret",
+	Description = "Fast-firing sentry gun that tears through crowds. Medics can repair it.",
+	Cost = 175,
+	Health = 320,
+	Model = "AutoTurret", -- a prop instead of a character
+	Range = 70,
+	Damage = 11,
+	FireInterval = 0.14,
+	TurnRate = 240, -- degrees per second
+}
 
 Defenders.Rifleman = {
 	DisplayName = "Rifleman",

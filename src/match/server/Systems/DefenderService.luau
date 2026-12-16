@@ -22,6 +22,10 @@ export type Entry = {
 	Owner: Player?,
 	NextAction: number,
 	Dead: boolean,
+	-- Turrets: the parts that turn with the head, relative to the pivot, and the current yaw.
+	TurretParts: { { Part: BasePart, Offset: CFrame } }?,
+	Pivot: Vector3?,
+	Yaw: number?,
 }
 
 local ctx: any
@@ -100,7 +104,7 @@ function DefenderService.hire(player: Player, padId: number, typeName: string): 
 	local cfg = Defenders[typeName]
 	local pad = ctx.Map.Pads[padId]
 	local template = templates:FindFirstChild(typeName)
-	if not (cfg and pad and template and cfg.Cost) then
+	if not (cfg and pad and (template or cfg.Model) and cfg.Cost) then
 		return false, nil
 	end
 	if pad.Defender then
@@ -115,6 +119,9 @@ function DefenderService.hire(player: Player, padId: number, typeName: string): 
 		return false, "Not enough coins."
 	end
 
+	if cfg.Model then
+		return DefenderService.placeTurret(player, pad, typeName, cfg)
+	end
 	local model = (template :: Model):Clone()
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local npcRoot = model:FindFirstChild("HumanoidRootPart") :: BasePart
@@ -151,12 +158,79 @@ function DefenderService.hire(player: Player, padId: number, typeName: string): 
 	return true, nil
 end
 
+local function baseName(name: string): string
+	return (string.gsub(name, "[%._]%d+$", ""))
+end
+
+-- Turrets are props, not characters: a Humanoid inside the model just stores (and shows) their health.
+function DefenderService.placeTurret(player: Player, pad: any, typeName: string, cfg: any): (boolean, string?)
+	local folder = workspace:FindFirstChild("Defenders")
+	local position = pad.Position + Vector3.new(0, 0.5, 0)
+	local facing = CFrame.lookAt(position, position + pad.Facing)
+	local model = ctx.Assets.placeProp(cfg.Model, facing, folder :: Instance)
+	model.Name = cfg.DisplayName
+	local base: BasePart? = nil
+	local pivot: Vector3? = nil
+	local rotating: { { Part: BasePart, Offset: CFrame } } = {}
+	for _, inst in model:GetDescendants() do
+		if inst:IsA("Attachment") and inst.Name == "Pivot" then
+			pivot = inst.WorldPosition
+		end
+	end
+	local pivotPosition = pivot or (position + Vector3.new(0, 3.3, 0))
+	local pivotFrame = CFrame.new(pivotPosition) * facing.Rotation
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CanCollide = true
+			part.CanQuery = true
+			local key = baseName(part.Name)
+			if key == "Head" or key == "Barrel" or key == "Glow" then
+				table.insert(rotating, { Part = part, Offset = pivotFrame:ToObjectSpace(part.CFrame) })
+			elseif not base or key == "Base" then
+				base = part
+			end
+		end
+	end
+	local humanoid = Instance.new("Humanoid")
+	humanoid.MaxHealth = math.floor(cfg.Health * ctx.Stats.get(player, "DefenderHealth"))
+	humanoid.Health = humanoid.MaxHealth
+	humanoid.DisplayName = ""
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
+	humanoid.Parent = model
+	model:SetAttribute("Defender", typeName)
+	model:SetAttribute("Owner", player.DisplayName)
+	label(model, string.format("%s · %s", cfg.DisplayName, player.DisplayName))
+	local _, yaw, _ = facing:ToOrientation()
+	local entry: Entry = {
+		Type = typeName,
+		Config = cfg,
+		Model = model,
+		Humanoid = humanoid,
+		Root = base or (model.PrimaryPart :: BasePart),
+		Pad = pad,
+		Owner = player,
+		NextAction = now() + 0.5,
+		Dead = false,
+		TurretParts = rotating,
+		Pivot = pivotPosition,
+		Yaw = yaw,
+	}
+	pad.Defender = entry
+	setPadPrompt(pad, false)
+	table.insert(list, entry)
+	GameState.fx("Heal", { Position = position + Vector3.new(0, 2, 0) })
+	return true, nil
+end
+
 local function die(entry: Entry)
 	if entry.Dead then
 		return
 	end
 	entry.Dead = true
 	remove(entry)
+	if entry.TurretParts then
+		GameState.fx("Explosion", { Position = entry.Root.Position + Vector3.new(0, 2, 0), Radius = 6 })
+	end
 	entry.Model:SetAttribute("HoldAnim", nil)
 	for _, joint in entry.Model:GetDescendants() do
 		if joint:IsA("JointInstance") or joint:IsA("WeldConstraint") then
@@ -321,7 +395,35 @@ local function medic(entry: Entry, t: number)
 	end
 end
 
-local BEHAVIOURS = { Rifleman = rifleman, Knight = knight, Medic = medic }
+local function turret(entry: Entry, t: number)
+	local cfg = entry.Config
+	local pivot = entry.Pivot :: Vector3
+	local target = nearestZombie(entry, cfg.Range, true)
+	local desired = entry.Yaw :: number
+	if target then
+		local offset = target.Root.Position - pivot
+		desired = math.atan2(-offset.X, -offset.Z)
+	end
+	-- Turn the head towards the target at a limited rate.
+	local current = entry.Yaw :: number
+	local delta = (desired - current + math.pi) % (2 * math.pi) - math.pi
+	local maxStep = math.rad(cfg.TurnRate) * TICK
+	current += math.clamp(delta, -maxStep, maxStep)
+	entry.Yaw = current
+	local frame = CFrame.new(pivot) * CFrame.Angles(0, current, 0)
+	for _, item in entry.TurretParts :: { { Part: BasePart, Offset: CFrame } } do
+		item.Part.CFrame = frame * item.Offset
+	end
+	if not target or math.abs(delta) > math.rad(12) or t < entry.NextAction then
+		return
+	end
+	entry.NextAction = t + cfg.FireInterval
+	local muzzle = frame.Position + frame.LookVector * 2.6
+	GameState.fx("Tracer", { From = muzzle, To = target.Root.Position, Color = Color3.fromRGB(120, 240, 255) })
+	ctx.Zombies.damage(target, ownerDamage(entry, cfg.Damage), attacker(entry), nil)
+end
+
+local BEHAVIOURS = { Rifleman = rifleman, Knight = knight, Medic = medic, Turret = turret }
 
 function DefenderService.init(context)
 	ctx = context

@@ -1,16 +1,18 @@
--- The match's shift lock. Roblox's built-in shift lock is turned off in this place
+-- The match camera and shift lock. Roblox's built-in shift lock is turned off in this place
 -- (StarterPlayer.EnableMouseLockOption = false) so that only this one runs.
 --
 -- Shift lock on (the default for heroes; Shift or Ctrl toggles it): over-the-shoulder camera, mouse locked
--- to the centre, the character faces where the camera looks and attacks aim at the crosshair.
--- Shift lock off: a normal Roblox camera with a free mouse; attacks aim at the mouse cursor and the
--- character turns to face it while attacking. Menus and being downed free the mouse too.
+-- to the centre and attacks aim at the crosshair. Shift lock off: a free mouse and attacks aim at the
+-- cursor. Menus and being downed free the mouse too. Aiming down sights (ClientState.ADS) zooms in,
+-- tightens the shoulder offset and slows the mouse. Gun recoil kicks the view and springs back.
+-- Turning the character is MovementController's job.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Heroes = require(Shared.Config.Heroes)
 local ClientState = require(Shared.UI.ClientState)
 
 local LocalPlayer = Players.LocalPlayer
@@ -18,6 +20,8 @@ local LocalPlayer = Players.LocalPlayer
 local CameraController = {}
 
 local SHOULDER = Vector3.new(1.8, 0.6, 0)
+local ADS_SHOULDER = Vector3.new(1.25, 0.45, 0)
+local DEFAULT_FOV = 70
 local TOGGLE_KEYS = {
 	[Enum.KeyCode.LeftShift] = true,
 	[Enum.KeyCode.RightShift] = true,
@@ -26,19 +30,22 @@ local TOGGLE_KEYS = {
 }
 
 local currentOffset = Vector3.zero
+local recoilPitch, recoilYaw = 0, 0 -- degrees
+local recoilRecovery = 9
 local aimParams = RaycastParams.new()
 aimParams.FilterType = Enum.RaycastFilterType.Exclude
 
-local function playingHero(): (Model?, Humanoid?)
+local function playingHero(): (Model?, any)
 	local character = LocalPlayer.Character
-	if not character or not character:GetAttribute("Hero") or character:GetAttribute("Downed") then
+	local heroName = character and character:GetAttribute("Hero")
+	if not character or not heroName or character:GetAttribute("Downed") then
 		return nil, nil
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 then
 		return nil, nil
 	end
-	return character, humanoid
+	return character, Heroes[heroName]
 end
 
 -- True while the shift-lock camera is in control (locked mouse, crosshair aiming).
@@ -50,14 +57,14 @@ end
 local function aimRay(): Ray
 	local camera = workspace.CurrentCamera
 	local viewport = camera.ViewportSize
-	if CameraController.isLocked() or not UserInputService.MouseEnabled then
+	if CameraController.isLocked() or ClientState.ADS or not UserInputService.MouseEnabled then
 		return camera:ViewportPointToRay(viewport.X / 2, viewport.Y / 2)
 	end
 	local mouse = UserInputService:GetMouseLocation()
 	return camera:ViewportPointToRay(mouse.X, mouse.Y)
 end
 
--- The world point under the crosshair (shift lock on) or under the mouse cursor (shift lock off).
+-- The world point under the crosshair (shift lock on or aiming) or under the mouse cursor.
 function CameraController.aimPoint(): Vector3
 	local ray = aimRay()
 	local exclude: { Instance } = {}
@@ -77,20 +84,23 @@ function CameraController.aimPoint(): Vector3
 	return if result then result.Position else ray.Origin + ray.Direction * 500
 end
 
-local function faceYaw(root: BasePart, direction: Vector3)
-	local flat = Vector3.new(direction.X, 0, direction.Z)
-	if flat.Magnitude > 0.01 then
-		root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
-	end
-end
-
--- Turns the character towards a point (used before an attack when the mouse is free).
+-- Turns the character to face a point straight away (at the start of an attack with a free mouse).
 function CameraController.faceAim(point: Vector3)
 	local character = playingHero()
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") and not CameraController.isLocked() then
-		faceYaw(root, point - root.Position)
+		local direction = Vector3.new(point.X - root.Position.X, 0, point.Z - root.Position.Z)
+		if direction.Magnitude > 0.01 then
+			root.CFrame = CFrame.lookAt(root.Position, root.Position + direction)
+		end
 	end
+end
+
+-- Gun recoil: kick the view up (and a little sideways) in degrees; it springs back over time.
+function CameraController.kick(vertical: number, horizontal: number, recovery: number?)
+	recoilPitch += vertical
+	recoilYaw += horizontal
+	recoilRecovery = recovery or recoilRecovery
 end
 
 function CameraController.init()
@@ -101,31 +111,39 @@ function CameraController.init()
 	end)
 
 	local wasLocked = false
-	RunService:BindToRenderStep("ZombieSiegeShiftLock", Enum.RenderPriority.Camera.Value + 2, function(dt)
-		local character, humanoid = playingHero()
-		local root = character and character:FindFirstChild("HumanoidRootPart")
+	RunService:BindToRenderStep("ZombieSiegeCamera", Enum.RenderPriority.Camera.Value + 2, function(dt)
+		local character, hero = playingHero()
+		local camera = workspace.CurrentCamera
 		local locked = CameraController.isLocked()
-		currentOffset = currentOffset:Lerp(if locked then SHOULDER else Vector3.zero, math.clamp(dt * 10, 0, 1))
-		local anyHumanoid = humanoid or (LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid"))
-		if anyHumanoid then
-			anyHumanoid.CameraOffset = currentOffset
-			-- Face the camera when locked, or the mouse while attacking with a free mouse.
-			anyHumanoid.AutoRotate = not (locked or (humanoid ~= nil and ClientState.Attacking))
+		local ads = ClientState.ADS and hero ~= nil
+		local wantOffset = if ads then ADS_SHOULDER elseif locked then SHOULDER else Vector3.zero
+		currentOffset = currentOffset:Lerp(wantOffset, math.clamp(dt * 12, 0, 1))
+		local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.CameraOffset = currentOffset
 		end
-		if root and root:IsA("BasePart") then
-			if locked then
-				faceYaw(root, workspace.CurrentCamera.CFrame.LookVector)
-			elseif ClientState.Attacking then
-				faceYaw(root, CameraController.aimPoint() - root.Position)
-			end
-		end
-		if locked then
+		local wantFov = if ads and hero and hero.Primary.AdsFov then hero.Primary.AdsFov else DEFAULT_FOV
+		camera.FieldOfView += (wantFov - camera.FieldOfView) * math.clamp(dt * 14, 0, 1)
+		UserInputService.MouseDeltaSensitivity = if ads then 0.55 else 1
+
+		if locked or ads then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 		elseif wasLocked then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		end
-		UserInputService.MouseIconEnabled = not locked
-		wasLocked = locked
+		UserInputService.MouseIconEnabled = not (locked or ads)
+		wasLocked = locked or ads
+
+		-- Recoil: rotate the view by the current kick, then let it spring back.
+		if math.abs(recoilPitch) > 0.001 or math.abs(recoilYaw) > 0.001 then
+			camera.CFrame *= CFrame.Angles(math.rad(recoilPitch), math.rad(recoilYaw), 0)
+			local decay = math.exp(-recoilRecovery * dt)
+			recoilPitch *= decay
+			recoilYaw *= decay
+		end
+		if not character then
+			ClientState.ADS = false
+		end
 	end)
 end
 

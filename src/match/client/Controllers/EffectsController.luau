@@ -6,8 +6,11 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Heroes = require(Shared.Config.Heroes)
 local Remotes = require(Shared.Remotes)
 local Sounds = require(Shared.Sounds)
+local ClientState = require(Shared.UI.ClientState)
+local AnimationController = require(script.Parent.AnimationController)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -90,6 +93,16 @@ function EffectsController.tracer(from: Vector3, to: Vector3, color: Color3?)
 	fadeOut(beam, 0.08)
 	local flash = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6, CFrame = CFrame.new(from), Color = Color3.fromRGB(255, 210, 120) })
 	fadeOut(flash, 0.06)
+end
+
+function EffectsController.muzzleFlash(position: Vector3)
+	local flash = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.9, CFrame = CFrame.new(position), Color = Color3.fromRGB(255, 220, 140), Transparency = 0.1 })
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 200, 120)
+	light.Range = 10
+	light.Brightness = 3
+	light.Parent = flash
+	fadeOut(flash, 0.05)
 end
 
 function EffectsController.spark(position: Vector3, color: Color3?)
@@ -191,6 +204,21 @@ local HANDLERS: { [string]: (any) -> () } = {
 	end,
 	Heal = function(data)
 		EffectsController.floatingText(data.Position + Vector3.new(0, 2.5, 0), "+", Color3.fromRGB(110, 255, 140), 30)
+	end,
+	HitMarker = function(data)
+		ClientState.HitMarker:Fire({ Kill = data.Kill == true, Headshot = data.Headshot == true })
+		-- Melee hits freeze your swing for a moment so they land with weight.
+		local character = LocalPlayer.Character
+		local heroName = character and character:GetAttribute("Hero")
+		local hero = heroName and Heroes[heroName]
+		if character and hero and hero.Primary.Type == "Melee" then
+			AnimationController.hitStop(character, if data.Kill then 0.09 else 0.06)
+			EffectsController.addShake(0.12)
+		end
+	end,
+	ShieldHit = function(data)
+		EffectsController.spark(data.Position, Color3.fromRGB(110, 200, 255))
+		ring(data.Position - Vector3.new(0, 2.5, 0), 2.5, Color3.fromRGB(110, 200, 255), 0.25)
 	end,
 	CoreHit = function(data)
 		EffectsController.spark(data.Position, Color3.fromRGB(120, 220, 255))

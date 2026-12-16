@@ -70,7 +70,9 @@ for _, name in Heroes.SharedAnims do
 end
 for _, typeName in Defenders.Order do
 	local cfg = Defenders[typeName]
-	wanted[cfg.HoldAnim] = typeName
+	if cfg.HoldAnim then
+		wanted[cfg.HoldAnim] = typeName
+	end
 	if cfg.AttackAnim then
 		wanted[cfg.AttackAnim] = typeName
 	end
@@ -108,7 +110,7 @@ for _, heroName in Heroes.Order do
 	end
 end
 for _, typeName in Defenders.Order do
-	for _, weapon in Defenders[typeName].Weapons do
+	for _, weapon in Defenders[typeName].Weapons or {} do
 		checkWeapon(weapon.Model, typeName)
 	end
 end

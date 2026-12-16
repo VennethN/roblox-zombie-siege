@@ -8,6 +8,7 @@ local InsertService = game:GetService("InsertService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local AssetIds = require(game:GetService("ReplicatedStorage").Shared.Generated.AssetIds)
+local NpcFactory = require(script.Parent.NpcFactory)
 
 local AssetLoader = {}
 
@@ -29,6 +30,12 @@ local DARK_STEEL = style(90, 94, 102, Enum.Material.Metal)
 local BRASS = style(201, 160, 72, Enum.Material.Metal)
 local LEATHER = style(84, 56, 40, Enum.Material.Fabric)
 local WOOD = style(122, 84, 52, Enum.Material.Wood)
+local GUNMETAL = style(52, 56, 64, Enum.Material.Metal)
+local PLATE = style(70, 76, 86, Enum.Material.DiamondPlate)
+local POLYMER = style(38, 40, 46, Enum.Material.SmoothPlastic)
+local ORANGE_GLOW = style(255, 140, 40, Enum.Material.Neon)
+local TEAL_GLOW = style(60, 230, 220, Enum.Material.Neon)
+local RED_GLOW = style(255, 70, 60, Enum.Material.Neon)
 
 -- Colours and materials by model and part name (applied to uploaded meshes too, so they match).
 local PALETTE: { [string]: { [string]: PartStyle } } = {
@@ -62,6 +69,28 @@ local PALETTE: { [string]: { [string]: PartStyle } } = {
 		Crystal = style(90, 220, 255, Enum.Material.Neon),
 		Cap = style(110, 115, 125, Enum.Material.Metal),
 	},
+	PlasmaBuster = { Blade = GUNMETAL, Edge = style(150, 156, 168, Enum.Material.Metal), Glow = ORANGE_GLOW, Guard = PLATE, Grip_Wrap = POLYMER, Pommel = GUNMETAL, Tip = GUNMETAL },
+	AssaultRifle = {
+		Body = GUNMETAL,
+		Barrel = POLYMER,
+		Stock = POLYMER,
+		Magazine = POLYMER,
+		Handguard = GUNMETAL,
+		Optic = POLYMER,
+		Glow = TEAL_GLOW,
+		Handle = POLYMER,
+	},
+	ArcAxe = { Handle = POLYMER, Head = GUNMETAL, Edge = style(150, 156, 168, Enum.Material.Metal), Glow = TEAL_GLOW, Wrap = PLATE },
+	AutoTurret = { Base = PLATE, Head = GUNMETAL, Barrel = POLYMER, Glow = TEAL_GLOW },
+	ReactorDome = {
+		Base = PLATE,
+		Reactor = GUNMETAL,
+		Ring = style(214, 160, 60, Enum.Material.Metal),
+		Glow = TEAL_GLOW,
+		Dome = style(140, 220, 255, Enum.Material.Glass),
+		Frame = GUNMETAL,
+	},
+	Barricade = { Barrier = style(150, 148, 140, Enum.Material.Concrete), Stripes = style(245, 190, 40, Enum.Material.SmoothPlastic), Wire = style(110, 112, 118, Enum.Material.Metal) },
 	Chopper = {
 		Body = style(245, 140, 50, Enum.Material.SmoothPlastic),
 		Glass = style(140, 200, 235, Enum.Material.Glass),
@@ -76,9 +105,48 @@ local PROP_SIZE: { [string]: number } = {
 	PowerCore = 10, -- height
 	Chopper = 18, -- longest side
 	Grenade = 0.45,
+	AutoTurret = 4, -- height
+	ReactorDome = 12, -- height
+	Barricade = 8, -- longest side
 }
 
-local MODEL_NAMES = { "BusterSword", "Pistol", "BattleAxe", "Rifle", "KnightSword", "KnightShield", "Medkit", "Grenade", "PowerCore", "Chopper" }
+-- Glow colours per model (Glow parts become Neon in this colour; weapons also get a small light).
+local GLOW: { [string]: Color3 } = {
+	PlasmaBuster = ORANGE_GLOW.Color,
+	AssaultRifle = TEAL_GLOW.Color,
+	ArcAxe = TEAL_GLOW.Color,
+	AutoTurret = TEAL_GLOW.Color,
+	ReactorDome = TEAL_GLOW.Color,
+	Armor_Vanguard = ORANGE_GLOW.Color,
+	Armor_Commando = TEAL_GLOW.Color,
+	Armor_Ravager = RED_GLOW.Color,
+}
+
+-- Marker parts turned into Attachments with the same name (muzzle flash, optic, turret pivot).
+local POINT_MARKERS = { "Muzzle", "Sight", "Pivot" }
+
+local MODEL_NAMES = {
+	"BusterSword",
+	"Pistol",
+	"BattleAxe",
+	"Rifle",
+	"KnightSword",
+	"KnightShield",
+	"Medkit",
+	"Grenade",
+	"PowerCore",
+	"Chopper",
+	"PlasmaBuster",
+	"AssaultRifle",
+	"ArcAxe",
+	"AutoTurret",
+	"ReactorDome",
+	"Barricade",
+}
+
+local function isArmor(name: string): boolean
+	return string.sub(name, 1, 6) == "Armor_"
+end
 
 local function baseName(name: string): string
 	return (string.gsub(name, "[%._]%d+$", ""))
@@ -112,6 +180,17 @@ local function prepareParts(model: Model, modelName: string)
 			inst.Massless = true
 			inst.CastShadow = true
 			local partStyle = styleFor(modelName, inst.Name)
+			if string.sub(baseName(inst.Name), 1, 4) == "Glow" and GLOW[modelName] then
+				partStyle = { Color = GLOW[modelName], Material = Enum.Material.Neon }
+				inst.CastShadow = false
+				if not isArmor(modelName) and not inst:FindFirstChildOfClass("PointLight") then
+					local light = Instance.new("PointLight")
+					light.Color = GLOW[modelName]
+					light.Range = 7
+					light.Brightness = 1.4
+					light.Parent = inst
+				end
+			end
 			if partStyle then
 				inst.Color = partStyle.Color
 				inst.Material = partStyle.Material
@@ -130,19 +209,61 @@ local function prepareParts(model: Model, modelName: string)
 	end
 end
 
--- Builds the weapon frame from the three markers and removes them. Returns false if a marker is missing.
-local function normaliseWeapon(model: Model): boolean
+local function findMarkers(model: Model, names: { string }): { [string]: BasePart }
 	local markers: { [string]: BasePart } = {}
 	for _, inst in model:GetDescendants() do
 		if inst:IsA("BasePart") then
 			local key = baseName(inst.Name)
-			for _, marker in { "Grip", "Fwd", "Up" } do
+			for _, marker in names do
 				if key == marker or string.sub(key, -(#marker + 1)) == "_" .. marker then
 					markers[marker] = inst
 				end
 			end
 		end
 	end
+	return markers
+end
+
+-- Turns Muzzle/Sight/Pivot marker parts into Attachments on the biggest remaining part.
+local function convertPointMarkers(model: Model)
+	local markers = findMarkers(model, POINT_MARKERS)
+	if next(markers) == nil then
+		return
+	end
+	local anchor: BasePart? = nil
+	local biggest = -1
+	for _, inst in model:GetDescendants() do
+		if inst:IsA("BasePart") then
+			local isMarker = false
+			for _, marker in markers do
+				if marker == inst then
+					isMarker = true
+				end
+			end
+			local volume = inst.Size.X * inst.Size.Y * inst.Size.Z
+			if not isMarker and volume > biggest then
+				anchor, biggest = inst, volume
+			end
+		end
+	end
+	if not anchor then
+		return
+	end
+	for name, marker in markers do
+		local attachment = Instance.new("Attachment")
+		attachment.Name = name
+		attachment.Parent = anchor
+		attachment.WorldPosition = marker.Position
+		marker:Destroy()
+	end
+end
+
+-- Builds the model's frame from its Grip/Fwd/Up markers and removes them. Weapons use the grip frame
+-- (forward → -Y, up → -Z); armour uses the character frame (forward → -Z, up → +Y, origin at the feet).
+-- Returns false if a marker is missing.
+local function normaliseWeapon(model: Model, characterFrame: boolean?): boolean
+	convertPointMarkers(model)
+	local markers = findMarkers(model, { "Grip", "Fwd", "Up" })
 	local grip, fwd, up = markers.Grip, markers.Fwd, markers.Up
 	if not (grip and fwd and up) then
 		return false
@@ -164,7 +285,11 @@ local function normaliseWeapon(model: Model): boolean
 	grip:Destroy()
 	fwd:Destroy()
 	up:Destroy()
-	model.WorldPivot = CFrame.fromMatrix(origin, right, -forward, -upVector)
+	if characterFrame then
+		model.WorldPivot = CFrame.fromMatrix(origin, right, upVector, -forward)
+	else
+		model.WorldPivot = CFrame.fromMatrix(origin, right, -forward, -upVector)
+	end
 	-- The markers are 1 stud apart in Blender; undo any unit conversion the importer applied.
 	if math.abs(length - 1) > 0.02 then
 		model:ScaleTo(model:GetScale() / length)
@@ -183,6 +308,7 @@ local function findPart(model: Model, name: string): BasePart?
 end
 
 local function normaliseProp(model: Model, modelName: string)
+	convertPointMarkers(model)
 	model.WorldPivot = CFrame.identity
 	if modelName == "Grenade" then
 		-- Thrown, not held: pivot at its centre.
@@ -206,7 +332,8 @@ local function normaliseProp(model: Model, modelName: string)
 	local _, size = model:GetBoundingBox()
 	local expected = PROP_SIZE[modelName]
 	if expected then
-		local measured = if modelName == "PowerCore" then size.Y else math.max(size.X, size.Y, size.Z)
+		local tall = modelName == "PowerCore" or modelName == "AutoTurret" or modelName == "ReactorDome"
+		local measured = if tall then size.Y else math.max(size.X, size.Y, size.Z)
 		if measured > 0 and math.abs(measured / expected - 1) > 0.5 then
 			model:ScaleTo(model:GetScale() * expected / measured)
 		end
@@ -299,6 +426,65 @@ local BUILDERS: { [string]: (Model) -> () } = {
 		piece(m, "Ring", v(0.5, 6.4, 6.4), at(0, 4.8, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
 		piece(m, "Cap", v(0.8, 6.6, 6.6), at(0, 8.4, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
 	end,
+	PlasmaBuster = function(m)
+		piece(m, "Grip_Wrap", v(0.34, 1.2, 0.34), at(0, 0, 0))
+		piece(m, "Pommel", v(0.5, 0.35, 0.5), at(0, 0.75, 0))
+		piece(m, "Guard", v(0.5, 0.35, 1.9), at(0, -0.75, 0))
+		piece(m, "Blade", v(0.2, 4.4, 1.15), at(0, -3.1, -0.05))
+		piece(m, "Glow", v(0.24, 4.2, 0.12), at(0, -3.1, 0.55))
+		piece(m, "Tip", v(0.18, 0.6, 0.7), at(0, -5.55, 0.2))
+	end,
+	AssaultRifle = function(m)
+		piece(m, "Handle", v(0.2, 0.28, 0.5), at(0, 0.05, 0.05))
+		piece(m, "Body", v(0.3, 1.6, 0.42), at(0, -0.45, -0.3))
+		piece(m, "Handguard", v(0.26, 0.9, 0.3), at(0, -1.6, -0.32))
+		piece(m, "Barrel", v(0.12, 0.8, 0.12), at(0, -2.45, -0.34))
+		piece(m, "Stock", v(0.24, 1.0, 0.4), at(0, 0.8, -0.22))
+		piece(m, "Magazine", v(0.18, 0.3, 0.6), at(0, -0.75, 0.12) * CFrame.Angles(math.rad(-10), 0, 0))
+		piece(m, "Optic", v(0.2, 0.4, 0.22), at(0, -0.5, -0.62))
+		piece(m, "Glow", v(0.32, 0.5, 0.05), at(0, -1.0, -0.48))
+		local body = m:FindFirstChild("Body") :: BasePart
+		for name, position in { Muzzle = Vector3.new(0, -2.85, -0.34), Sight = Vector3.new(0, -0.5, -0.75) } do
+			local attachment = Instance.new("Attachment")
+			attachment.Name = name
+			attachment.Parent = body
+			attachment.WorldPosition = position
+		end
+	end,
+	ArcAxe = function(m)
+		piece(m, "Handle", v(0.2, 2.6, 0.2), at(0, -0.8, 0))
+		piece(m, "Wrap", v(0.26, 0.7, 0.26), at(0, 0.1, 0))
+		piece(m, "Head", v(0.16, 0.95, 0.9), at(0, -1.85, 0.4))
+		piece(m, "Glow", v(0.18, 0.9, 0.1), at(0, -1.85, 0.88))
+	end,
+	AutoTurret = function(m)
+		local base = piece(m, "Base", v(1.2, 2.6, 2.6), at(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
+		piece(m, "Base", v(0.8, 2.2, 0.8), at(0, 2.0, 0))
+		piece(m, "Head", v(1.6, 1.0, 1.8), at(0, 3.3, 0))
+		piece(m, "Barrel", v(0.3, 0.3, 1.8), at(0, 3.3, -1.7))
+		piece(m, "Glow", v(1.0, 0.15, 0.1), at(0, 3.5, -0.92))
+		local pivot = Instance.new("Attachment")
+		pivot.Name = "Pivot"
+		pivot.Parent = base
+		pivot.WorldPosition = Vector3.new(0, 3.3, 0)
+		local muzzle = Instance.new("Attachment")
+		muzzle.Name = "Muzzle"
+		muzzle.Parent = base
+		muzzle.WorldPosition = Vector3.new(0, 3.3, -2.6)
+	end,
+	ReactorDome = function(m)
+		piece(m, "Base", v(1.5, 12, 12), at(0, 0.75, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
+		piece(m, "Reactor", v(3, 5, 3), at(0, 4, 0))
+		piece(m, "Glow", v(2.2, 4, 2.2), at(0, 4.5, 0) * CFrame.Angles(0, math.rad(45), 0))
+		piece(m, "Ring", v(0.5, 6.4, 6.4), at(0, 4.5, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
+		local dome = piece(m, "Dome", v(11, 11, 11), at(0, 1.5, 0), Enum.PartType.Ball)
+		dome.CanCollide = false
+	end,
+	Barricade = function(m)
+		piece(m, "Barrier", v(8, 2.6, 1.4), at(0, 1.3, 0))
+		piece(m, "Stripes", v(8.05, 0.4, 1.45), at(0, 1.9, 0))
+		piece(m, "Wire", v(1.0, 7.6, 1.0), at(0, 3.0, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
+	end,
 	Chopper = function(m)
 		piece(m, "Body", v(6, 6, 12), at(0, 4.5, 0))
 		piece(m, "Glass", v(5.4, 3, 3), at(0, 5.5, -6.2))
@@ -328,7 +514,7 @@ local function buildFallback(name: string): Model
 end
 
 local function isWeapon(name: string): boolean
-	return PROP_SIZE[name] == nil
+	return PROP_SIZE[name] == nil and not isArmor(name)
 end
 
 local function store(name: string, model: Model, source: string)
@@ -361,8 +547,8 @@ local function loadUploaded(name: string, id: number): Model?
 		model:Destroy()
 		return nil
 	end
-	if isWeapon(name) then
-		if not normaliseWeapon(model) then
+	if isWeapon(name) or isArmor(name) then
+		if not normaliseWeapon(model, isArmor(name)) then
 			warn(string.format("[AssetLoader] %s has no Grip/Fwd/Up markers; using the stand-in", name))
 			model:Destroy()
 			return nil
@@ -412,6 +598,78 @@ function AssetLoader.clone(name: string): Model
 	return (template :: Model):Clone()
 end
 
+function AssetLoader.has(name: string): boolean
+	return templates:FindFirstChild(name) ~= nil
+end
+
+function AssetLoader.removeArmor(character: Model)
+	for _, child in character:GetChildren() do
+		if child:IsA("Model") and child:GetAttribute("Armor") then
+			child:Destroy()
+		end
+	end
+end
+
+-- Fits the hero's armour set over an R15 character: each piece is named after the body part it covers,
+-- placed relative to that part as in the blocky rest pose and stretched to the part's actual size.
+-- Head accessories and the face are hidden under the helmet. Does nothing if the set isn't uploaded.
+function AssetLoader.mountArmor(character: Model, heroName: string): Model?
+	AssetLoader.removeArmor(character)
+	local template = templates:FindFirstChild("Armor_" .. heroName)
+	if not template then
+		return nil
+	end
+	local armor = (template :: Model):Clone()
+	armor.Name = "Armor"
+	armor:SetAttribute("Armor", heroName)
+	local helmet = false
+	for _, piece in armor:GetDescendants() do
+		if piece:IsA("BasePart") then
+			local key = baseName(piece.Name)
+			local partName = string.match(key, "^Glow_(.+)$") or key
+			local bodyPart = character:FindFirstChild(partName)
+			local rest = NpcFactory.RestParts[partName]
+			if bodyPart and bodyPart:IsA("BasePart") and rest then
+				local offset = CFrame.new(rest.Center):ToObjectSpace(piece.CFrame)
+				local scale = bodyPart.Size / rest.Size
+				piece.Size = piece.Size * scale
+				piece.CFrame = bodyPart.CFrame * CFrame.new(offset.Position * scale) * offset.Rotation
+				piece.Anchored = false
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = bodyPart
+				weld.Part1 = piece
+				weld.Parent = piece
+				if partName == "Head" then
+					helmet = true
+				end
+			else
+				piece:Destroy()
+			end
+		end
+	end
+	armor.Parent = character
+	if helmet then
+		local head = character:FindFirstChild("Head")
+		for _, child in character:GetChildren() do
+			if child:IsA("Accessory") then
+				local handle = child:FindFirstChild("Handle")
+				local weld = handle and handle:FindFirstChildOfClass("Weld")
+				if handle and handle:IsA("BasePart") and weld and weld.Part1 == head then
+					handle.Transparency = 1
+				end
+			end
+		end
+		if head then
+			for _, decal in head:GetChildren() do
+				if decal:IsA("Decal") then
+					decal.Transparency = 1
+				end
+			end
+		end
+	end
+	return armor
+end
+
 -- Mounts a weapon on a character's hand following the grip convention.
 function AssetLoader.mountWeapon(character: Model, modelName: string, handName: string): Model?
 	local hand = character:FindFirstChild(handName)
@@ -451,7 +709,8 @@ function AssetLoader.placeProp(name: string, cf: CFrame, parent: Instance): Mode
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = true
-			part.CanCollide = name == "PowerCore"
+			local key = baseName(part.Name)
+			part.CanCollide = name == "PowerCore" or name == "Barricade" or (name == "ReactorDome" and key ~= "Dome" and key ~= "Glow")
 			part.CanQuery = false
 		end
 	end

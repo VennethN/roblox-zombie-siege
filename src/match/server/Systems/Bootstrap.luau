@@ -13,6 +13,7 @@ local GameLoop = require(Systems.GameLoop)
 local GameState = require(Systems.GameState)
 local MapBuilder = require(Systems.MapBuilder)
 local PlayerService = require(Systems.PlayerService)
+local Resupply = require(Systems.Resupply)
 local StatsService = require(Systems.StatsService)
 local ZombieService = require(Systems.ZombieService)
 
@@ -68,6 +69,7 @@ function Bootstrap.start(options: Options?): any
 
 	AssetLoader.waitForUploads(15)
 	CoreService.placeModel()
+	Resupply.build(ctx)
 	DefenderService.buildTemplates()
 	BotService.buildTemplates()
 	ZombieService.buildTemplates()

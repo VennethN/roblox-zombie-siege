@@ -36,39 +36,46 @@ local function buildCard(index: number, cardId: string)
 		return
 	end
 	local rarity = Cards.Rarities[card.Rarity]
-	local frame = UIKit.frame(row, { Size = UDim2.fromOffset(230, 300), BackgroundColor3 = UIKit.Colors.PanelLight, LayoutOrder = index })
-	UIKit.corner(frame, 14)
-	UIKit.stroke(frame, rarity.Color, 3, 0.1)
+	local frame = UIKit.panel(row, { Size = UDim2.fromOffset(230, 300), BackgroundColor3 = UIKit.Colors.PanelLight, LayoutOrder = index }, rarity.Color)
+	local stroke = frame:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Thickness = 2
+		stroke.Transparency = 0.1
+	end
+	local glow = UIKit.frame(frame, { Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = rarity.Color, BackgroundTransparency = 0 })
+	glow.ZIndex = 2
 	UIKit.padding(frame, 14)
 	UIKit.label(frame, string.upper(card.Rarity), {
 		Size = UDim2.new(1, 0, 0, 18),
-		TextSize = 13,
-		Font = Enum.Font.GothamBlack,
+		TextSize = 11,
+		Font = UIKit.Fonts.Title,
 		TextColor3 = rarity.Color,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	UIKit.label(frame, card.Name, {
 		Position = UDim2.fromOffset(0, 24),
 		Size = UDim2.new(1, 0, 0, 56),
-		TextSize = 24,
-		Font = Enum.Font.GothamBlack,
+		TextSize = 17,
+		Font = UIKit.Fonts.Title,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 	})
 	UIKit.label(frame, card.Text, {
 		Position = UDim2.fromOffset(0, 88),
 		Size = UDim2.new(1, 0, 0, 120),
-		TextSize = 17,
-		Font = Enum.Font.GothamMedium,
+		TextSize = 16,
+		Font = UIKit.Fonts.Light,
 		TextColor3 = UIKit.Colors.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 	})
-	UIKit.button(frame, "TAKE", {
+	UIKit.button(frame, "INSTALL", {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
 		Size = UDim2.new(1, 0, 0, 42),
 		BackgroundColor3 = rarity.Color,
+		Font = UIKit.Fonts.Title,
+		TextSize = 14,
 	}, function()
 		Remotes.get("PickCard"):FireServer(index)
 	end)
@@ -96,13 +103,13 @@ end
 
 function CardPicker.init()
 	gui = UIKit.screen("CardPicker", 8)
-	root = UIKit.frame(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4, Visible = false })
-	UIKit.label(root, "PICK AN UPGRADE", {
+	root = UIKit.frame(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(2, 8, 12), BackgroundTransparency = 0.3, Visible = false })
+	UIKit.label(root, "UPGRADE AVAILABLE", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0.5, -250),
-		Size = UDim2.fromOffset(600, 44),
-		TextSize = 36,
-		Font = Enum.Font.GothamBlack,
+		Size = UDim2.fromOffset(700, 44),
+		TextSize = 28,
+		Font = UIKit.Fonts.Title,
 	})
 	timerLabel = UIKit.label(root, "", {
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -132,6 +139,8 @@ function CardPicker.init()
 		Size = UDim2.fromOffset(220, 42),
 		BackgroundColor3 = UIKit.Colors.PanelLight,
 		TextColor3 = UIKit.Colors.Gold,
+		Font = UIKit.Fonts.Title,
+		TextSize = 13,
 	}, function()
 		Remotes.get("PickCard"):FireServer("Reroll")
 	end)

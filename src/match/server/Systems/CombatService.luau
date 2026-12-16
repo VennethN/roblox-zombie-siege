@@ -3,8 +3,10 @@
 -- impact time, works out what was hit and applies card stats (StatsService).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
+local Config = require(Shared.Config.Game)
 local Remotes = require(Shared.Remotes)
 local Util = require(Shared.Util)
 local GameState = require(script.Parent.GameState)
@@ -41,6 +43,10 @@ type CState = {
 	GuardUntil: number,
 	GuardReduction: number,
 	InvulnerableUntil: number,
+	Stamina: number,
+	StaminaSpentAt: number,
+	Sprinting: boolean,
+	Actor: any,
 }
 
 local ctx: any
@@ -71,9 +77,20 @@ local function getState(key: any): CState
 			GuardUntil = 0,
 			GuardReduction = 0,
 			InvulnerableUntil = 0,
+			Stamina = Config.Stamina.Max,
+			StaminaSpentAt = 0,
+			Sprinting = false,
+			Actor = nil,
 		}
 		states[key] = state
 	end
+	return state
+end
+
+-- State for an actor (remembers the actor, so stamina can be published on its attributes).
+local function stateOf(actor: Actor): CState
+	local state = getState(actor.Key)
+	state.Actor = actor
 	return state
 end
 
@@ -154,7 +171,7 @@ function CombatService.incomingMultiplier(key: any): number
 end
 
 function CombatService.isBusy(actor: Actor): boolean
-	local state = getState(actor.Key)
+	local state = stateOf(actor)
 	local t = now()
 	return t < state.BusyUntil or t < state.SpinUntil
 end
@@ -171,8 +188,45 @@ function CombatService.magazineSize(actor: Actor): number?
 	return math.floor(hero.Primary.MagSize * stat(actor, "MagSize") + 0.5)
 end
 
+local function setSpeed(actor: Actor, speed: number)
+	local humanoid = Util.getHumanoid(actor.character())
+	if humanoid then
+		Util.setWalkSpeed(humanoid, speed)
+	end
+end
+CombatService.setSpeed = setSpeed
+
+---------------------------------------------------------------------------------------------------
+-- Stamina
+
+function CombatService.stamina(actor: Actor): number
+	return stateOf(actor).Stamina
+end
+
+-- Spends stamina for an action. Like Dark Souls, any action is allowed while there is some stamina
+-- left; it just can't go below zero.
+function CombatService.spendStamina(actor: Actor, cost: number): boolean
+	local state = stateOf(actor)
+	if state.Stamina <= 0 then
+		return false
+	end
+	state.Stamina = math.max(0, state.Stamina - cost)
+	state.StaminaSpentAt = now()
+	return true
+end
+
+function CombatService.setSprinting(actor: Actor, sprinting: boolean)
+	local state = stateOf(actor)
+	state.Sprinting = sprinting and state.Stamina > 0 and actor.isActive()
+	setAttr(actor, "Sprinting", state.Sprinting)
+end
+
 function CombatService.resetActor(actor: Actor)
-	local state = getState(actor.Key)
+	local state = stateOf(actor)
+	state.Stamina = Config.Stamina.Max
+	state.Sprinting = false
+	setAttr(actor, "MaxStamina", Config.Stamina.Max)
+	setAttr(actor, "Stamina", Config.Stamina.Max)
 	state.Token += 1
 	state.NextPrimary = 0
 	state.BusyUntil = 0
@@ -191,10 +245,27 @@ function CombatService.resetActor(actor: Actor)
 	setAttr(actor, "MaxAmmo", size)
 	setAttr(actor, "Ammo", size)
 	setAttr(actor, "Reloading", false)
+	local hero = actor.hero()
+	-- Players carry reserve ammo; bots have unlimited reserves.
+	local reserve = if actor.Player and hero and hero.Primary.ReserveAmmo then hero.Primary.ReserveAmmo else nil
+	setAttr(actor, "ReserveAmmo", reserve)
+	setAttr(actor, "MaxReserveAmmo", reserve)
 	local character = actor.character()
 	if character then
 		character:SetAttribute("RageUntil", nil)
 	end
+end
+
+-- Fills the reserve ammo back up. Returns false if this actor has no gun.
+function CombatService.refillReserve(actor: Actor): boolean
+	local hero = actor.hero()
+	if not hero or hero.Primary.Type ~= "Gun" then
+		return false
+	end
+	if actor.Player and hero.Primary.ReserveAmmo then
+		setAttr(actor, "ReserveAmmo", hero.Primary.ReserveAmmo)
+	end
+	return true
 end
 
 function CombatService.resetPlayer(player: Player)
@@ -212,8 +283,8 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Dealing damage
 
-local function hitZombie(actor: Actor, entry: any, amount: number, knockback: Vector3?): number
-	local state = getState(actor.Key)
+local function hitZombie(actor: Actor, entry: any, amount: number, knockback: Vector3?, headshot: boolean?): number
+	local state = stateOf(actor)
 	local t = now()
 	local multiplier = stat(actor, "Damage")
 	if t < state.RageUntil then
@@ -233,6 +304,7 @@ local function hitZombie(actor: Actor, entry: any, amount: number, knockback: Ve
 	if dealt > 0 then
 		if actor.Player then
 			ctx.Players.addDamageDealt(actor.Player, dealt)
+			;(Remotes.get("Fx") :: any):FireClient(actor.Player, "HitMarker", { Kill = entry.Dead == true, Headshot = headshot == true })
 		end
 		local lifesteal = stat(actor, "Lifesteal") + (if t < state.RageUntil then state.RageLifesteal else 0)
 		if lifesteal > 0 then
@@ -311,30 +383,51 @@ local function startReload(actor: Actor)
 	if not hero or hero.Primary.Type ~= "Gun" or getAttr(actor, "Reloading") then
 		return
 	end
-	local size = CombatService.magazineSize(actor) or hero.Primary.MagSize
-	if (getAttr(actor, "Ammo") or 0) >= size then
+	local primary = hero.Primary
+	local size = CombatService.magazineSize(actor) or primary.MagSize
+	local ammo = getAttr(actor, "Ammo") or 0
+	local reserve = getAttr(actor, "ReserveAmmo")
+	-- A tactical reload keeps the round in the chamber (size + 1); an empty one doesn't.
+	local capacity = if ammo > 0 then size + 1 else size
+	if ammo >= capacity or (reserve ~= nil and reserve <= 0) then
 		return
 	end
-	local state = getState(actor.Key)
+	local state = stateOf(actor)
 	state.ReloadToken += 1
 	local token = state.ReloadToken
 	setAttr(actor, "Reloading", true)
-	task.delay(hero.Primary.ReloadTime / stat(actor, "ReloadSpeed"), function()
-		if state.ReloadToken == token then
-			setAttr(actor, "Ammo", CombatService.magazineSize(actor) or size)
-			setAttr(actor, "Reloading", false)
+	local duration = if ammo > 0 then primary.ReloadTime else (primary.EmptyReloadTime or primary.ReloadTime)
+	task.delay(duration / stat(actor, "ReloadSpeed"), function()
+		if state.ReloadToken ~= token then
+			return
 		end
+		local current = getAttr(actor, "Ammo") or 0
+		local currentReserve = getAttr(actor, "ReserveAmmo")
+		local take = capacity - current
+		if currentReserve ~= nil then
+			take = math.min(take, currentReserve)
+			setAttr(actor, "ReserveAmmo", currentReserve - take)
+		end
+		setAttr(actor, "Ammo", current + math.max(0, take))
+		setAttr(actor, "Reloading", false)
 	end)
 end
 CombatService.reload = startReload
 
 local function finishReloadNow(actor: Actor)
-	local state = getState(actor.Key)
+	local state = stateOf(actor)
 	state.ReloadToken += 1
 	local size = CombatService.magazineSize(actor)
 	if size then
+		local current = getAttr(actor, "Ammo") or 0
+		local reserve = getAttr(actor, "ReserveAmmo")
+		local take = math.max(0, size - current)
+		if reserve ~= nil then
+			take = math.min(take, reserve)
+			setAttr(actor, "ReserveAmmo", reserve - take)
+		end
 		setAttr(actor, "MaxAmmo", size)
-		setAttr(actor, "Ammo", size)
+		setAttr(actor, "Ammo", current + take)
 	end
 	setAttr(actor, "Reloading", false)
 end
@@ -344,11 +437,26 @@ local function handPosition(character: Model, handName: string, fallback: Vector
 	return if hand and hand:IsA("BasePart") then hand.Position else fallback
 end
 
+-- The muzzle of the gun in `handName` (the model's Muzzle attachment), or the hand.
+local function muzzlePosition(character: Model, handName: string, fallback: Vector3): Vector3
+	for _, child in character:GetChildren() do
+		if child:IsA("Model") and child:GetAttribute("Hand") == handName then
+			local muzzle = child:FindFirstChild("Muzzle", true)
+			if muzzle and muzzle:IsA("Attachment") then
+				return muzzle.WorldPosition
+			end
+		end
+	end
+	return handPosition(character, handName, fallback)
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Primary attacks
 
+export type ShotOptions = { Ads: boolean?, Moving: boolean? }
+
 -- Returns true if the attack happened. `comboIndex` is the melee combo step the client played.
-function CombatService.primary(actor: Actor, aimPoint: Vector3, comboIndex: number?): boolean
+function CombatService.primary(actor: Actor, aimPoint: Vector3, comboIndex: number?, options: ShotOptions?): boolean
 	local hero = actor.hero()
 	local character = actor.character()
 	local root = Util.getRoot(character)
@@ -356,7 +464,7 @@ function CombatService.primary(actor: Actor, aimPoint: Vector3, comboIndex: numb
 	if not (hero and character and root and head and head:IsA("BasePart")) or not actor.isActive() then
 		return false
 	end
-	local state = getState(actor.Key)
+	local state = stateOf(actor)
 	local t = now()
 	if t < state.BusyUntil or t < state.SpinUntil then
 		return false
@@ -371,6 +479,10 @@ function CombatService.primary(actor: Actor, aimPoint: Vector3, comboIndex: numb
 			index = comboIndex
 		end
 		local step = primary.Combo[index]
+		if not CombatService.spendStamina(actor, step.Stamina or Config.Stamina.LightAttackCost) then
+			return false
+		end
+		state.Sprinting = false
 		state.NextPrimary = t + step.Recover / stat(actor, "AttackSpeed")
 		local token = state.Token
 		if not actor.Player then
@@ -388,6 +500,9 @@ function CombatService.primary(actor: Actor, aimPoint: Vector3, comboIndex: numb
 		end)
 		return true
 	elseif primary.Type == "Gun" then
+		if state.Sprinting then
+			return false
+		end
 		local overdrive = t < state.OverdriveUntil
 		local rate = primary.FireRate * stat(actor, "AttackSpeed") * (if overdrive then state.OverdriveMultiplier else 1)
 		if t - state.LastShot < (1 / rate) * 0.7 then
@@ -415,20 +530,35 @@ function CombatService.primary(actor: Actor, aimPoint: Vector3, comboIndex: numb
 		if direction.Magnitude < 1 then
 			direction = root.CFrame.LookVector
 		end
-		direction = spread(direction.Unit, primary.Spread) * primary.Range
+		local ads = options ~= nil and options.Ads == true
+		local moving = options ~= nil and options.Moving == true
+		local spreadDegrees = if ads then (primary.AdsSpread or primary.Spread or 0.5) else (primary.HipSpread or primary.Spread or 2)
+		if moving and not ads then
+			spreadDegrees += primary.MoveSpread or 0
+		end
+		direction = spread(direction.Unit, spreadDegrees) * primary.Range
 		local result = workspace:Raycast(origin, direction, characterParams())
 		local hitPosition = if result then result.Position else origin + direction
 		if result then
 			local entry = ctx.Zombies.fromPart(result.Instance)
 			if entry then
 				local damage = primary.Damage
-				if result.Instance.Name == "Head" then
+				-- Damage falls off between FalloffStart and FalloffEnd.
+				if primary.FalloffStart and primary.FalloffEnd and primary.MinDamage then
+					local distance = (result.Position - origin).Magnitude
+					local alpha = math.clamp((distance - primary.FalloffStart) / (primary.FalloffEnd - primary.FalloffStart), 0, 1)
+					damage = primary.Damage + (primary.MinDamage - primary.Damage) * alpha
+				end
+				local headshot = result.Instance.Name == "Head"
+				if headshot then
 					damage *= primary.HeadshotMultiplier
 				end
-				hitZombie(actor, entry, damage, nil)
+				hitZombie(actor, entry, damage, nil, headshot)
 			end
 		end
-		local muzzle = handPosition(character, if state.FireRight then "RightHand" else "LeftHand", origin)
+		local muzzle = if #hero.Weapons == 1
+			then muzzlePosition(character, hero.Weapons[1].Hand, origin)
+			else muzzlePosition(character, if state.FireRight then "RightHand" else "LeftHand", origin)
 		GameState.fx("Tracer", { From = muzzle, To = hitPosition }, actor.Player)
 		if not overdrive and ammo <= 0 then
 			startReload(actor)
@@ -463,7 +593,7 @@ ABILITIES.Spin = function(actor, state, _hero, ability, _aim)
 	local token = state.Token
 	local humanoid = Util.getHumanoid(actor.character())
 	if humanoid then
-		humanoid.WalkSpeed = actor.baseSpeed() + ability.SpeedBonus
+		Util.setWalkSpeed(humanoid, actor.baseSpeed() + ability.SpeedBonus)
 	end
 	task.spawn(function()
 		local ticks = math.floor(ability.Duration / ability.Tick)
@@ -482,7 +612,7 @@ ABILITIES.Spin = function(actor, state, _hero, ability, _aim)
 		end
 		local currentHumanoid = Util.getHumanoid(actor.character())
 		if currentHumanoid and actor.isActive() then
-			currentHumanoid.WalkSpeed = actor.baseSpeed()
+			Util.setWalkSpeed(currentHumanoid, actor.baseSpeed())
 		end
 	end)
 end
@@ -539,6 +669,28 @@ ABILITIES.Roll = function(actor, state, _hero, ability, _aim)
 	state.BusyUntil = now() + ability.Duration
 	CombatService.setInvulnerable(actor.Key, ability.Invulnerable)
 	finishReloadNow(actor)
+end
+
+ABILITIES.Stim = function(actor, state, _hero, ability, _aim)
+	state.BusyUntil = now() + (ability.Lock or 0.5)
+	local token = state.Token
+	task.delay(0.3, function()
+		local humanoid = Util.getHumanoid(actor.character())
+		if state.Token ~= token or not humanoid or not actor.isActive() then
+			return
+		end
+		actor.heal(humanoid.MaxHealth * ability.Heal)
+		setSpeed(actor, actor.baseSpeed() + ability.SpeedBonus)
+		local root = Util.getRoot(actor.character())
+		if root then
+			GameState.fx("Heal", { Position = root.Position })
+		end
+		task.delay(ability.Duration, function()
+			if actor.isActive() then
+				setSpeed(actor, actor.baseSpeed())
+			end
+		end)
+	end)
 end
 
 ABILITIES.Overdrive = function(actor, state, _hero, ability, _aim)
@@ -624,6 +776,72 @@ ABILITIES.Rage = function(actor, state, _hero, ability, _aim)
 	end
 end
 
+-- Heavy melee attack (right mouse for melee heroes). Returns true if it happened.
+function CombatService.heavy(actor: Actor): boolean
+	local hero = actor.hero()
+	local heavy = hero and hero.Heavy
+	local character = actor.character()
+	if not (heavy and character) or not actor.isActive() then
+		return false
+	end
+	local state = stateOf(actor)
+	local t = now()
+	if t < state.BusyUntil or t < state.SpinUntil or t < state.NextPrimary - 0.12 then
+		return false
+	end
+	if not CombatService.spendStamina(actor, heavy.Stamina) then
+		return false
+	end
+	state.Sprinting = false
+	local recover = heavy.Recover / stat(actor, "AttackSpeed")
+	state.NextPrimary = t + recover
+	state.BusyUntil = t + recover * 0.8
+	if not actor.Player then
+		GameState.playAnim(character, heavy.Anim, 1)
+	end
+	local token = state.Token
+	task.delay(heavy.Impact, function()
+		if state.Token ~= token or not actor.isActive() then
+			return
+		end
+		local root = Util.getRoot(actor.character())
+		if root then
+			meleeArc(actor, root, heavy.Range * stat(actor, "MeleeReach"), heavy.Arc, heavy.Damage, heavy.Knockback)
+			local front = root.Position + Util.flatUnit(root.CFrame.LookVector) * 4 - Vector3.new(0, 2.5, 0)
+			GameState.fx("Slam", { Position = front, Radius = 5 })
+		end
+	end)
+	return true
+end
+
+-- Dodge roll: stamina, a moment of invulnerability. The roll's movement is done by whoever owns the
+-- character's physics (the player's client, or BotService for bots). Returns true if allowed.
+function CombatService.dodge(actor: Actor): boolean
+	if not actor.isActive() then
+		return false
+	end
+	local state = stateOf(actor)
+	local t = now()
+	-- A roll may cancel the tail end of an attack, like in Dark Souls.
+	if t < state.BusyUntil - 0.25 or t < state.SpinUntil then
+		return false
+	end
+	if not CombatService.spendStamina(actor, Config.Stamina.DodgeCost) then
+		return false
+	end
+	state.Sprinting = false
+	state.Token += 1
+	state.BusyUntil = t + Config.Movement.DodgeDuration * 0.85
+	CombatService.setInvulnerable(actor.Key, Config.Movement.DodgeInvulnerable)
+	if not actor.Player then
+		local character = actor.character()
+		if character then
+			GameState.playAnim(character, "Dodge_Roll", 1)
+		end
+	end
+	return true
+end
+
 -- Returns true if the ability was used.
 function CombatService.ability(actor: Actor, slot: string, aimPoint: Vector3?): boolean
 	if slot ~= "Q" and slot ~= "E" and slot ~= "F" then
@@ -640,7 +858,7 @@ function CombatService.ability(actor: Actor, slot: string, aimPoint: Vector3?): 
 	if not run then
 		return false
 	end
-	local state = getState(actor.Key)
+	local state = stateOf(actor)
 	local t = now()
 	if t < (getAttr(actor, "CD_" .. slot) or 0) - 0.15 or t < state.BusyUntil - 0.05 or t < state.SpinUntil then
 		return false
@@ -667,9 +885,55 @@ end
 
 function CombatService.init(context)
 	ctx = context
-	Remotes.get("Primary").OnServerEvent:Connect(function(player, aimPoint, comboIndex)
+	Remotes.get("Primary").OnServerEvent:Connect(function(player, aimPoint, comboIndex, options)
 		if Util.isFiniteVector(aimPoint) then
-			CombatService.primary(CombatService.actorForPlayer(player), aimPoint, if typeof(comboIndex) == "number" then comboIndex else nil)
+			local shot: ShotOptions = {}
+			if typeof(options) == "table" then
+				shot.Ads = options.Ads == true
+				shot.Moving = options.Moving == true
+			end
+			CombatService.primary(CombatService.actorForPlayer(player), aimPoint, if typeof(comboIndex) == "number" then comboIndex else nil, shot)
+		end
+	end)
+	Remotes.get("Heavy").OnServerEvent:Connect(function(player)
+		CombatService.heavy(CombatService.actorForPlayer(player))
+	end)
+	Remotes.get("Dodge").OnServerEvent:Connect(function(player)
+		CombatService.dodge(CombatService.actorForPlayer(player))
+	end)
+	Remotes.get("Sprint").OnServerEvent:Connect(function(player, sprinting)
+		CombatService.setSprinting(CombatService.actorForPlayer(player), sprinting == true)
+	end)
+
+	-- Stamina regeneration and sprint drain, published ~10 times a second.
+	local publishClock = 0
+	RunService.Heartbeat:Connect(function(dt)
+		local t = now()
+		publishClock += dt
+		local publish = publishClock >= 0.1
+		if publish then
+			publishClock = 0
+		end
+		for _, state in states do
+			local actor = state.Actor
+			if state.Sprinting then
+				state.Stamina = math.max(0, state.Stamina - Config.Stamina.SprintPerSecond * dt)
+				state.StaminaSpentAt = t
+				if state.Stamina <= 0 then
+					state.Sprinting = false
+					if actor then
+						setAttr(actor, "Sprinting", false)
+					end
+				end
+			elseif t - state.StaminaSpentAt >= Config.Stamina.RegenDelay and state.Stamina < Config.Stamina.Max then
+				state.Stamina = math.min(Config.Stamina.Max, state.Stamina + Config.Stamina.RegenPerSecond * dt)
+			end
+			if publish and actor then
+				local rounded = math.floor(state.Stamina + 0.5)
+				if getAttr(actor, "Stamina") ~= rounded then
+					setAttr(actor, "Stamina", rounded)
+				end
+			end
 		end
 	end)
 	Remotes.get("Ability").OnServerEvent:Connect(function(player, slot, aimPoint)

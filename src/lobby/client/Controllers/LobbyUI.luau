@@ -60,21 +60,28 @@ local function heroName(player: Player): string
 end
 
 local function buildHeroMenu()
-	heroMenu = UIKit.frame(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, Visible = false, ZIndex = 5 })
-	UIKit.label(heroMenu, "CHOOSE YOUR HERO", {
+	heroMenu = UIKit.frame(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(2, 8, 12), BackgroundTransparency = 0.25, Visible = false, ZIndex = 5 })
+	UIKit.label(heroMenu, "SELECT OPERATIVE", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 40),
-		Size = UDim2.fromOffset(700, 46),
-		TextSize = 40,
-		Font = Enum.Font.GothamBlack,
+		Position = UDim2.new(0.5, 0, 0, 34),
+		Size = UDim2.fromOffset(800, 44),
+		TextSize = 34,
+		Font = UIKit.Fonts.Title,
+	})
+	UIKit.frame(heroMenu, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 80),
+		Size = UDim2.fromOffset(360, 2),
+		BackgroundColor3 = UIKit.Colors.Accent,
+		BackgroundTransparency = 0.2,
 	})
 	UIKit.label(heroMenu, "Your pick comes with you into the match. You can still swap between waves.", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 88),
 		Size = UDim2.fromOffset(700, 22),
-		TextSize = 16,
+		TextSize = 15,
 		TextColor3 = UIKit.Colors.Muted,
-		Font = Enum.Font.GothamMedium,
+		Font = UIKit.Fonts.Light,
 	})
 	cards = HeroCards.build(heroMenu, function(name)
 		Remotes.get("SelectHero"):FireServer(name)
@@ -88,26 +95,25 @@ local function buildHeroMenu()
 		Size = UDim2.fromOffset(110, 38),
 		BackgroundColor3 = UIKit.Colors.PanelLight,
 		TextColor3 = UIKit.Colors.Text,
-		TextSize = 16,
+		TextSize = 14,
+		Font = UIKit.Fonts.Title,
 	}, function()
 		setHeroMenu(false)
 	end)
 end
 
 local function buildSquadPanel()
-	squadPanel = UIKit.frame(gui, {
+	squadPanel = UIKit.panel(gui, {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -16, 0.5, 0),
-		Size = UDim2.fromOffset(300, 360),
+		Size = UDim2.fromOffset(310, 360),
 		Visible = false,
 	})
-	UIKit.corner(squadPanel, 12)
-	UIKit.stroke(squadPanel, UIKit.Colors.Accent, 2, 0.4)
 	squadTitle = UIKit.label(squadPanel, "SQUAD", {
 		Position = UDim2.fromOffset(14, 10),
 		Size = UDim2.new(1, -28, 0, 30),
-		TextSize = 24,
-		Font = Enum.Font.GothamBlack,
+		TextSize = 20,
+		Font = UIKit.Fonts.Title,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	squadStatus = UIKit.label(squadPanel, "", {
@@ -123,7 +129,8 @@ local function buildSquadPanel()
 			Size = UDim2.new(1, -28, 0, 34),
 			BackgroundColor3 = UIKit.Colors.PanelLight,
 		})
-		UIKit.corner(row, 8)
+		UIKit.corner(row, 3)
+		UIKit.stroke(row, UIKit.Colors.Accent, 1, 0.75)
 		slotLabels[index] = UIKit.label(row, "", {
 			Position = UDim2.fromOffset(10, 0),
 			Size = UDim2.new(1, -20, 1, 0),
@@ -157,7 +164,7 @@ local function buildSquadPanel()
 	}, function()
 		Remotes.get("SquadAction"):FireServer("Leave")
 	end)
-	squadPanel.Size = UDim2.fromOffset(300, buttonsTop + 92)
+	squadPanel.Size = UDim2.fromOffset(310, buttonsTop + 92)
 end
 
 local function updateSquad()
@@ -225,28 +232,39 @@ function LobbyUI.init()
 	buildHeroMenu()
 	buildSquadPanel()
 
-	UIKit.label(gui, "Pick a hero (H), then step onto a squad pad. The host can fill empty slots with bots.", {
+	local header = UIKit.panel(gui, {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 14),
-		Size = UDim2.fromOffset(760, 24),
+		Position = UDim2.new(0.5, 0, 0, 12),
+		Size = UDim2.fromOffset(620, 58),
+	})
+	UIKit.label(header, "ZOMBIE SIEGE  ·  MISSION BRIEFING", {
+		Position = UDim2.fromOffset(0, 6),
+		Size = UDim2.new(1, 0, 0, 24),
 		TextSize = 16,
-		Font = Enum.Font.GothamBold,
-		TextStrokeTransparency = 0.5,
+		Font = UIKit.Fonts.Title,
+	})
+	UIKit.label(header, "Pick a hero (H), then step onto a squad pad. The host can fill empty slots with bots.", {
+		Position = UDim2.fromOffset(0, 32),
+		Size = UDim2.new(1, 0, 0, 18),
+		TextSize = 13,
+		Font = UIKit.Fonts.Light,
+		TextColor3 = UIKit.Colors.Muted,
 	})
 	heroLabel = UIKit.label(gui, "", {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 16, 1, -16),
-		Size = UDim2.fromOffset(360, 28),
-		TextSize = 20,
-		Font = Enum.Font.GothamBlack,
+		Size = UDim2.fromOffset(420, 28),
+		TextSize = 16,
+		Font = UIKit.Fonts.Title,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextStrokeTransparency = 0.5,
 	})
 	heroButton = UIKit.button(gui, "HEROES (H)", {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 60),
-		Size = UDim2.fromOffset(130, 36),
-		TextSize = 15,
+		Position = UDim2.new(1, -16, 0, 16),
+		Size = UDim2.fromOffset(140, 34),
+		TextSize = 12,
+		Font = UIKit.Fonts.Title,
 	}, function()
 		setHeroMenu(not heroMenu.Visible)
 	end)
@@ -254,8 +272,8 @@ function LobbyUI.init()
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.24),
 		Size = UDim2.fromOffset(900, 60),
-		TextSize = 30,
-		Font = Enum.Font.GothamBlack,
+		TextSize = 24,
+		Font = UIKit.Fonts.Title,
 		TextStrokeTransparency = 1,
 		TextTransparency = 1,
 		ZIndex = 10,
@@ -285,7 +303,7 @@ function LobbyUI.init()
 		local name = LocalPlayer:GetAttribute("Hero")
 		local hero = if typeof(name) == "string" then Heroes[name] else nil
 		cards.setSelected(if hero then name else nil)
-		heroLabel.Text = if hero then "Hero: " .. hero.DisplayName else "Hero: none"
+		heroLabel.Text = if hero then "OPERATIVE: " .. string.upper(hero.DisplayName) else "OPERATIVE: NONE"
 		heroLabel.TextColor3 = if hero then hero.Color else UIKit.Colors.Muted
 		heroButton.Visible = not heroMenu.Visible
 		updateSquad()

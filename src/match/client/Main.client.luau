@@ -5,6 +5,7 @@ local order = {
 	"AnimationController",
 	"EffectsController",
 	"CameraController",
+	"MovementController",
 	"HUD",
 	"HeroSelect",
 	"BuildMenu",

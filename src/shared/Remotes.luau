@@ -15,6 +15,10 @@ local RELIABLE = {
 	"MatchResult", -- S→C result table
 	"SquadAction", -- C→S action ("Join", "Leave", "ToggleBots", "Start"), value
 	"PickCard", -- C→S choice index (1-3) or "Reroll"
+	"Heavy", -- C→S heavy melee attack
+	"Dodge", -- C→S dodge roll
+	"Sprint", -- C→S sprinting on/off
+	"Flinch", -- S→C you took a hit hard enough to stagger
 	"CardOffer", -- S→C { Cards = { cardId }, Deadline = serverTime, RerollCost = number } or nil to close
 }
 

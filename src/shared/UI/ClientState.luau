@@ -4,6 +4,10 @@ local ClientState = {}
 ClientState.MenuOpen = false -- a menu that needs the mouse is open
 ClientState.FreeMouse = false -- the player turned shift lock off (Shift or Ctrl)
 ClientState.Attacking = false -- the attack button is held
+ClientState.ADS = false -- aiming down sights (Commando)
+ClientState.Sprinting = false -- sprinting
+-- Fires { Kill: boolean, Headshot: boolean } when one of your hits lands (the HUD shows a hit marker).
+ClientState.HitMarker = Instance.new("BindableEvent")
 ClientState.Changed = Instance.new("BindableEvent")
 
 local openMenus: { [string]: boolean } = {}

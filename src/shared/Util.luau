@@ -65,6 +65,13 @@ function Util.weldModelTo(model: Instance, anchor: BasePart)
 	end
 end
 
+-- Sets a hero's walk speed and records it for the client's movement controller, which builds the
+-- actual speed (acceleration, sprint, aiming, attacking) on top of it.
+function Util.setWalkSpeed(humanoid: Humanoid, speed: number)
+	humanoid.WalkSpeed = speed
+	humanoid:SetAttribute("BaseWalkSpeed", speed)
+end
+
 function Util.formatTime(seconds: number): string
 	seconds = math.max(0, math.ceil(seconds))
 	return string.format("%d:%02d", seconds // 60, seconds % 60)

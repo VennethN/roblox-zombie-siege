@@ -45,6 +45,9 @@ local JOINTS = {
 	{ "LeftAnkle", "LeftLowerLeg", "LeftFoot", Vector3.new(-0.5, 0.3, 0) },
 }
 
+-- Part sizes and centres of the blocky R15 rest pose (used to fit armour to any avatar).
+NpcFactory.RestParts = PARTS
+
 local function buildBlockRig(colors: Colors): Model
 	local model = Instance.new("Model")
 	local parts: { [string]: BasePart } = {}

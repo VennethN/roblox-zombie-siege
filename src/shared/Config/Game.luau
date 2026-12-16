@@ -36,6 +36,35 @@ return {
 
 	ResultsDuration = 12,
 
+	-- Heavy, Dark Souls-like movement. Times in seconds, speeds as multipliers of the hero's walk speed.
+	Movement = {
+		Acceleration = 0.3, -- seconds from a standstill to full speed
+		StartSpeed = 0.35, -- share of full speed when starting to move
+		TurnRate = 600, -- degrees per second the character can turn
+		AttackSlow = 0.3, -- speed while swinging a melee weapon
+		AdsSlow = 0.6,
+		SprintMultiplier = 1.45,
+		SprintHoldTime = 0.22, -- hold the dodge key this long to sprint instead
+		DodgeDistance = 16,
+		DodgeDuration = 0.5,
+		DodgeInvulnerable = 0.35,
+		FlinchSlow = 0.45,
+		FlinchDuration = 0.35,
+		FlinchThreshold = 8, -- health damage (after shields) that makes you flinch
+	},
+	Stamina = {
+		Max = 100,
+		RegenPerSecond = 34,
+		RegenDelay = 0.8,
+		DodgeCost = 26,
+		SprintPerSecond = 16,
+		LightAttackCost = 12,
+	},
+	Shield = {
+		RegenDelay = 4.5, -- seconds without damage before the shield recharges
+		RegenPerSecond = 22,
+	},
+
 	-- Set to true to always play the keyframe data in Shared/Generated/AnimationData instead of the uploaded
 	-- animation assets (useful when the experience is owned by a different account than the animations).
 	ForceFallbackAnimations = false,

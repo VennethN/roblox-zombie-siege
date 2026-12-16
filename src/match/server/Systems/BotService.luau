@@ -12,6 +12,7 @@ local Heroes = require(Shared.Config.Heroes)
 local Util = require(Shared.Util)
 local GameState = require(script.Parent.GameState)
 local NpcFactory = require(script.Parent.NpcFactory)
+local Shields = require(script.Parent.Shields)
 
 local BotService = {}
 
@@ -144,9 +145,10 @@ local function spawnBody(bot: Bot)
 	for _, weapon in bot.Hero.Weapons do
 		ctx.Assets.mountWeapon(model, weapon.Model, weapon.Hand)
 	end
+	ctx.Assets.mountArmor(model, bot.HeroName)
 	humanoid.MaxHealth = math.floor(bot.Hero.MaxHealth * ctx.Stats.get(bot, "MaxHealth"))
 	humanoid.Health = humanoid.MaxHealth
-	humanoid.WalkSpeed = bot.Hero.WalkSpeed + ctx.Stats.get(bot, "MoveSpeed")
+	Util.setWalkSpeed(humanoid, bot.Hero.WalkSpeed + ctx.Stats.get(bot, "MoveSpeed"))
 	humanoid.BreakJointsOnDeath = false
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
 	humanoid.HealthDisplayDistance = 60
@@ -159,6 +161,7 @@ local function spawnBody(bot: Bot)
 		root:SetNetworkOwner(nil)
 	end)
 	bot.Model, bot.Humanoid, bot.Root = model, humanoid, root
+	Shields.setup(model, bot, bot.Hero.MaxShield)
 	bot.Downed, bot.Respawning = false, false
 	bot.StuckFrom = root.Position
 	bot.LastMoveTarget = nil
@@ -282,7 +285,7 @@ function BotService.refreshStats(bot: Bot)
 	humanoid.MaxHealth = math.floor(bot.Hero.MaxHealth * ctx.Stats.get(bot, "MaxHealth"))
 	if not bot.Downed then
 		humanoid.Health = math.max(1, humanoid.MaxHealth * fraction)
-		humanoid.WalkSpeed = bot.Actor.baseSpeed()
+		Util.setWalkSpeed(humanoid, bot.Actor.baseSpeed())
 	end
 	local size = ctx.Combat.magazineSize(bot.Actor)
 	if size and bot.Model then
@@ -322,7 +325,7 @@ function BotService.revive(bot: Bot, reviverName: string?)
 		prompt:Destroy()
 	end
 	humanoid.Health = humanoid.MaxHealth * Config.ReviveHealthFraction
-	humanoid.WalkSpeed = bot.Actor.baseSpeed()
+	Util.setWalkSpeed(humanoid, bot.Actor.baseSpeed())
 	ctx.Combat.setInvulnerable(bot, 1.5)
 	if reviverName then
 		GameState.notifyAll(string.format("%s revived bot %s", reviverName, bot.Name), Color3.fromRGB(120, 255, 140), 2)
@@ -339,7 +342,7 @@ local function enterDowned(bot: Bot)
 	bot.DownedToken += 1
 	local token = bot.DownedToken
 	humanoid.Health = 1
-	humanoid.WalkSpeed = 0
+	Util.setWalkSpeed(humanoid, 0)
 	humanoid:MoveTo(bot.Root and bot.Root.Position or Vector3.zero)
 	model:SetAttribute("Downed", true)
 	model:SetAttribute("AnimState", "Downed")
@@ -395,11 +398,21 @@ function BotService.damage(bot: Bot, amount: number)
 	if multiplier <= 0 then
 		return
 	end
-	amount = math.max(1, math.floor(amount * multiplier + 0.5))
+	amount = Shields.absorb(bot, amount * multiplier)
+	if amount <= 0 then
+		if bot.Root then
+			GameState.fx("ShieldHit", { Position = bot.Root.Position })
+		end
+		return
+	end
+	amount = math.max(1, math.floor(amount + 0.5))
 	if humanoid.Health - amount <= 0 then
 		enterDowned(bot)
 	else
 		humanoid.Health -= amount
+		if amount >= Config.Movement.FlinchThreshold and bot.Model and rng:NextNumber() < 0.5 then
+			GameState.playAnim(bot.Model, "Hit_Flinch", 1)
+		end
 	end
 	if bot.Root then
 		GameState.fx("PlayerHit", { Position = bot.Root.Position, Amount = amount })
@@ -514,6 +527,12 @@ local function tryAbilities(bot: Bot, target: any)
 	local humanoid = bot.Humanoid :: Humanoid
 	local position = root.Position
 	local healthFraction = humanoid.Health / humanoid.MaxHealth
+	-- Roll away when hurt and something is right on top of us.
+	local threat = nearestZombie(position, 6)
+	if threat and healthFraction < 0.35 and ctx.Combat.stamina(actor) > 30 and ctx.Combat.dodge(actor) then
+		roll(bot, { Distance = Config.Movement.DodgeDistance, Duration = Config.Movement.DodgeDuration }, Util.flatUnit(position - threat.Root.Position))
+		return
+	end
 	for _, slot in { "Q", "E", "F" } do
 		if ctx.Combat.cooldownLeft(actor, slot) <= 0 then
 			local ability = bot.Hero.Abilities[slot]
@@ -529,15 +548,8 @@ local function tryAbilities(bot: Bot, target: any)
 			elseif kind == "Grenade" then
 				aim = bestCluster(position, 55, 3)
 				use = aim ~= nil
-			elseif kind == "Roll" then
-				local threat = nearestZombie(position, 6)
-				if threat and healthFraction < 0.4 then
-					local away = Util.flatUnit(position - threat.Root.Position)
-					if ctx.Combat.ability(actor, slot, position + away * 20) then
-						roll(bot, ability, away)
-					end
-					return
-				end
+			elseif kind == "Stim" then
+				use = healthFraction < 0.55
 			elseif kind == "Overdrive" then
 				local count, boss = countWithin(position, 45)
 				use = count >= 6 or boss
@@ -665,6 +677,13 @@ local function fight(bot: Bot, target: any, t: number)
 		else
 			bot.ComboIndex = bot.ComboIndex % #primary.Combo + 1
 		end
+		-- Heavy attack into a crowd when there's stamina to spare.
+		if bot.Hero.Heavy and ctx.Combat.stamina(bot.Actor) > 60 and countWithin(targetPosition, 8) >= 2 and rng:NextNumber() < 0.3 then
+			if ctx.Combat.heavy(bot.Actor) then
+				bot.LastPrimary = t
+				return
+			end
+		end
 		if ctx.Combat.primary(bot.Actor, targetPosition, bot.ComboIndex) then
 			bot.LastPrimary = t
 		end
@@ -678,7 +697,7 @@ local function fight(bot: Bot, target: any, t: number)
 			stop(bot)
 		end
 		face(bot, targetPosition)
-		ctx.Combat.primary(bot.Actor, targetPosition + Vector3.new(0, target.Radius * 0.4, 0), nil)
+		ctx.Combat.primary(bot.Actor, targetPosition + Vector3.new(0, target.Radius * 0.4, 0), nil, { Ads = true })
 	end
 end
 

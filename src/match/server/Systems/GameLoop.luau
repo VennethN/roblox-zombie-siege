@@ -344,6 +344,7 @@ local function runWave(token: number, wave: number): boolean
 	end
 	for _, player in Players:GetPlayers() do
 		ctx.Players.addCoins(player, Config.WaveClearBonus)
+		ctx.Combat.refillReserve(ctx.Combat.actorForPlayer(player))
 	end
 	GameState.notifyAll(string.format("Wave %d cleared! +%d coins", wave, Config.WaveClearBonus), Color3.fromRGB(140, 255, 160), 3)
 	return true
