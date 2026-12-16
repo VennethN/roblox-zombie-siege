@@ -1,9 +1,11 @@
--- The hand-off from the lobby to the match place: the squad, their heroes and whether empty slots are
--- filled with bots. The lobby server sends it as teleport data; the match server reads it from the
+-- The hand-off from the lobby to the match place: the squad, their heroes, whether empty slots are
+-- filled with bots, and the stage and difficulty the host picked. The lobby server sends it as teleport data; the match server reads it from the
 -- first arriving player's join data. It passes through the client, so the match treats it as a
 -- request and checks every field.
 local Config = require(script.Parent.Config.Game)
+local Difficulties = require(script.Parent.Config.Difficulties)
 local Heroes = require(script.Parent.Config.Heroes)
+local Stages = require(script.Parent.Config.Stages)
 
 local MatchLaunch = {}
 
@@ -16,6 +18,10 @@ export type Launch = {
 	Members: { number },
 	Heroes: { [string]: string },
 	FillBots: boolean,
+	-- A stage id from Config.Stages.Order or "Random"; nil means Random.
+	Stage: string?,
+	-- A difficulty from Config.Difficulties.Order; nil means the default.
+	Difficulty: string?,
 }
 
 -- Lobby side: the table to pass to TeleportOptions:SetTeleportData.
@@ -28,6 +34,8 @@ function MatchLaunch.encode(launch: Launch): { [string]: any }
 		Members = launch.Members,
 		Heroes = launch.Heroes,
 		FillBots = launch.FillBots,
+		Stage = launch.Stage,
+		Difficulty = launch.Difficulty,
 	}
 end
 
@@ -63,6 +71,8 @@ function MatchLaunch.decode(data: any): Launch?
 		Members = members,
 		Heroes = heroes,
 		FillBots = data.FillBots == true,
+		Stage = if Stages.isChoice(data.Stage) then data.Stage else nil,
+		Difficulty = if typeof(data.Difficulty) == "string" and table.find(Difficulties.Order, data.Difficulty) then data.Difficulty else nil,
 	}
 end
 

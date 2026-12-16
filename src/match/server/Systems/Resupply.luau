@@ -6,14 +6,15 @@ local GameState = require(script.Parent.GameState)
 local Resupply = {}
 
 local COOLDOWN = 15
-local POSITIONS = { Vector3.new(-12, 0, 30), Vector3.new(12, 0, 30) }
+-- Used when the stage doesn't say where its crates go (Map.ResupplyPositions).
+local DEFAULT_POSITIONS = { Vector3.new(-12, 0, 30), Vector3.new(12, 0, 30) }
 
 function Resupply.build(ctx: any)
 	local folder = Instance.new("Folder")
 	folder.Name = "Resupply"
 	folder.Parent = ctx.Map.Folder
 	local lastUse: { [Player]: number } = {}
-	for _, position in POSITIONS do
+	for _, position in ctx.Map.ResupplyPositions or DEFAULT_POSITIONS do
 		local crate = Instance.new("Part")
 		crate.Name = "AmmoCrate"
 		crate.Anchored = true

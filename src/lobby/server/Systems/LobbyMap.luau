@@ -13,6 +13,7 @@ export type Pad = {
 	Part: BasePart,
 	Label: TextLabel,
 	Sub: TextLabel,
+	Info: TextLabel,
 	Ring: BasePart,
 	Exit: Vector3,
 }
@@ -102,17 +103,17 @@ local function surfaceText(target: BasePart, face: Enum.NormalId, lines: { { Tex
 	end
 end
 
-local function padBillboard(parent: BasePart, name: string): (TextLabel, TextLabel)
+local function padBillboard(parent: BasePart, name: string): (TextLabel, TextLabel, TextLabel)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "SquadBoard"
-	gui.Size = UDim2.fromOffset(270, 90)
+	gui.Size = UDim2.fromOffset(270, 116)
 	gui.StudsOffset = Vector3.new(0, 3, 0)
 	gui.MaxDistance = 140
 	gui.AlwaysOnTop = false
 	gui.LightInfluence = 0
 	gui.Parent = parent
 	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, 0, 0.5, 0)
+	title.Size = UDim2.new(1, 0, 0.4, 0)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.Michroma
 	title.TextScaled = true
@@ -121,8 +122,8 @@ local function padBillboard(parent: BasePart, name: string): (TextLabel, TextLab
 	title.Text = name
 	title.Parent = gui
 	local sub = Instance.new("TextLabel")
-	sub.Position = UDim2.fromScale(0, 0.52)
-	sub.Size = UDim2.new(1, 0, 0.42, 0)
+	sub.Position = UDim2.fromScale(0, 0.42)
+	sub.Size = UDim2.new(1, 0, 0.28, 0)
 	sub.BackgroundTransparency = 1
 	sub.Font = Enum.Font.GothamBold
 	sub.TextScaled = true
@@ -130,7 +131,19 @@ local function padBillboard(parent: BasePart, name: string): (TextLabel, TextLab
 	sub.TextStrokeTransparency = 0.4
 	sub.Text = "Step on to join · 0/4"
 	sub.Parent = gui
-	return title, sub
+	-- The squad's stage and difficulty.
+	local info = Instance.new("TextLabel")
+	info.Name = "Info"
+	info.Position = UDim2.fromScale(0, 0.73)
+	info.Size = UDim2.new(1, 0, 0.24, 0)
+	info.BackgroundTransparency = 1
+	info.Font = Enum.Font.GothamBold
+	info.TextScaled = true
+	info.TextColor3 = Color3.fromRGB(170, 180, 190)
+	info.TextStrokeTransparency = 0.4
+	info.Text = "Host picks stage and difficulty"
+	info.Parent = gui
+	return title, sub, info
 end
 
 local function setupLighting()
@@ -328,7 +341,7 @@ function LobbyMap.build(): Map
 			Color = COLORS.Orange,
 			Material = Enum.Material.Neon,
 		})
-		local title, sub = padBillboard(beamPart, name)
+		local title, sub, info = padBillboard(beamPart, name)
 		table.insert(pads, {
 			Id = index,
 			Name = name,
@@ -337,6 +350,7 @@ function LobbyMap.build(): Map
 			Part = pad,
 			Label = title,
 			Sub = sub,
+			Info = info,
 			Ring = ring,
 			Exit = position + Vector3.new(0, 3, PAD_RADIUS + 6),
 		})

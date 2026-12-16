@@ -1,5 +1,6 @@
--- Lobby UI: hero menu (H), the squad panel with the host's bot toggle and Start button, a help line and
--- notification banners.
+-- Lobby UI: hero menu (H), the QUICK DEPLOY card (with the stage and difficulty you'd like), the squad
+-- panel (the host picks stage, difficulty and bots, and can start now), a help line and notification
+-- banners.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -8,7 +9,9 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config.Game)
+local Difficulties = require(Shared.Config.Difficulties)
 local Heroes = require(Shared.Config.Heroes)
+local Stages = require(Shared.Config.Stages)
 local Remotes = require(Shared.Remotes)
 local Util = require(Shared.Util)
 local ClientState = require(Shared.UI.ClientState)
@@ -29,7 +32,16 @@ local squadTitle: TextLabel
 local squadStatus: TextLabel
 local slotLabels: { TextLabel } = {}
 local botsButton: TextButton
+local stageButton: TextButton
+local stageDescription: TextLabel
+local difficultyButton: TextButton
 local startButton: TextButton
+local deployCard: Frame
+local quickButton: TextButton
+local quickHint: TextLabel
+local preferenceRow: Frame
+local prefStageButton: TextButton
+local prefDifficultyButton: TextButton
 local leaveButton: TextButton
 local banner: TextLabel
 local bannerToken: {}? = nil
@@ -57,6 +69,40 @@ local function heroName(player: Player): string
 	local name = player:GetAttribute("Hero")
 	local hero = if typeof(name) == "string" then Heroes[name] else nil
 	return if hero then hero.DisplayName else "choosing…"
+end
+
+-- The entry after `current` in `list`, wrapping round.
+local function nextIn(list: { string }, current: any): string
+	local index = table.find(list, current) or 0
+	return list[index % #list + 1]
+end
+
+local function stageText(stageId: any): string
+	return "STAGE: " .. string.upper(Stages.displayName(if typeof(stageId) == "string" then stageId else Stages.Default)) .. "  ▸"
+end
+
+local function stageBlurb(stageId: any): string
+	if Stages.isStage(stageId) then
+		return (Stages :: any)[stageId].Description
+	end
+	return "A random stage: Outpost, Dockyard or Relay Station."
+end
+
+local function paintDifficulty(button: TextButton, name: any, enabled: boolean)
+	local difficulty = Difficulties.get(if typeof(name) == "string" then name else nil)
+	button.Text = "DIFFICULTY: " .. string.upper(difficulty.DisplayName) .. "  ▸"
+	button.BackgroundColor3 = difficulty.Color
+	button.TextColor3 = Color3.fromRGB(15, 18, 24)
+	button.Active = enabled
+	button.AutoButtonColor = enabled
+	button.BackgroundTransparency = if enabled then 0 else 0.5
+end
+
+-- The squad folder the local player is in, if any.
+local function squadFolder(): Instance?
+	local squadId = LocalPlayer:GetAttribute("Squad")
+	local squads = ReplicatedStorage:FindFirstChild("Squads")
+	return if typeof(squadId) == "number" and squadId > 0 and squads then squads:FindFirstChild("Squad" .. squadId) else nil
 end
 
 local function buildHeroMenu()
@@ -139,7 +185,40 @@ local function buildSquadPanel()
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		})
 	end
-	local buttonsTop = 70 + Config.MaxPlayers * 40 + 6
+	local choicesTop = 70 + Config.MaxPlayers * 40 + 6
+	stageButton = UIKit.button(squadPanel, "", {
+		Position = UDim2.fromOffset(14, choicesTop),
+		Size = UDim2.new(1, -28, 0, 36),
+		TextSize = 15,
+		BackgroundColor3 = UIKit.Colors.PanelLight,
+		TextColor3 = UIKit.Colors.Text,
+	}, function()
+		local folder = squadFolder()
+		if folder then
+			Remotes.get("SquadAction"):FireServer("SetStage", nextIn(Stages.choices(), folder:GetAttribute("Stage")))
+		end
+	end)
+	stageDescription = UIKit.label(squadPanel, "", {
+		Position = UDim2.fromOffset(16, choicesTop + 38),
+		Size = UDim2.new(1, -32, 0, 30),
+		TextSize = 12,
+		Font = UIKit.Fonts.Light,
+		TextColor3 = UIKit.Colors.Muted,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+	})
+	difficultyButton = UIKit.button(squadPanel, "", {
+		Position = UDim2.fromOffset(14, choicesTop + 70),
+		Size = UDim2.new(1, -28, 0, 36),
+		TextSize = 15,
+	}, function()
+		local folder = squadFolder()
+		if folder then
+			Remotes.get("SquadAction"):FireServer("SetDifficulty", nextIn(Difficulties.Order, folder:GetAttribute("Difficulty")))
+		end
+	end)
+	local buttonsTop = choicesTop + 112
 	botsButton = UIKit.button(squadPanel, "", {
 		Position = UDim2.fromOffset(14, buttonsTop),
 		Size = UDim2.new(1, -28, 0, 36),
@@ -167,11 +246,82 @@ local function buildSquadPanel()
 	squadPanel.Size = UDim2.fromOffset(310, buttonsTop + 92)
 end
 
+-- QUICK DEPLOY: the big button bottom-centre, with the stage and difficulty you'd like underneath.
+local function buildDeployCard()
+	deployCard = UIKit.panel(gui, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -18),
+		Size = UDim2.fromOffset(440, 156),
+	}, UIKit.Colors.Good)
+	quickButton = UIKit.button(deployCard, "QUICK DEPLOY", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 12),
+		Size = UDim2.new(1, -28, 0, 58),
+		BackgroundColor3 = UIKit.Colors.Good,
+		TextColor3 = Color3.fromRGB(10, 20, 14),
+		TextSize = 28,
+		Font = UIKit.Fonts.Title,
+	}, function()
+		Remotes.get("SquadAction"):FireServer("QuickDeploy")
+	end)
+	quickHint = UIKit.label(deployCard, "", {
+		Position = UDim2.fromOffset(14, 74),
+		Size = UDim2.new(1, -28, 0, 20),
+		TextSize = 13,
+		Font = UIKit.Fonts.Light,
+		TextColor3 = UIKit.Colors.Muted,
+	})
+	preferenceRow = UIKit.frame(deployCard, {
+		Position = UDim2.fromOffset(14, 102),
+		Size = UDim2.new(1, -28, 0, 40),
+		BackgroundTransparency = 1,
+	})
+	prefStageButton = UIKit.button(preferenceRow, "", {
+		Size = UDim2.new(0.5, -4, 1, 0),
+		TextSize = 13,
+		BackgroundColor3 = UIKit.Colors.PanelLight,
+		TextColor3 = UIKit.Colors.Text,
+	}, function()
+		Remotes.get("SquadAction"):FireServer("SetStage", nextIn(Stages.choices(), LocalPlayer:GetAttribute("PreferredStage")))
+	end)
+	prefDifficultyButton = UIKit.button(preferenceRow, "", {
+		Position = UDim2.new(0.5, 4, 0, 0),
+		Size = UDim2.new(0.5, -4, 1, 0),
+		TextSize = 13,
+	}, function()
+		Remotes.get("SquadAction"):FireServer("SetDifficulty", nextIn(Difficulties.Order, LocalPlayer:GetAttribute("PreferredDifficulty")))
+	end)
+end
+
+local function updateDeployCard(folder: Instance?)
+	if not folder then
+		quickButton.Text = "QUICK DEPLOY"
+		quickButton.Active = true
+		quickButton.AutoButtonColor = true
+		quickButton.BackgroundTransparency = 0
+		quickHint.Text = "Joins an open squad, or starts right away with bots in the empty slots."
+		preferenceRow.Visible = true
+		prefStageButton.Text = stageText(LocalPlayer:GetAttribute("PreferredStage"))
+		paintDifficulty(prefDifficultyButton, LocalPlayer:GetAttribute("PreferredDifficulty"), true)
+		deployCard.Size = UDim2.fromOffset(440, 156)
+		return
+	end
+	local status = folder:GetAttribute("Status")
+	local isHost = folder:GetAttribute("Host") == LocalPlayer.UserId
+	preferenceRow.Visible = false
+	deployCard.Size = UDim2.fromOffset(440, 104)
+	local ready = isHost and status ~= "Deploying"
+	quickButton.Text = if status == "Deploying" then "DEPLOYING…" elseif isHost then "DEPLOY NOW" else "WAITING FOR THE SQUAD"
+	quickButton.Active = ready
+	quickButton.AutoButtonColor = ready
+	quickButton.BackgroundTransparency = if ready then 0 else 0.5
+	quickHint.Text = if isHost then "You're the host: set the stage and difficulty on the right." else "The squad host picks the stage and difficulty."
+end
+
 local function updateSquad()
-	local squadId = LocalPlayer:GetAttribute("Squad")
-	local squads = ReplicatedStorage:FindFirstChild("Squads")
-	local folder = if typeof(squadId) == "number" and squadId > 0 and squads then squads:FindFirstChild("Squad" .. squadId) else nil
+	local folder = squadFolder()
 	squadPanel.Visible = folder ~= nil
+	updateDeployCard(folder)
 	if not folder then
 		return
 	end
@@ -218,6 +368,13 @@ local function updateSquad()
 	botsButton.Active = canHost
 	botsButton.AutoButtonColor = canHost
 	botsButton.BackgroundTransparency = if canHost then 0 else 0.5
+	local stageId = folder:GetAttribute("Stage")
+	stageButton.Text = stageText(stageId)
+	stageButton.Active = canHost
+	stageButton.AutoButtonColor = canHost
+	stageButton.BackgroundTransparency = if canHost then 0 else 0.5
+	stageDescription.Text = stageBlurb(stageId)
+	paintDifficulty(difficultyButton, folder:GetAttribute("Difficulty"), canHost)
 	startButton.Visible = isHost
 	startButton.Active = canHost
 	startButton.BackgroundTransparency = if canHost then 0 else 0.5
@@ -231,6 +388,7 @@ function LobbyUI.init()
 	gui = UIKit.screen("LobbyUI", 1)
 	buildHeroMenu()
 	buildSquadPanel()
+	buildDeployCard()
 
 	local header = UIKit.panel(gui, {
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -243,7 +401,7 @@ function LobbyUI.init()
 		TextSize = 16,
 		Font = UIKit.Fonts.Title,
 	})
-	UIKit.label(header, "Pick a hero (H), then step onto a squad pad. The host can fill empty slots with bots.", {
+	UIKit.label(header, "1 · Pick a class (H)     2 · QUICK DEPLOY     — or step onto a squad pad with friends.", {
 		Position = UDim2.fromOffset(0, 32),
 		Size = UDim2.new(1, 0, 0, 18),
 		TextSize = 13,

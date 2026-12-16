@@ -1,6 +1,10 @@
 -- Starts every match-server system. Main calls this; tests call it too (with StartLoop = false) to get
 -- the same set-up on a server where scripts don't run on their own.
 local PhysicsService = game:GetService("PhysicsService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local MatchLaunch = require(ReplicatedStorage.Shared.MatchLaunch)
 
 local Systems = script.Parent
 local AssetLoader = require(Systems.AssetLoader)
@@ -22,7 +26,36 @@ local Bootstrap = {}
 
 local started: any = nil
 
-export type Options = { StartLoop: boolean? }
+-- Stage: build this stage (an id from Config.Stages, or "Random") without waiting for launch data.
+-- StartLoop = false: set everything up but don't run the match (tests).
+export type Options = { StartLoop: boolean?, Stage: string? }
+
+-- How long a fresh match server waits for the squad's first player, whose join data says which stage
+-- the host picked, before building a random stage.
+local LAUNCH_WAIT = 20
+
+-- The stage to build and the launch data it came from. Tests (StartLoop = false) and explicit stages
+-- don't wait; the production path waits up to LAUNCH_WAIT seconds for the first player.
+local function chooseStage(options: Options?): (string?, MatchLaunch.Launch?)
+	if options and options.Stage then
+		return options.Stage, nil
+	end
+	local wait = not options or options.StartLoop ~= false
+	local deadline = os.clock() + (if wait then LAUNCH_WAIT else 0)
+	while #Players:GetPlayers() == 0 and os.clock() < deadline do
+		task.wait(0.1)
+	end
+	for _, player in Players:GetPlayers() do
+		local ok, joinData = pcall(function()
+			return player:GetJoinData()
+		end)
+		local launch = if ok and typeof(joinData) == "table" then MatchLaunch.decode(joinData.TeleportData) else nil
+		if launch then
+			return launch.Stage, launch
+		end
+	end
+	return nil, nil
+end
 
 function Bootstrap.start(options: Options?): any
 	if started then
@@ -42,8 +75,10 @@ function Bootstrap.start(options: Options?): any
 	end
 
 	GameState.setPhase("Loading")
+	local stage, launch = chooseStage(options)
 	local ctx = {
-		Map = MapBuilder.build(),
+		Map = MapBuilder.build(stage),
+		Launch = launch,
 		Assets = AssetLoader,
 		Core = CoreService,
 		Players = PlayerService,
