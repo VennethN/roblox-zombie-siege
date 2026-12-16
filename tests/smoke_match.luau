@@ -45,6 +45,19 @@ report.models = sources
 local _, swordSize = ctx.Assets.clone("BusterSword"):GetBoundingBox()
 report.swordSize = string.format("%.2f x %.2f x %.2f", swordSize.X, swordSize.Y, swordSize.Z)
 
+-- Sci-fi pieces: grip points and fitted armour.
+local function findAttachment(model: Model, name: string): boolean
+	local found = model:FindFirstChild(name, true)
+	return found ~= nil and found:IsA("Attachment")
+end
+report.rifleMuzzle = findAttachment(ctx.Assets.clone("AssaultRifle"), "Muzzle")
+report.rifleSight = findAttachment(ctx.Assets.clone("AssaultRifle"), "Sight")
+report.turretPivot = findAttachment(ctx.Assets.clone("AutoTurret"), "Pivot")
+check(report.rifleMuzzle and report.turretPivot, "rifle muzzle or turret pivot marker missing")
+local reactor = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("ReactorDome")
+report.reactorPlaced = reactor ~= nil
+check(reactor ~= nil, "the reactor dome is not on the core platform")
+
 -- Uploaded animations: can this experience load them?
 local animationFailures = {}
 local animationCount = 0
@@ -82,6 +95,30 @@ for _, bot in { vanguard, gunslinger, ravager } do
 	mounted[bot.HeroName] = count
 end
 report.weaponsMounted = mounted
+local armorPieces = {}
+for _, bot in { vanguard, gunslinger, ravager } do
+	local armor = (bot.Model :: Model):FindFirstChild("Armor")
+	local count = 0
+	if armor then
+		for _, part in armor:GetDescendants() do
+			if part:IsA("BasePart") then
+				count += 1
+			end
+		end
+	end
+	armorPieces[bot.HeroName] = count
+	check(count >= 8, bot.HeroName .. " bot has " .. count .. " armour pieces")
+end
+report.armorPieces = armorPieces
+-- The helmet should sit on the head.
+local helmetOffset = nil
+local vArmor = (vanguard.Model :: Model):FindFirstChild("Armor")
+local helmet = vArmor and vArmor:FindFirstChild("Head", true)
+local head = vanguard.Model:FindFirstChild("Head")
+if helmet and helmet:IsA("BasePart") and head and head:IsA("BasePart") then
+	helmetOffset = string.format("%.2f", (helmet.Position - head.Position).Magnitude)
+end
+report.helmetOffsetFromHead = helmetOffset
 check(mounted.Vanguard == 1 and mounted.Commando == 1 and mounted.Ravager == 2, "bots are missing weapons")
 
 -- Park a zombie in front of an actor and return it.

@@ -386,6 +386,7 @@ PROP_PARTS = {
     "Chopper": ["Body", "Glass", "Rotor", "TailRotor", "Skids"],
 }
 HAS_MARKERS = {"BusterSword", "Pistol", "BattleAxe", "Rifle", "KnightSword", "KnightShield", "Medkit"}
+MARKER_NAMES = {"Grip", "Fwd", "Up"}
 
 
 def build_all_props():
@@ -443,3 +444,8 @@ def export_fbx(prop, filepath):
             o.name = name
             o.data.name = dname
     return [o.name.split("__", 1)[1] for o in objs]
+
+
+# The sci-fi models (docs/SCIFI_CONTRACT.md) register themselves into BUILDERS, PROP_PARTS,
+# HAS_MARKERS and MARKER_NAMES.
+import props_scifi  # noqa: E402,F401

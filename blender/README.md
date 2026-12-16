@@ -22,6 +22,17 @@ blender/build_all.sh
 | 3. Binary animations | Rojo, in `build_all.sh` | `assets/animations/build/<Name>.rbxm` (upload these as asset type Animation) |
 | 4. Parse check | `luau-lsp analyze` | — |
 | 5. Previews | `scripts/render_previews.py` (Cycles, CPU) then `scripts/compose_sheets.py` | `assets/previews/*.png` |
+| 6. UI images | `scripts/render_ui.py` then `scripts/ui_post.py` (Pillow: outline and glow) | `assets/ui/*.png` (256 × 256, transparent) and `assets/previews/ui_sheet.png` |
+
+The sci-fi models of `docs/SCIFI_CONTRACT.md` (PlasmaBuster, AssaultRifle, ArcAxe, AutoTurret,
+ReactorDome, Barricade and the three `Armor_<Hero>` sets) are in `scripts/props_scifi.py`, which
+registers itself into `props.py`. Armour is modelled around the blocky R15 rest pose; each piece is
+named after the R15 part it belongs on (glow pieces `Glow_<Part>`) and the set carries `Grip`/`Fwd`/`Up`
+markers at the character's feet so the game can find the frame after import.
+
+The Commando's rifle poses come from `tools/ik_rifle.py` (plain Python + numpy, about 5 minutes): it
+solves both arms so the rifle points where it should and the left hand sits under the handguard, and
+prints the joint angles that are pasted into `scripts/anim_defs.py`.
 
 Options: `SKIP_RENDER=1` skips the previews (about 5 minutes on 4 CPU cores);
 `FROM_BLEND=1` skips step 1 and exports the existing `.blend`, so changes made

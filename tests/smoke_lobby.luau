@@ -49,7 +49,21 @@ local weaponCount = 0
 for _, count in statues do
 	weaponCount += count
 end
-check(weaponCount >= 5, "hero statues hold " .. weaponCount .. " weapons, expected 5")
+local Heroes = require(ReplicatedStorage.Shared.Config.Heroes)
+local expectedWeapons = 0
+for _, heroName in Heroes.Order do
+	expectedWeapons += #Heroes[heroName].Weapons
+end
+check(weaponCount == expectedWeapons, string.format("hero statues hold %d weapons, expected %d", weaponCount, expectedWeapons))
+
+local armored = 0
+for _, inst in workspace:GetDescendants() do
+	if inst:IsA("Model") and inst:GetAttribute("Armor") then
+		armored += 1
+	end
+end
+report.statuesWithArmor = armored
+check(armored == 3, "expected 3 armoured hero statues, found " .. armored)
 
 local partCount = 0
 for _, inst in workspace:GetDescendants() do

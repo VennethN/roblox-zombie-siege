@@ -104,6 +104,7 @@ def author(arm, spec):
     action["keys_kind"] = spec["keys_kind"]
     action["impact"] = float(spec.get("impact") or -1.0)
     action["preview"] = spec.get("preview", "")
+    action["preview_base"] = spec.get("preview_base") or ""
 
     if arm.animation_data is None:
         arm.animation_data_create()

@@ -80,6 +80,7 @@ function Mannequins.build(map: any)
 		for _, weapon in hero.Weapons do
 			AssetLoader.mountWeapon(model, weapon.Model, weapon.Hand)
 		end
+		AssetLoader.mountArmor(model, heroName)
 		label(model, string.upper(hero.DisplayName), hero.Role, hero.Color)
 	end
 end

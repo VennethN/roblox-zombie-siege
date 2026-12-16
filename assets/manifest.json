@@ -7,6 +7,30 @@
           "id": 103666813048236,
           "sha256": "8245dab702a109689a0c288f1d890313f4ecff76e8c9e3a10587ea89c11e7009"
         },
+        "Commando_ADS": {
+          "id": 75366247192476,
+          "sha256": "a69d8b7aa4e2149ff7a8315d15abcd0c9e40300e94b2f4b242e7b43c6e30fb98"
+        },
+        "Commando_Fire": {
+          "id": 94219058122370,
+          "sha256": "7d7f5dd9de7965e5cb06de494d7dcf7023a625176588c09ef94c401f943d6d46"
+        },
+        "Commando_Hold": {
+          "id": 120451504502987,
+          "sha256": "d748760e9b2805b2f95d29ae64e2d945b51c86628288c45e719f91a987158ead"
+        },
+        "Commando_Reload": {
+          "id": 76736024714316,
+          "sha256": "ee8a486b786b504b522e790f66383dc3d4ad91cfb7f3e7bd5469d8e6e3a85f1b"
+        },
+        "Commando_Sprint": {
+          "id": 88980121309459,
+          "sha256": "383453b5cf4dab82bbc76c16b9f7ce3443f596a6dd4b860795260f513b6ad69f"
+        },
+        "Commando_Stim": {
+          "id": 107346672192664,
+          "sha256": "b04e7031df523cb190af6f29f43e0e1a8733f5951f4bb66b5c7abacef019c01c"
+        },
         "Defender_Knight_Hold": {
           "id": 112492299294917,
           "sha256": "445441f89f69d08d3c41fac5d40781e57c69226df9146048d5723ddceb83bd06"
@@ -26,6 +50,10 @@
         "Defender_Rifle_Hold": {
           "id": 134947939930567,
           "sha256": "e403cdc64f9cd03c6288a9af27275133cfa88ed62fc852f1fe85fd42826abf5a"
+        },
+        "Dodge_Roll": {
+          "id": 76711841734967,
+          "sha256": "7330b467bd25b0fe625141544f062916a3fc55d7d16f5b8ddab42af7a259db11"
         },
         "Downed": {
           "id": 119790327849091,
@@ -55,6 +83,10 @@
           "id": 113505945069317,
           "sha256": "6cdcb101027c3427e29e9c2b0b4d9cb8e7fe66587949d0f997332f420dd70495"
         },
+        "Hit_Flinch": {
+          "id": 126940572772404,
+          "sha256": "ad5372eec9c87718ad9f0cb64220a1b2b7c11568d6c35e843ac90f035907705f"
+        },
         "Ravager_Chop1": {
           "id": 71038426337248,
           "sha256": "9fd3c465d2963fdd5fada04780452c5bcb0eeb276031feeb9b84abcdcfd04708"
@@ -62,6 +94,10 @@
         "Ravager_Chop2": {
           "id": 94518375079949,
           "sha256": "42284fab22565e2c215344521aff979272fcbf64d529550c2c273b618f4e5a23"
+        },
+        "Ravager_Heavy": {
+          "id": 128595718067905,
+          "sha256": "ea547b127eb6ba554687f3c2d3f6c1fec174c81faa17a963a95e226e3d1624d4"
         },
         "Ravager_Hold": {
           "id": 107095471991176,
@@ -86,6 +122,10 @@
         "Vanguard_Guard": {
           "id": 119681318718111,
           "sha256": "c01bf34d0bf22fc734f2696dd561ad914522111a57c61031d2eabbba82dd0ecf"
+        },
+        "Vanguard_Heavy": {
+          "id": 105530030212909,
+          "sha256": "d810e12c50a48f928870722c90790acce9adf95b49e057f7e5b1dd2c93fe225c"
         },
         "Vanguard_Hold": {
           "id": 76128594444728,
@@ -132,7 +172,133 @@
           "sha256": "a8a7e8025489731bb9f4a79d90fb51697db015d39e379bec99629d610fae038c"
         }
       },
+      "Image": {
+        "Icon_Commando_E": {
+          "id": 135217519204044,
+          "sha256": "0cd533347654685a5d53f0607d8511cc76570267d6fd6c1f923f2adcfd3d633a"
+        },
+        "Icon_Commando_F": {
+          "id": 72139326148371,
+          "sha256": "7172df83a2c3ec9469abc2db4764dff50f307216bab61c909a108b92c3b37e84"
+        },
+        "Icon_Commando_Heavy": {
+          "id": 133479871279954,
+          "sha256": "a6429e2f02fd3ec9f7868767ea06bce9cd03f04396225f0944a3441fcf78aa29"
+        },
+        "Icon_Commando_Primary": {
+          "id": 96503595332524,
+          "sha256": "ee03693e38e3069142efd3900d153350a8c314a0cc59859530b25da6097c2242"
+        },
+        "Icon_Commando_Q": {
+          "id": 130117869919025,
+          "sha256": "b59ffaf2bfbd15c2d25d1610800c897725dae535be9165476c3c4306616babc7"
+        },
+        "Icon_Dodge": {
+          "id": 106766121812760,
+          "sha256": "bb59c18ce676fb640315f9ab1ddadfa65de71ea712df583a9861c7be06a66342"
+        },
+        "Icon_Knight": {
+          "id": 101536455821386,
+          "sha256": "cad8bd24e1bb57ca66dc5eaa04529ec20e1b0318b47c9ee78c28a4613dffaf66"
+        },
+        "Icon_Medic": {
+          "id": 91962717682576,
+          "sha256": "0c27e9e358cd450a6be26b2e3e3b6603beccc76c1fdbcd5b8ca14c03c9780e62"
+        },
+        "Icon_Ravager_E": {
+          "id": 78035107106007,
+          "sha256": "1961d17d80fd06721e885980f40322576947b813e60b9027bbb95e25ccbff6d9"
+        },
+        "Icon_Ravager_F": {
+          "id": 72548470996747,
+          "sha256": "fcc6d820da39805279c8dd237002c3c8df7a29ae056e6e0af5049ded38f317b0"
+        },
+        "Icon_Ravager_Heavy": {
+          "id": 83535563739252,
+          "sha256": "49f7eac688dc39017cf92e6eab7919269e3d60f2dcfddd77d0e752dae3292c5a"
+        },
+        "Icon_Ravager_Primary": {
+          "id": 72115617814635,
+          "sha256": "f61d8ad336c98b0dacef399e51b4f685b2a8677d9724037390805fab559d36d4"
+        },
+        "Icon_Ravager_Q": {
+          "id": 73973451961316,
+          "sha256": "bd6792df74cd9be4c6f369ac46e42835785db4dde48113927537b1c6f71d170f"
+        },
+        "Icon_Rifleman": {
+          "id": 131113439504323,
+          "sha256": "3aae30fa85e0375a70e249fb50b403efe4c994da1fa04a5fe9f8ce20ef38673c"
+        },
+        "Icon_Sprint": {
+          "id": 129977907141632,
+          "sha256": "1d899ed4b1d7853d623f0542e06683836c8ff893194564a2d649790a1b9b00b8"
+        },
+        "Icon_Turret": {
+          "id": 79549171392088,
+          "sha256": "10c16a27cce0309480179e41d64fd0cb1aba071f0be32f4acb5cd739ee5bc693"
+        },
+        "Icon_Vanguard_E": {
+          "id": 71528530869307,
+          "sha256": "38c5956e0f56da3f217a2c720eb28150389476e751be95c83e399cc4976d51dd"
+        },
+        "Icon_Vanguard_F": {
+          "id": 86774773973001,
+          "sha256": "4a38d94467aa715bec94305cb3f92214e3adf102335832093424028140e945de"
+        },
+        "Icon_Vanguard_Heavy": {
+          "id": 93345498125615,
+          "sha256": "54244614eaec2ea3c166a1d08cab295cc5d0f863c914991f4a5d71649d4d2103"
+        },
+        "Icon_Vanguard_Primary": {
+          "id": 70940272201726,
+          "sha256": "3bfbe7b39d7a7df0c2f3c93439c527e0ce114ad71e244dc611243f733f673c40"
+        },
+        "Icon_Vanguard_Q": {
+          "id": 104035705465305,
+          "sha256": "979a2b3fab7ab35c50b56cb24ad6c1ff999436ff54a64edab3327871e8b2493d"
+        },
+        "Portrait_Commando": {
+          "id": 122629256732356,
+          "sha256": "d4557e0a6cb91e676486b900025a418cc425f9378193bd701353ebabe8ecbf67"
+        },
+        "Portrait_Ravager": {
+          "id": 83348713145675,
+          "sha256": "8a14b7fea69239add629067cdf9a676f09dead9df6bef62270d825c318836f5d"
+        },
+        "Portrait_Vanguard": {
+          "id": 113059925146272,
+          "sha256": "63ab7aa687cc5853677598be6836fe07f18d15de4e3222336c4eaf7b719d1482"
+        }
+      },
       "Model": {
+        "ArcAxe": {
+          "id": 92052465047474,
+          "sha256": "697fe19af80b12ab7b214919bc44e7df77c4a7fb89399b8384eb243263d27a2e"
+        },
+        "Armor_Commando": {
+          "id": 91847651042495,
+          "sha256": "089d7827dcbc5b496803ba4946afa857b3f261ea434f1c0ee98e4270178dd400"
+        },
+        "Armor_Ravager": {
+          "id": 112025906429619,
+          "sha256": "f26ce5c09b0ff5d93e6ab66f490c5b9b561c515e0ba89b1ad85e5078d299db28"
+        },
+        "Armor_Vanguard": {
+          "id": 108805309709119,
+          "sha256": "b26fe359980797fa5bf4448d9cff6da8f97e820fc6a914086006b2d8ee65b649"
+        },
+        "AssaultRifle": {
+          "id": 133284484833547,
+          "sha256": "c29c548e19d74415401749e09960bfde47be81aaf27a08700e4598512c77f113"
+        },
+        "AutoTurret": {
+          "id": 97745774090746,
+          "sha256": "4c4be4f63f9bf286b0ec9efa004137d39ac6b23e8650fb1de09c1430aa65b144"
+        },
+        "Barricade": {
+          "id": 96373436608008,
+          "sha256": "e57898b19adc192c95521c391a6f45363127098f53f5cbe3495022a94ab3deaa"
+        },
         "BattleAxe": {
           "id": 111005852053693,
           "sha256": "66792373858d3a04ce20182d716b8ff5225c6b76b73b7a1c6994f2d3861b3604"
@@ -165,9 +331,17 @@
           "id": 88357968403486,
           "sha256": "3446338ac0a8ddae56fb31f619935e69d6f3fca68fc88acb8b2d688a18afb966"
         },
+        "PlasmaBuster": {
+          "id": 98953198226198,
+          "sha256": "3fbeccafc5007f24922ad0596791041372923be8bf169879beadb1fa1a026a62"
+        },
         "PowerCore": {
           "id": 98020283945147,
           "sha256": "79474309d02ed7005e3b462231e7481b81f2c4216743d39c57863b940f93a490"
+        },
+        "ReactorDome": {
+          "id": 136555762202175,
+          "sha256": "7bb23c983c83b0b12b2dd06abd7f444b1871c7f3e20ad934d90e358c6e22a1b4"
         },
         "Rifle": {
           "id": 105167588911615,

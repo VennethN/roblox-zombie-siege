@@ -18,15 +18,15 @@ BLEND="$HERE/build/zombie_siege_assets.blend"
 cd "$REPO"
 
 if [[ "${FROM_BLEND:-0}" != "1" ]]; then
-  echo "== 1/5 build scene (props, rig, actions)"
+  echo "== 1/6 build scene (props, rig, actions)"
   "$BLENDER" -b --factory-startup -P "$HERE/scripts/build_scene.py" 2>&1 | grep -E 'BUILD_OK|Error|Traceback|assert' || true
   [[ -f "$BLEND" ]] || { echo "build failed: $BLEND missing"; exit 1; }
 fi
 
-echo "== 2/5 export FBX, KeyframeSequence .rbxmx and AnimationData.luau"
+echo "== 2/6 export FBX, KeyframeSequence .rbxmx and AnimationData.luau"
 "$BLENDER" -b "$BLEND" -P "$HERE/scripts/export_assets.py" 2>&1 | grep -E 'EXPORT_OK|ROUND_TRIP|Error|Traceback' || true
 
-echo "== 3/5 build binary .rbxm animations with Rojo"
+echo "== 3/6 build binary .rbxm animations with Rojo"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p assets/animations/build
@@ -40,7 +40,7 @@ for f in assets/animations/*.rbxmx; do
 done
 echo "built $count .rbxm files"
 
-echo "== 4/5 parse-check AnimationData.luau"
+echo "== 4/6 parse-check AnimationData.luau"
 if command -v luau-lsp > /dev/null; then
   luau-lsp analyze --platform=standard src/shared/Generated/AnimationData.luau && echo "AnimationData.luau OK"
 else
@@ -48,8 +48,11 @@ else
 fi
 
 if [[ "${SKIP_RENDER:-0}" != "1" ]]; then
-  echo "== 5/5 render previews (Cycles, CPU)"
+  echo "== 5/6 render previews (Cycles, CPU)"
   "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_previews.py" 2>&1 | grep -E 'RENDER_OK|Error|Traceback' || true
   python3 "$HERE/scripts/compose_sheets.py"
+  echo "== 6/6 render UI portraits and icons"
+  "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_ui.py" 2>&1 | grep -E 'UI_OK|Error|Traceback' || true
+  python3 "$HERE/scripts/ui_post.py"
 fi
 echo "done"

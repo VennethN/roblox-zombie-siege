@@ -28,10 +28,13 @@ Z0 = (0, 0, 0)
 SPECS = []
 
 
-def anim(name, length, loop, priority, keys_kind, keys, easing="Cubic", impact=None, preview="hero"):
+def anim(name, length, loop, priority, keys_kind, keys, easing="Cubic", impact=None, preview="hero",
+         preview_base=None):
+    """preview_base: for previews only, an animation posed underneath (this one is an overlay in game)."""
     SPECS.append({
         "name": name, "length": length, "loop": loop, "priority": priority,
         "keys_kind": keys_kind, "keys": keys, "easing": easing, "impact": impact, "preview": preview,
+        "preview_base": preview_base,
     })
 
 
@@ -390,6 +393,116 @@ anim("Defender_Medic_Heal", 1.0, True, "Action", "Arms", [
     (0.5, merge(MEDIC, {RUA: (25, 0, -10), RLA: (72, 0, 0), LUA: (80, 0, 15)})),
 ], preview="medic")
 
+# ---------------------------------------------------------------------------
+# Sci-fi update (docs/SCIFI_CONTRACT.md)
+# ---------------------------------------------------------------------------
+ARMS_REST = {RUA: Z0, RLA: (10, 0, 0), RH: Z0, LUA: Z0, LLA: (10, 0, 0), LH: Z0}
+
+
+anim("Dodge_Roll", 0.6, False, "Action4", "Full", [
+    (0.0, merge(STAND, TORSO0, ARMS_REST)),
+    (0.07, merge(TUCK, {LT: (-25, 0, 0, 0, -0.6, 0)})),
+    (0.15, merge(TUCK, {LT: (-110, 0, 0, 0, -0.75, 0)})),
+    (0.23, merge(TUCK, {LT: (-200, 0, 0, 0, -0.7, 0)})),
+    (0.31, merge(TUCK, {LT: (-290, 0, 0, 0, -0.65, 0)})),
+    (0.40, merge(legs(40, -70, 30, -0.45, (-360, 0, 0)), {UT: (-20, 0, 0), HD: (-10, 0, 0)}, TUCK_ARMS)),
+    (0.50, merge(legs(10, -15, 5, -0.1, (-360, 0, 0)), TORSO0, ARMS_REST)),
+    (0.60, merge(legs(0, 0, 0, 0, (-360, 0, 0)), TORSO0, ARMS_REST)),
+], easing="Linear", preview="commando")
+
+anim("Hit_Flinch", 0.35, False, "Action3", "Upper", [
+    (0.0, {UT: Z0, HD: Z0}),
+    (0.08, {UT: (14, 8, -5), HD: (20, -10, 0)}),
+    (0.20, {UT: (6, 3, -2), HD: (8, -4, 0)}),
+    (0.35, {UT: Z0, HD: Z0}),
+], preview="vanguard_sci", preview_base="Vanguard_Hold")
+
+anim("Vanguard_Heavy", 1.0, False, "Action2", "Full", [
+    (0.0, merge(STAND, TORSO0, V_HOLD, L_REST)),
+    (0.30, merge(legs(18, -36, 18, -0.22), {UT: (15, 0, 0), HD: (8, 0, 0)},
+                 V_OVERHEAD, {RUA: (215, 0, -38), LUA: (215, 0, 38), RLA: (35, 0, 0), LLA: (35, 0, 0)})),
+    (0.45, merge(legs(20, -40, 20, -0.2), {UT: (0, 0, 0), HD: (0, 0, 0)},
+                 V_OVERHEAD, {RUA: (175, 0, -35), LUA: (175, 0, 35)})),
+    (0.55, merge(legs(48, -96, 48, -0.52), {UT: (-40, 0, 0), HD: (-10, 0, 0),
+                                                          RUA: (95, 0, -30), RLA: (5, 0, 0), RH: Z0,
+                                                          LUA: (95, 0, 30), LLA: (5, 0, 0), LH: Z0})),
+    (0.72, merge(legs(46, -92, 46, -0.5), {UT: (-36, 0, 0), RUA: (92, 0, -30), LUA: (92, 0, 30)})),
+    (1.0, merge(STAND, TORSO0, V_HOLD, L_REST)),
+], impact=0.55, preview="vanguard_sci")
+
+anim("Ravager_Heavy", 0.9, False, "Action2", "Full", [
+    (0.0, merge(STAND, TORSO0, X_HOLD)),
+    (0.25, merge(legs(15, -30, 15, -0.18), {UT: (15, 0, 0), HD: (10, 0, 0),
+                                             RUA: (200, 0, -25), RLA: (40, 0, 0), RH: Z0,
+                                             LUA: (200, 0, 25), LLA: (40, 0, 0), LH: Z0})),
+    (0.45, merge(legs(44, -88, 44, -0.48), {UT: (-38, 0, 0), HD: (-8, 0, 0),
+                                                        RUA: (80, 0, -20), RLA: (10, 0, 0),
+                                                        LUA: (80, 0, 20), LLA: (10, 0, 0)})),
+    (0.60, merge(legs(42, -84, 42, -0.46), {UT: (-34, 0, 0), RUA: (76, 0, -20), LUA: (76, 0, 20)})),
+    (0.90, merge(STAND, TORSO0, X_HOLD)),
+], impact=0.45, preview="ravager_sci")
+
+# Commando: assault rifle in the right hand, left hand under the handguard. Arm angles come from
+# blender/tools/ik_rifle.py. The torso is bladed 50 degrees to the right (left shoulder forward) so the
+# left hand can reach across the wide blocky shoulders; the head turns back to face forward. Every
+# Commando pose uses the same torso yaw, so Commando_Fire can kick the torso alone and works over
+# both the hip-fire hold and aiming down sights.
+C_TORSO = {UT: (0, -50, 0), HD: (0, 50, 0)}
+C_HOLD = {RUA: (17.0, -5.5, -60.8), RLA: (14.7, 0, 0), RH: (40.2, 58.4, -25.3),
+          LUA: (24.5, 18.4, 36.5), LLA: (57.4, 0, 0), LH: (-18.9, 19.4, 1.8)}
+C_ADS = {RUA: (87.5, -2.7, -63.6), RLA: (14.6, 0, 0), RH: (-19.4, 3.6, 13.2),
+         LUA: (47.8, 33.5, 47.2), LLA: (53.4, 0, 0), LH: (-20.0, 20.8, 2.8)}
+C_SPRINT = {RUA: (35.4, -0.1, -53.9), RLA: (14.6, 0, 0), RH: (-32.4, 23.6, -6.9),
+            LUA: (-9.4, 22.0, 35.3), LLA: (49.7, 0, 0), LH: (-10.3, 35.3, 0.5)}
+C_MAG = {RUA: (36.4, 2.8, -63.0), RLA: (14.6, 0, 0), RH: (-14.7, 66.3, 24.7),
+         LUA: (9.1, 15.3, 51.1), LLA: (28.3, 0, 0), LH: (-4.4, 19.1, 2.3)}
+C_MAG_OUT = {RUA: (29.3, -2.4, -68.1), RLA: (14.5, 0, 0), RH: (-27.1, 75.8, 36.9),
+             LUA: (-6.8, 13.4, 32.6), LLA: (14.4, 0, 0), LH: (-2.5, 17.4, 0.5)}
+C_CHARGE = {RUA: (29.1, -1.0, -60.4), RLA: (14.5, 0, 0), RH: (18.9, 61.8, -4.6),
+            LUA: (7.5, -11.9, 78.1), LLA: (55.3, 0, 0), LH: (2.6, 10.5, 4.5)}
+C_STIM_L = {LUA: (43.9, -28.7, 61.7), LLA: (72.6, 0, 0), LH: Z0}
+
+anim("Commando_Hold", 1.0, True, "Action", "Upper", [
+    (0.0, merge(C_TORSO, C_HOLD)),
+    (0.5, merge(C_TORSO, C_HOLD, {UT: (1.5, -50, 0), LUA: (25.5, 18.4, 36.5)})),
+], preview="commando")
+
+anim("Commando_ADS", 1.0, True, "Action2", "Upper", [
+    (0.0, merge({UT: (0, -50, 0), HD: (-4, 50, -8)}, C_ADS)),
+    (0.5, merge({UT: (0.8, -50, 0), HD: (-4, 50, -8)}, C_ADS)),
+], preview="commando")
+
+anim("Commando_Fire", 0.12, False, "Action3", "Upper", [
+    (0.0, {UT: (0, -50, 0)}),
+    (0.03, {UT: (7, -48.5, 1.5)}),
+    (0.12, {UT: (0, -50, 0)}),
+], preview="commando", preview_base="Commando_ADS")
+
+anim("Commando_Reload", 2.2, False, "Action3", "Upper", [
+    (0.0, merge(C_TORSO, C_HOLD)),
+    (0.3, merge({UT: (0, -50, 0), HD: (-15, 50, 0)}, C_MAG)),
+    (0.6, merge({UT: (0, -50, 0), HD: (-20, 45, 0)}, C_MAG_OUT)),
+    (1.0, merge({UT: (0, -50, 0), HD: (-20, 45, 0)}, C_MAG_OUT)),
+    (1.3, merge({UT: (0, -50, 0), HD: (-15, 50, 0)}, C_MAG)),
+    (1.45, merge({UT: (0, -50, 0), HD: (-15, 50, 0)}, C_MAG, {LUA: (15.1, 15.3, 51.1)})),
+    (1.75, merge({UT: (0, -50, 0), HD: (-8, 50, 0)}, C_CHARGE)),
+    (1.95, merge({UT: (0, -50, 0), HD: (-8, 50, 0)}, C_CHARGE, {LUA: (7.5, -11.9, 70.0)})),
+    (2.2, merge(C_TORSO, C_HOLD)),
+], preview="commando")
+
+anim("Commando_Sprint", 0.8, True, "Action", "Upper", [
+    (0.0, merge(C_TORSO, C_SPRINT)),
+    (0.4, merge(C_TORSO, C_SPRINT, {UT: (2, -50, 0), RUA: (38.4, -0.1, -53.9), LUA: (-6.4, 22.0, 35.3)})),
+], preview="commando")
+
+anim("Commando_Stim", 0.6, False, "Action3", "Upper", [
+    (0.0, merge(C_TORSO, C_HOLD)),
+    (0.2, merge(C_TORSO, C_HOLD, {LUA: (60.0, -28.7, 61.7), LLA: (85.0, 0, 0), LH: Z0})),
+    (0.3, merge(C_TORSO, C_HOLD, C_STIM_L)),
+    (0.42, merge(C_TORSO, C_HOLD, C_STIM_L)),
+    (0.6, merge(C_TORSO, C_HOLD)),
+], preview="commando")
+
 EXPECTED = {
     # name: (length, loop, priority, keys_kind, impact)  -- from docs/ASSET_CONTRACT.md
     "Vanguard_Hold": (1.0, True, "Action", "Arms", None),
@@ -424,6 +537,17 @@ EXPECTED = {
     "Defender_Knight_Hold": (1.0, True, "Action", "Arms", None),
     "Defender_Knight_Strike": (0.6, False, "Action2", "Upper", 0.25),
     "Defender_Medic_Heal": (1.0, True, "Action", "Arms", None),
+    # docs/SCIFI_CONTRACT.md
+    "Dodge_Roll": (0.6, False, "Action4", "Full", None),
+    "Hit_Flinch": (0.35, False, "Action3", "Upper", None),
+    "Vanguard_Heavy": (1.0, False, "Action2", "Full", 0.55),
+    "Ravager_Heavy": (0.9, False, "Action2", "Full", 0.45),
+    "Commando_Hold": (1.0, True, "Action", "Upper", None),
+    "Commando_ADS": (1.0, True, "Action2", "Upper", None),
+    "Commando_Fire": (0.12, False, "Action3", "Upper", None),
+    "Commando_Reload": (2.2, False, "Action3", "Upper", None),
+    "Commando_Sprint": (0.8, True, "Action", "Upper", None),
+    "Commando_Stim": (0.6, False, "Action3", "Upper", None),
 }
 
 

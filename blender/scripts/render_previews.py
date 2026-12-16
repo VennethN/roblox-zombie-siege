@@ -37,7 +37,12 @@ LOADOUT = {
     "rifle": (rig.DEFENDER_PALETTE, [("Rifle", "RightHand")]),
     "knight": (rig.DEFENDER_PALETTE, [("KnightSword", "RightHand"), ("KnightShield", "LeftHand")]),
     "medic": (rig.DEFENDER_PALETTE, [("Medkit", "RightHand")]),
+    # sci-fi update
+    "vanguard_sci": (rig.HERO_PALETTE, [("PlasmaBuster", "RightHand")]),
+    "commando": (rig.HERO_PALETTE, [("AssaultRifle", "RightHand")]),
+    "ravager_sci": (rig.HERO_PALETTE, [("ArcAxe", "RightHand"), ("ArcAxe", "LeftHand")]),
 }
+ARMOR = {"vanguard_sci": "Armor_Vanguard", "commando": "Armor_Commando", "ravager_sci": "Armor_Ravager"}
 
 # Anim camera: from the character's front-right, mostly side-on so weapons that
 # point forward are seen in profile.
@@ -117,12 +122,29 @@ def mount(prop, arm, hand, collection):
     out = []
     for src in props.prop_objects(prop):
         part = src.name.split("__", 1)[1]
-        if part in ("Grip", "Fwd", "Up"):
+        if part in props.MARKER_NAMES:
             continue
         obj = src.copy()
         obj.name = "%s_%s_%s" % (arm.name, hand, part)
         collection.objects.link(obj)
         rig.bone_parent(obj, arm, hand, world)
+        out.append(obj)
+    return out
+
+
+def mount_armor(prop, arm, collection):
+    """Armour pieces (modelled in the rest pose) parented to the bone of the part they cover."""
+    loc = Matrix.Translation(arm.matrix_world.translation)
+    out = []
+    for src in props.prop_objects(prop):
+        part = src.name.split("__", 1)[1]
+        if part in props.MARKER_NAMES:
+            continue
+        bone = part[5:] if part.startswith("Glow_") else part
+        obj = src.copy()
+        obj.name = "%s_armor_%s" % (arm.name, part)
+        collection.objects.link(obj)
+        rig.bone_parent(obj, arm, bone, loc @ src.matrix_world)
         out.append(obj)
     return out
 
@@ -137,13 +159,20 @@ def build_group(kind, count):
         arm = rig.build_rig("P_%s_%d" % (kind, i), palette, location=tuple(slot(i)), collection=coll)
         for prop, hand in loadout:
             mount(prop, arm, hand, coll)
+        if kind in ARMOR:
+            mount_armor(ARMOR[kind], arm, coll)
         arms.append(arm)
     return coll, arms
 
 
-def pose_at(arm, action, t):
+def pose_at(arm, action, t, reset=True):
     frame = t * C.FPS
-    rig.reset_pose(arm)
+    if reset:
+        rig.reset_pose(arm)
+        base = bpy.data.actions.get(action.get("preview_base", "") or "")
+        if base is not None:
+            pose_at(arm, base, 0.0)
+            reset = False
     for fc in action_fcurves(action):
         dp = fc.data_path
         if not dp.startswith('pose.bones["'):
@@ -233,7 +262,7 @@ def render_props(cam, layout):
         lowest = None
         for src in objs:
             part = src.name.split("__", 1)[1]
-            if part in ("Grip", "Fwd", "Up"):
+            if part in props.MARKER_NAMES:
                 continue
             obj = src.copy()
             obj.name = "PP_" + src.name
@@ -281,13 +310,101 @@ def render_props(cam, layout):
     coll2.hide_render = True
 
 
+UPRIGHT = Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # weapon forward -> up
+
+
+def place_copies(name, coll, m, prefix):
+    lowest = None
+    objs = []
+    for src in props.prop_objects(name):
+        part = src.name.split("__", 1)[1]
+        if part in props.MARKER_NAMES:
+            continue
+        obj = src.copy()
+        obj.name = prefix + src.name
+        coll.objects.link(obj)
+        obj.matrix_world = m
+        objs.append(obj)
+    bpy.context.view_layer.update()
+    for obj in objs:
+        zs = [(obj.matrix_world @ Vector(c)).z for c in obj.bound_box]
+        lowest = min(zs) if lowest is None else min(lowest, min(zs))
+    return objs, lowest or 0.0
+
+
+def render_scifi_props(cam, layout):
+    coll = bpy.data.collections.new("Preview_scifi_props")
+    bpy.context.scene.collection.children.link(coll)
+    labels = []
+    rig.build_rig("P_scifi_ref", rig.HERO_PALETTE, location=(0, 0, 0), collection=coll)
+    labels.append(("R15 (5.2 studs)", (0, 0, 0)))
+    x = -3.2
+    row = [("PlasmaBuster", UPRIGHT, 2.0), ("AssaultRifle", UPRIGHT, 1.4), ("ArcAxe", UPRIGHT, 1.8),
+           ("AutoTurret", Matrix.Rotation(math.radians(-60), 4, "Z"), 3.0),
+           ("Barricade", Matrix.Rotation(math.radians(-25), 4, "Z"), 7.6)]
+    for name, rot, width in row:
+        objs, lowest = place_copies(name, coll, rot, "PS_")
+        for obj in objs:
+            obj.matrix_world = Matrix.Translation((x - width / 2, 0, 0.02 - lowest)) @ rot
+        labels.append((name, (x - width / 2, 0, 0)))
+        x -= width + 0.8
+    bpy.context.view_layer.update()
+    left, right = x + 0.8, 1.5
+    aim_camera(cam, ((left + right) / 2, 0, 3.2), (0.0, -1.0, -0.16), (right - left) + 1.5)
+    path = os.path.join(RAW_DIR, "scifi_props_small.png")
+    render_to(path)
+    layout["scifi_props"].append({"file": path, "labels": [(n, screen_x(cam, pt)[0]) for n, pt in labels]})
+    coll.hide_render = True
+
+    coll2 = bpy.data.collections.new("Preview_scifi_large")
+    bpy.context.scene.collection.children.link(coll2)
+    rig.build_rig("P_scifi_ref2", rig.HERO_PALETTE, location=(0, 0, 0), collection=coll2)
+    place_copies("ReactorDome", coll2, Matrix.Translation((-10.0, 0, 0)), "PD_")
+    aim_camera(cam, (-6.5, 0, 6.2), (0.35, -1.0, -0.3), 33)
+    path = os.path.join(RAW_DIR, "scifi_props_large.png")
+    render_to(path)
+    labels = [("R15 (5.2 studs)", (0, 0, 0)), ("ReactorDome", (-10.0, 0, 0))]
+    layout["scifi_props"].append({"file": path, "labels": [(n, screen_x(cam, pt)[0]) for n, pt in labels]})
+    coll2.hide_render = True
+
+
+def render_heroes(cam, layout):
+    """The three heroes in armour, posed with their hold animation, from the front and from behind."""
+    heroes = [("vanguard_sci", "Vanguard_Hold", "Vanguard"), ("commando", "Commando_Hold", "Commando"),
+              ("ravager_sci", "Ravager_Hold", "Ravager")]
+    coll = bpy.data.collections.new("Preview_heroes")
+    bpy.context.scene.collection.children.link(coll)
+    arms = []
+    for i, (kind, action_name, _label) in enumerate(heroes):
+        palette, loadout = LOADOUT[kind]
+        arm = rig.build_rig("P_hero_%d" % i, palette, location=(-i * 6.5, 0, 0), collection=coll)
+        for prop, hand in loadout:
+            mount(prop, arm, hand, coll)
+        mount_armor(ARMOR[kind], arm, coll)
+        action = bpy.data.actions.get(action_name)
+        if action:
+            pose_at(arm, action, 0.0)
+        arms.append(arm)
+    bpy.context.view_layer.update()
+    for view, direction in (("front", (0.55, -1.0, -0.22)), ("back", (-0.55, 1.0, -0.22))):
+        aim_camera(cam, (-6.5, 0, 3.0), direction, 19)
+        path = os.path.join(RAW_DIR, "heroes_%s.png" % view)
+        render_to(path)
+        labels = [(label, screen_x(cam, (-i * 6.5, 0, 0))[0]) for i, (_k, _a, label) in enumerate(heroes)]
+        layout["heroes"].append({"file": path, "labels": labels, "view": view})
+    coll.hide_render = True
+
+
 def main():
     os.makedirs(RAW_DIR, exist_ok=True)
     only = C.script_args()
     cam = setup_render()
-    layout = {"resolution": RES, "animations": [], "props": []}
+    layout = {"resolution": RES, "animations": [], "props": [], "scifi_props": [], "heroes": []}
     if not only or "props" in only:
         render_props(cam, layout)
+    if not only or "scifi" in only:
+        render_scifi_props(cam, layout)
+        render_heroes(cam, layout)
     kinds = [a.split(":", 1)[1] for a in only if a.startswith("anims:")]
     if not only or "anims" in only or kinds:
         render_animations(cam, layout, kinds)

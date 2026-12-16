@@ -195,7 +195,7 @@ local function prepareParts(model: Model, modelName: string)
 				inst.Color = partStyle.Color
 				inst.Material = partStyle.Material
 				if partStyle.Material == Enum.Material.Glass then
-					inst.Transparency = 0.35
+					inst.Transparency = if baseName(inst.Name) == "Dome" then 0.75 else 0.35
 				end
 				for _, child in inst:GetChildren() do
 					if child:IsA("SurfaceAppearance") then

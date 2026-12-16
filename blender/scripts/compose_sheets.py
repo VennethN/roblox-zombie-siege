@@ -15,10 +15,13 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 RAW = os.path.join(REPO, "blender", "build", "previews")
 OUT = os.path.join(REPO, "assets", "previews")
 
+SCIFI_MOVES = ("Dodge_Roll", "Hit_Flinch", "Vanguard_Heavy", "Ravager_Heavy")
 GROUPS = [
-    ("sheet_vanguard.png", "Vanguard (buster sword)", lambda n: n.startswith("Vanguard_")),
+    ("sheet_vanguard.png", "Vanguard (buster sword)", lambda n: n.startswith("Vanguard_") and n not in SCIFI_MOVES),
     ("sheet_gunslinger.png", "Gunslinger (dual pistols)", lambda n: n.startswith("Gunslinger_")),
-    ("sheet_ravager.png", "Ravager (twin axes)", lambda n: n.startswith("Ravager_")),
+    ("sheet_ravager.png", "Ravager (twin axes)", lambda n: n.startswith("Ravager_") and n not in SCIFI_MOVES),
+    ("sheet_commando.png", "Commando (assault rifle, sci-fi armour)", lambda n: n.startswith("Commando_")),
+    ("sheet_scifi_moves.png", "Dodge, flinch and heavy attacks (sci-fi armour)", lambda n: n in SCIFI_MOVES),
     ("sheet_zombies.png", "Zombies and boss", lambda n: n.startswith("Zombie_") or n.startswith("Boss_")),
     ("sheet_shared_defenders.png", "Shared and defenders",
      lambda n: n in ("Downed", "Revive", "Victory") or n.startswith("Defender_")),
@@ -95,6 +98,12 @@ def main():
     if layout["props"]:
         stack([props_row(e) for e in layout["props"]], "Props (weapons, base core, extraction chopper)",
               os.path.join(OUT, "props_sheet.png"))
+    if layout.get("scifi_props"):
+        stack([props_row(e) for e in layout["scifi_props"]], "Sci-fi props (weapons, turret, barricade, reactor dome)",
+              os.path.join(OUT, "props_scifi_sheet.png"))
+    if layout.get("heroes"):
+        stack([props_row(e) for e in layout["heroes"]], "Heroes in sci-fi armour (front and back)",
+              os.path.join(OUT, "heroes_scifi.png"))
     by_name = {e["name"]: e for e in layout["animations"]}
     for fname, title, pred in GROUPS:
         rows = [anim_row(by_name[n]) for n in sorted(by_name) if pred(n)]

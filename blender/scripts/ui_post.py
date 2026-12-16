@@ -1,0 +1,98 @@
+"""Stage 7: finish the UI renders (plain Python + Pillow).
+
+    python3 blender/scripts/ui_post.py
+
+Adds a dark outline and a soft glow in the hero's accent colour to each render in blender/build/ui/,
+writes the 256 x 256 transparent PNGs to assets/ui/, and a review sheet to assets/previews/ui_sheet.png
+showing every image at full size and at 64 px (the size the HUD uses).
+"""
+
+import os
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+RAW = os.path.join(REPO, "blender", "build", "ui")
+OUT = os.path.join(REPO, "assets", "ui")
+SHEET = os.path.join(REPO, "assets", "previews", "ui_sheet.png")
+
+ACCENT = {
+    "Vanguard": (255, 110, 20),
+    "Commando": (30, 235, 225),
+    "Ravager": (255, 55, 40),
+    "Generic": (115, 200, 255),
+}
+ORDER = [
+    "Portrait_Vanguard", "Portrait_Commando", "Portrait_Ravager",
+    "Icon_Vanguard_Primary", "Icon_Vanguard_Heavy", "Icon_Vanguard_Q", "Icon_Vanguard_E", "Icon_Vanguard_F",
+    "Icon_Commando_Primary", "Icon_Commando_Heavy", "Icon_Commando_Q", "Icon_Commando_E", "Icon_Commando_F",
+    "Icon_Ravager_Primary", "Icon_Ravager_Heavy", "Icon_Ravager_Q", "Icon_Ravager_E", "Icon_Ravager_F",
+    "Icon_Dodge", "Icon_Sprint", "Icon_Turret", "Icon_Rifleman", "Icon_Knight", "Icon_Medic",
+]
+
+
+def accent_for(name):
+    for hero in ("Vanguard", "Commando", "Ravager"):
+        if hero in name:
+            return ACCENT[hero]
+    if name in ("Icon_Dodge", "Icon_Sprint"):
+        return ACCENT["Generic"]
+    return ACCENT["Commando"]
+
+
+def finish(name):
+    im = Image.open(os.path.join(RAW, name + ".png")).convert("RGBA")
+    alpha = im.getchannel("A")
+    outline_alpha = alpha.filter(ImageFilter.MaxFilter(5))
+    glow_alpha = alpha.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(9))
+    glow_alpha = glow_alpha.point(lambda a: int(a * 0.8))
+    color = accent_for(name)
+    glow = Image.new("RGBA", im.size, color + (0,))
+    glow.putalpha(glow_alpha)
+    outline = Image.new("RGBA", im.size, (12, 14, 20, 0))
+    outline.putalpha(outline_alpha.point(lambda a: int(a * 0.9)))
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    out.alpha_composite(glow)
+    out.alpha_composite(outline)
+    out.alpha_composite(im)
+    out.save(os.path.join(OUT, name + ".png"), optimize=True)
+    return out
+
+
+def font(size):
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    done = []
+    for name in ORDER:
+        if os.path.exists(os.path.join(RAW, name + ".png")):
+            done.append((name, finish(name)))
+    cols = 6
+    cell = 280
+    rows = (len(done) + cols - 1) // cols
+    small_h = 120
+    sheet = Image.new("RGB", (cols * cell, 60 + rows * (cell + 24) + small_h), (24, 27, 34))
+    d = ImageDraw.Draw(sheet)
+    d.text((12, 14), "UI images (256 px, transparent) and at 64 px", fill=(255, 255, 255), font=font(28))
+    for i, (name, im) in enumerate(done):
+        x = (i % cols) * cell + 12
+        y = 60 + (i // cols) * (cell + 24)
+        sheet.paste(im, (x, y), im)
+        d.text((x, y + 258), name, fill=(200, 210, 225), font=font(14))
+    y = 60 + rows * (cell + 24) + 20
+    for i, (name, im) in enumerate(done):
+        small = im.resize((64, 64), Image.LANCZOS)
+        x = 12 + i * 70
+        sheet.paste(small, (x, y), small)
+    sheet.save(SHEET, optimize=True)
+    print("UI_SHEET", os.path.relpath(SHEET, REPO), len(done))
+
+
+if __name__ == "__main__":
+    main()

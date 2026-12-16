@@ -38,14 +38,27 @@ Glowing parts are named `Glow` (the game makes them Neon and adds a light).
 | Hit_Flinch | 0.35 | no | Action3 | Upper | Stagger back from a hit. |
 | Vanguard_Heavy | 1.0 | no | Action2 | Full | Two-handed overhead smash, big wind-up. Impact 0.55. |
 | Ravager_Heavy | 0.9 | no | Action2 | Full | Both axes overhead, chop down together. Impact 0.45. |
-| Commando_Hold | 1.0 | yes | Action | Arms | Rifle at the low ready, both hands on it (left hand under the handguard). |
+| Commando_Hold | 1.0 | yes | Action | Upper | Rifle level at chest height pointing straight ahead (hip fire), left hand under the handguard. |
 | Commando_ADS | 1.0 | yes | Action2 | Upper | Rifle shouldered and raised, optic at eye level, head tilted to it. |
-| Commando_Fire | 0.12 | no | Action3 | Upper | Small recoil kick; works over both Hold and ADS (key only the right arm, wrist and upper torso a little). |
+| Commando_Fire | 0.12 | no | Action3 | Upper | Small recoil kick that keys only UpperTorso, so it works over both Hold and ADS. |
 | Commando_Reload | 2.2 | no | Action3 | Upper | Magazine out, new one in, charge. |
-| Commando_Sprint | 0.8 | yes | Action | Arms | Rifle held across the chest, pointing down-left. |
-| Commando_Stim | 0.6 | no | Action3 | Upper | Left hand jabs a stim into the right arm. |
+| Commando_Sprint | 0.8 | yes | Action | Upper | Rifle held across the chest, pointing down-left. |
+| Commando_Stim | 0.6 | no | Action3 | Upper | Left hand jabs a stim into the left side of the chest. |
 
 The existing `Gunslinger_Throw` is reused for the Commando's grenade.
+
+Notes from building them:
+
+- Every Commando pose blades the torso: UpperTorso yaw -50° (left shoulder forward) and Head yaw +50°
+  (still looking ahead). The blocky shoulders are 3 studs apart, so without this the left hand can't
+  reach the handguard. That is why Commando_Hold and Commando_Sprint key Upper, not Arms. Arm angles
+  come from `blender/tools/ik_rifle.py` (left hand within 3 cm of the handguard; optic at y 4.68 in ADS).
+- Commando_Fire keys only UpperTorso at that same yaw, so it adds a kick on top of Hold or ADS.
+- The stim goes into the chest: in the bladed stance the right arm is out of the left hand's reach.
+- Hit_Flinch keys only UpperTorso and Head, so weapon holds stay on the arms. It sets the torso yaw to
+  0, so on the Commando the torso un-blades for 0.35 s (skip it while aiming if that looks wrong).
+- Armour covers head, torso, belt, arms and legs; hands and feet are left bare (the avatar shows).
+- The AssaultRifle's `Glow` part also holds the small reticle dot inside the optic.
 
 ## UI images (Blender renders → `assets/ui/<Name>.png`, uploaded as asset type Image)
 
