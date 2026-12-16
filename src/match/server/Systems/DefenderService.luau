@@ -305,8 +305,10 @@ local function nearestZombie(entry: Entry, range: number, needSight: boolean): a
 		local distance = (zombie.Root.Position - position).Magnitude
 		if distance < bestDistance then
 			if needSight then
+				-- Turrets look from their rotating head (the pivot), so low cover in front of
+				-- the pad doesn't blind them; soldiers look from their Head.
 				local head = entry.Model:FindFirstChild("Head") :: BasePart?
-				local origin = if head then head.Position else position
+				local origin = if entry.Pivot then entry.Pivot elseif head then head.Position else position
 				local hit = workspace:Raycast(origin, zombie.Root.Position - origin, sightParams)
 				if hit then
 					continue
