@@ -71,10 +71,11 @@ local PALETTE: { [string]: { [string]: PartStyle } } = {
 	},
 }
 
--- Expected size of props, used to correct the importer's unit scale.
+-- Expected size of props (models without grip markers), used to correct the importer's unit scale.
 local PROP_SIZE: { [string]: number } = {
 	PowerCore = 10, -- height
 	Chopper = 18, -- longest side
+	Grenade = 0.45,
 }
 
 local MODEL_NAMES = { "BusterSword", "Pistol", "BattleAxe", "Rifle", "KnightSword", "KnightShield", "Medkit", "Grenade", "PowerCore", "Chopper" }
@@ -172,8 +173,36 @@ local function normaliseWeapon(model: Model): boolean
 	return true
 end
 
+local function findPart(model: Model, name: string): BasePart?
+	for _, inst in model:GetDescendants() do
+		if inst:IsA("BasePart") and baseName(inst.Name) == name then
+			return inst
+		end
+	end
+	return nil
+end
+
 local function normaliseProp(model: Model, modelName: string)
 	model.WorldPivot = CFrame.identity
+	if modelName == "Grenade" then
+		-- Thrown, not held: pivot at its centre.
+		local centre = model:GetBoundingBox()
+		model.WorldPivot = CFrame.new(centre.Position)
+		model:PivotTo(CFrame.identity)
+		return
+	end
+	if modelName == "Chopper" then
+		-- The game flies the chopper nose-first along its -Z axis; turn the import to match.
+		local glass, tail = findPart(model, "Glass"), findPart(model, "TailRotor")
+		if glass and tail then
+			local nose = glass.Position - tail.Position
+			nose = Vector3.new(nose.X, 0, nose.Z)
+			if nose.Magnitude > 0.1 then
+				model.WorldPivot = CFrame.lookAt(Vector3.zero, nose)
+				model:PivotTo(CFrame.identity)
+			end
+		end
+	end
 	local _, size = model:GetBoundingBox()
 	local expected = PROP_SIZE[modelName]
 	if expected then

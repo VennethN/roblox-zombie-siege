@@ -42,13 +42,14 @@ echo "built $count .rbxm files"
 
 echo "== 4/5 parse-check AnimationData.luau"
 if command -v luau-lsp > /dev/null; then
-  luau-lsp analyze src/shared/Generated/AnimationData.luau && echo "AnimationData.luau OK"
+  luau-lsp analyze --platform=standard src/shared/Generated/AnimationData.luau && echo "AnimationData.luau OK"
 else
   echo "luau-lsp not found, skipped"
 fi
 
 if [[ "${SKIP_RENDER:-0}" != "1" ]]; then
   echo "== 5/5 render previews (Cycles, CPU)"
-  "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_previews.py" 2>&1 | grep -E 'RENDER_OK|SHEET|Error|Traceback' || true
+  "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_previews.py" 2>&1 | grep -E 'RENDER_OK|Error|Traceback' || true
+  python3 "$HERE/scripts/compose_sheets.py"
 fi
 echo "done"

@@ -70,7 +70,8 @@ def stack(rows, title, path):
     for r in rows:
         sheet.paste(r, (0, y))
         y += r.size[1] + 4
-    sheet.save(path)
+    # 256-colour palette keeps the sheets small enough to commit (~5x smaller).
+    sheet.quantize(colors=256, method=Image.Quantize.FASTOCTREE).save(path, optimize=True)
     print("SHEET", os.path.relpath(path, REPO), sheet.size)
 
 

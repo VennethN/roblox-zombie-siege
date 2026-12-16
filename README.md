@@ -34,6 +34,10 @@ The names, sizes and grip conventions both sides rely on are in
 
 ### Uploading
 
+All 10 models and 32 animations are uploaded to the Roblox account VennethStudio (user
+12183798920) and approved by moderation; their ids are in `src/shared/Generated/AssetIds.luau`
+and `assets/manifest.json`. Re-run the steps below after changing anything in Blender.
+
 Check the renders in `assets/previews/`, then upload with an Open Cloud API key that has the
 **asset** read and write permissions:
 

@@ -24,8 +24,8 @@ import rig  # noqa: E402
 from anim_author import ANIM_TAG, action_fcurves  # noqa: E402
 
 RAW_DIR = os.path.join(C.BUILD_DIR, "previews")
-RES = (1200, 420)
-SPACING = 10.0
+RES = (1300, 440)
+SPACING = 8.0
 N_FRAMES = 5
 
 LOADOUT = {
@@ -41,7 +41,7 @@ LOADOUT = {
 
 # Anim camera: from the character's front-right, mostly side-on so weapons that
 # point forward are seen in profile.
-ANIM_VIEW = Vector((-1.0, -0.55, -0.32))
+ANIM_VIEW = Vector((-1.0, -0.55, -0.24))
 ROW_AXIS = Vector((ANIM_VIEW.y, -ANIM_VIEW.x, 0)).normalized()  # screen right on the ground
 
 
@@ -185,7 +185,7 @@ def render_animations(cam, layout, kinds_filter=None):
         kinds = [k for k in kinds if k in kinds_filter]
     span = (N_FRAMES - 1) * SPACING
     mid = slot((N_FRAMES - 1) / 2)
-    aim_camera(cam, (mid.x, mid.y, 4.2), ANIM_VIEW, span + 9.5)
+    aim_camera(cam, (mid.x, mid.y, 4.6), ANIM_VIEW, span + 8.0)
     for kind in kinds:
         coll, arms = build_group(kind, N_FRAMES)
         for action in actions:
