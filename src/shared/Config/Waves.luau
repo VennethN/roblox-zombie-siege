@@ -1,3 +1,6 @@
+-- Special waves (Modifier): "Fog" thick fog rolls in, "Blackout" the base loses power and every map
+-- light goes out (fight by flashlight), "Swarm" twice as many Runners arrive.
+--
 -- Wave composition for one player. Counts grow with the player count (Config/Game.ExtraPlayerCountScale);
 -- boss counts do not. Groups spawn in order, spread across the lanes, `Interval` seconds apart.
 
@@ -5,6 +8,7 @@ return {
 	{ Groups = { { Type = "Walker", Count = 10, Interval = 1.4 } } },
 	{ Groups = { { Type = "Walker", Count = 12, Interval = 1.1 }, { Type = "Runner", Count = 4, Interval = 1.5 } } },
 	{
+		Modifier = "Fog",
 		Groups = {
 			{ Type = "Walker", Count = 12, Interval = 1.0 },
 			{ Type = "Runner", Count = 6, Interval = 1.2 },
@@ -29,6 +33,7 @@ return {
 		},
 	},
 	{
+		Modifier = "Blackout",
 		Groups = {
 			{ Type = "Walker", Count = 16, Interval = 0.8 },
 			{ Type = "Boomer", Count = 5, Interval = 1.6 },
@@ -45,6 +50,7 @@ return {
 		},
 	},
 	{
+		Modifier = "Swarm",
 		Groups = {
 			{ Type = "Walker", Count = 18, Interval = 0.7 },
 			{ Type = "Spitter", Count = 6, Interval = 1.3 },

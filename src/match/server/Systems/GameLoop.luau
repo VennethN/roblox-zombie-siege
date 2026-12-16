@@ -8,6 +8,7 @@ local TeleportService = game:GetService("TeleportService")
 local Shared = ReplicatedStorage.Shared
 local Cards = require(Shared.Config.Cards)
 local Config = require(Shared.Config.Game)
+local Difficulties = require(Shared.Config.Difficulties)
 local Heroes = require(Shared.Config.Heroes)
 local MatchLaunch = require(Shared.MatchLaunch)
 local Places = require(Shared.Config.Places)
@@ -61,6 +62,15 @@ end
 -- The squad sent from the lobby (nil when the match place was joined directly, e.g. in Studio).
 local launch: MatchLaunch.Launch? = nil
 local fillBots = true
+local difficulty = Difficulties.get(nil)
+
+local function setDifficulty(name: string?)
+	local key
+	difficulty, key = Difficulties.get(name)
+	GameState.set("Difficulty", key)
+	ctx.Zombies.DamageMultiplier = difficulty.ZombieDamage
+	ctx.Zombies.CoinMultiplier = difficulty.CoinReward
+end
 
 local function allReady(): boolean
 	local players = Players:GetPlayers()
@@ -202,6 +212,7 @@ local function waiting()
 	if launch then
 		local squad = launch :: MatchLaunch.Launch
 		fillBots = squad.FillBots
+		setDifficulty((squad :: any).Difficulty)
 		GameState.set("Standalone", false)
 		GameState.set("HostUserId", squad.HostUserId)
 		GameState.set("FillBots", fillBots)
@@ -224,6 +235,7 @@ local function waiting()
 	end
 	GameState.set("Standalone", true)
 	GameState.set("FillBots", fillBots)
+	setDifficulty(GameState.get("Difficulty"))
 	GameState.set("ExpectedPlayers", 0)
 	GameState.set("PhaseEndsAt", 0)
 	local started = false
@@ -234,6 +246,9 @@ local function waiting()
 		if action == "ToggleBots" then
 			fillBots = not fillBots
 			GameState.set("FillBots", fillBots)
+		elseif action == "CycleDifficulty" then
+			local index = table.find(Difficulties.Order, GameState.get("Difficulty")) or 0
+			setDifficulty(Difficulties.Order[index % #Difficulties.Order + 1])
 		elseif action == "Start" then
 			started = true
 		end
@@ -294,17 +309,19 @@ local function prep(token: number, wave: number): boolean
 end
 
 local function waveCounts(wave: number): { { Type: string, Count: number, Interval: number } }
-	local scale = 1 + (playerCount() - 1) * Config.ExtraPlayerCountScale
+	local scale = (1 + (playerCount() - 1) * Config.ExtraPlayerCountScale) * difficulty.ZombieCount
 	local groups = {}
+	local swarm = Waves[wave].Modifier == "Swarm"
 	for _, group in Waves[wave].Groups do
-		local count = if group.Fixed then group.Count else math.max(1, math.floor(group.Count * scale + 0.5))
+		local runners = if swarm and group.Type == "Runner" then 2 else 1
+		local count = if group.Fixed then group.Count else math.max(1, math.floor(group.Count * scale * runners + 0.5))
 		table.insert(groups, { Type = group.Type, Count = count, Interval = group.Interval })
 	end
 	return groups
 end
 
 local function healthMultiplier(wave: number, typeName: string): number
-	local multiplier = 1 + (wave - 1) * Config.WaveHealthGrowth
+	local multiplier = (1 + (wave - 1) * Config.WaveHealthGrowth) * difficulty.ZombieHealth
 	if Zombies[typeName] and Zombies[typeName].Boss then
 		multiplier *= 1 + (playerCount() - 1) * Config.ExtraPlayerBossHealthScale
 	end
@@ -320,8 +337,51 @@ local function nextLane(): number
 	return (laneCursor % #ctx.Map.Lanes) + 1
 end
 
+-- Special waves: lighting and power changes for the duration of a wave.
+local mapLightsOff: { Light } = {}
+local function startModifier(modifier: string?)
+	GameState.set("WaveModifier", modifier)
+	if not currentLight or not modifier then
+		return
+	end
+	if modifier == "Fog" then
+		StageLighting.tween(currentLight, StageLighting.foggy(currentLight), 6)
+		GameState.notifyAll("A thick fog rolls in...", Color3.fromRGB(170, 200, 210), 3)
+	elseif modifier == "Blackout" then
+		StageLighting.tween(currentLight, StageLighting.blackout(currentLight), 2)
+		for _, inst in ctx.Map.Folder:GetDescendants() do
+			if inst:IsA("Light") and inst.Enabled then
+				inst.Enabled = false
+				table.insert(mapLightsOff, inst)
+			end
+		end
+		GameState.fx("Alarm", {})
+		GameState.notifyAll("POWER FAILURE — use your flashlights!", Color3.fromRGB(255, 80, 60), 4)
+	elseif modifier == "Swarm" then
+		GameState.notifyAll("Swarm incoming: runners everywhere!", Color3.fromRGB(255, 170, 60), 3)
+	end
+end
+
+local function endModifier(modifier: string?)
+	GameState.set("WaveModifier", nil)
+	for _, light in mapLightsOff do
+		if light.Parent then
+			light.Enabled = true
+		end
+	end
+	table.clear(mapLightsOff)
+	if currentLight and (modifier == "Fog" or modifier == "Blackout") then
+		local from = if modifier == "Fog" then StageLighting.foggy(currentLight) else StageLighting.blackout(currentLight)
+		StageLighting.tween(from, currentLight, 4)
+		if modifier == "Blackout" then
+			GameState.notifyAll("Power restored.", Color3.fromRGB(140, 255, 160), 2.5)
+		end
+	end
+end
+
 local function runWave(token: number, wave: number): boolean
 	GameState.setPhase("Wave")
+	startModifier(Waves[wave].Modifier)
 	ctx.Stats.resetWave()
 	local isBoss = Waves[wave].Boss == true
 	GameState.notifyAll(if isBoss then string.format("BOSS WAVE %d", wave) else string.format("WAVE %d", wave), if isBoss then Color3.fromRGB(255, 90, 70) else Color3.fromRGB(255, 255, 255), 3)
@@ -351,10 +411,12 @@ local function runWave(token: number, wave: number): boolean
 	end)
 	while not (spawnerDone and ctx.Zombies.count() == 0) do
 		if token ~= matchToken then
+			endModifier(Waves[wave].Modifier)
 			return false
 		end
 		task.wait(0.2)
 	end
+	endModifier(Waves[wave].Modifier)
 	for _, player in Players:GetPlayers() do
 		ctx.Players.addCoins(player, Config.WaveClearBonus)
 		ctx.Combat.refillReserve(ctx.Combat.actorForPlayer(player))
@@ -438,13 +500,9 @@ local function results()
 			warn("[GameLoop] Teleport back to the lobby failed: " .. tostring(err))
 		end
 	end
-	-- No lobby to go back to: play again here.
+	-- No lobby to go back to: play again here, starting from the deploy screen.
 	ctx.Stats.resetAll()
-	for _, player in Players:GetPlayers() do
-		task.spawn(function()
-			player:LoadCharacterAsync()
-		end)
-	end
+	ctx.Deploy.undeployAll()
 end
 
 local function runMatch()

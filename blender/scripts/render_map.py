@@ -108,7 +108,8 @@ for p in data["parts"]:
         size = Vector((sx, d, d))
     world = (MT @ rot @ M).to_4x4()
     world.translation = to_blender((x, y, z))
-    obj.matrix_world = world @ Matrix.Diagonal((size.x, size.y, size.z, 1))
+    # Blender local X/Y/Z correspond to Roblox local X/-Z/Y, so the Roblox size maps to (x, z, y).
+    obj.matrix_world = world @ Matrix.Diagonal((size.x, size.z, size.y, 1))
     obj.data.materials.clear() if False else None
     obj.active_material = None
     slot_mat = material_for(r, g, b, kind, transparency)

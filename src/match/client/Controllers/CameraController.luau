@@ -111,9 +111,34 @@ function CameraController.init()
 	end)
 
 	local wasLocked = false
+	local orbitAngle = 0
+	local orbiting = false
 	RunService:BindToRenderStep("ZombieSiegeCamera", Enum.RenderPriority.Camera.Value + 2, function(dt)
 		local character, hero = playingHero()
 		local camera = workspace.CurrentCamera
+		-- Not deployed yet (or dead): slow orbit over the base behind the deploy screen.
+		local deployed = LocalPlayer:GetAttribute("Deployed") == true and character ~= nil
+		if not deployed then
+			local center = ReplicatedStorage:FindFirstChild("GameState") and ReplicatedStorage.GameState:GetAttribute("CorePosition")
+			local focus = if typeof(center) == "Vector3" then center else Vector3.zero
+			orbitAngle += dt * 0.05
+			camera.CameraType = Enum.CameraType.Scriptable
+			local eye = focus + Vector3.new(math.cos(orbitAngle) * 140, 70, math.sin(orbitAngle) * 140)
+			camera.CFrame = camera.CFrame:Lerp(CFrame.lookAt(eye, focus + Vector3.new(0, 8, 0)), math.clamp(dt * 2, 0, 1))
+			camera.FieldOfView = DEFAULT_FOV
+			orbiting = true
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+			UserInputService.MouseIconEnabled = true
+			wasLocked = false
+			return
+		elseif orbiting then
+			orbiting = false
+			camera.CameraType = Enum.CameraType.Custom
+			local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				camera.CameraSubject = humanoid
+			end
+		end
 		local locked = CameraController.isLocked()
 		local ads = ClientState.ADS and hero ~= nil
 		local wantOffset = if ads then ADS_SHOULDER elseif locked then SHOULDER else Vector3.zero

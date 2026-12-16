@@ -14,6 +14,7 @@ function CoreService.init(context)
 	ctx = context
 	GameState.set("CoreMaxHealth", Config.CoreMaxHealth)
 	GameState.set("CoreHealth", health)
+	GameState.set("CorePosition", ctx.Map.CorePosition)
 end
 
 function CoreService.placeModel()

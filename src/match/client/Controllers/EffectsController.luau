@@ -216,6 +216,10 @@ local HANDLERS: { [string]: (any) -> () } = {
 			EffectsController.addShake(0.12)
 		end
 	end,
+	Alarm = function(_data)
+		EffectsController.playSound("Siren", nil, 0.8)
+		EffectsController.addShake(0.2)
+	end,
 	ShieldHit = function(data)
 		EffectsController.spark(data.Position, Color3.fromRGB(110, 200, 255))
 		ring(data.Position - Vector3.new(0, 2.5, 0), 2.5, Color3.fromRGB(110, 200, 255), 0.25)

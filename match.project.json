@@ -36,7 +36,7 @@
       "$className": "Players",
       "$properties": {
         "RespawnTime": 8,
-        "CharacterAutoLoads": true
+        "CharacterAutoLoads": false
       }
     },
     "Workspace": {

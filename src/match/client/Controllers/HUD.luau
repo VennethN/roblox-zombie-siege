@@ -526,19 +526,29 @@ local function phaseText(phase: string?, wave: number, total: number, remaining:
 		return "BOOTING DEFENCES", "Building the outpost…"
 	elseif phase == "Waiting" then
 		local bots = if GameState:GetAttribute("FillBots") then "bots fill empty slots" else "no bots"
+		local difficulty = GameState:GetAttribute("Difficulty")
+		if typeof(difficulty) == "string" then
+			bots ..= " · " .. difficulty
+		end
 		if GameState:GetAttribute("Standalone") then
 			return "STANDBY", "Pick a hero · the host starts the mission · " .. bots
 		end
 		return "SQUAD INBOUND " .. timer, "Pick a hero · " .. bots
 	elseif phase == "Prep" then
 		local title = if boss then string.format("BOSS WAVE %d IN %s", wave, timer) else string.format("WAVE %d IN %s", wave, timer)
+		local difficulty = GameState:GetAttribute("Difficulty")
 		local sub = if LocalPlayer:GetAttribute("CardPending") then "Pick an upgrade card" else "Fortify: hire defenders on the glowing pads (G) · Ready to skip"
+		if typeof(difficulty) == "string" then
+			sub = string.upper(difficulty) .. " · " .. sub
+		end
 		return title, sub
 	elseif phase == "Wave" then
 		if boss then
 			return string.format("BOSS WAVE %d / %d: BEHEMOTH INBOUND", wave, total), string.format("%d hostiles remaining", remaining)
 		end
-		return string.format("WAVE %d / %d: SWARM INBOUND", wave, total), string.format("%d hostiles remaining", remaining)
+		local modifier = GameState:GetAttribute("WaveModifier")
+		local headline = if modifier == "Blackout" then "POWER FAILURE" elseif modifier == "Fog" then "FOG BANK" elseif modifier == "Swarm" then "RUNNER SWARM" else "HORDE INBOUND"
+		return string.format("WAVE %d / %d: %s", wave, total, headline), string.format("%d hostiles remaining", remaining)
 	elseif phase == "Extraction" then
 		return "EXTRACTION " .. timer, "Reach the landing zone south of the base"
 	elseif phase == "Victory" then

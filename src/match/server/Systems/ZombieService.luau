@@ -16,6 +16,10 @@ local Projectiles = require(script.Parent.Projectiles)
 
 local ZombieService = {}
 
+-- Set by GameLoop from the difficulty: scales the damage zombies deal and the coins they drop.
+ZombieService.DamageMultiplier = 1
+ZombieService.CoinMultiplier = 1
+
 export type Entry = {
 	Id: number,
 	Type: string,
@@ -153,24 +157,24 @@ local function explosion(entry: Entry, position: Vector3, hurtsHeroes: boolean)
 		for _, target in ctx.Players.activeTargets() do
 			local distance = (target.Root.Position - position).Magnitude
 			if distance <= cfg.Radius then
-				ctx.Players.damage(target.Player, cfg.Damage * (1 - 0.4 * distance / cfg.Radius))
+				ctx.Players.damage(target.Player, (cfg.Damage * (1 - 0.4 * distance / cfg.Radius)) * ZombieService.DamageMultiplier)
 				ctx.Players.knockback(target.Player, Util.flatUnit(target.Root.Position - position) * 50 + Vector3.new(0, 30, 0))
 			end
 		end
 		for _, bot in ctx.Bots.activeTargets() do
 			local distance = (bot.Root.Position - position).Magnitude
 			if distance <= cfg.Radius then
-				ctx.Bots.damage(bot, cfg.Damage * (1 - 0.4 * distance / cfg.Radius))
+				ctx.Bots.damage(bot, (cfg.Damage * (1 - 0.4 * distance / cfg.Radius)) * ZombieService.DamageMultiplier)
 				ctx.Bots.knockback(bot, Util.flatUnit(bot.Root.Position - position) * 50 + Vector3.new(0, 30, 0))
 			end
 		end
 		for _, defender in ctx.Defenders.all() do
 			if (defender.Root.Position - position).Magnitude <= cfg.Radius then
-				ctx.Defenders.damage(defender, cfg.Damage)
+				ctx.Defenders.damage(defender, (cfg.Damage) * ZombieService.DamageMultiplier)
 			end
 		end
 		if (Util.flat(position - ctx.Core.position())).Magnitude <= Config.CoreAttackRadius + cfg.Radius * 0.5 then
-			ctx.Core.damage(cfg.CoreDamage)
+			ctx.Core.damage((cfg.CoreDamage) * ZombieService.DamageMultiplier)
 		end
 	else
 		-- Shot before it reached anyone: the blast hurts the zombies around it instead.
@@ -193,7 +197,7 @@ local function onDied(entry: Entry)
 	local killer = entry.LastAttacker
 	local killerPlayer: Player? = killer and killer.Player
 	if killerPlayer and killerPlayer.Parent and not entry.Detonated then
-		local coins = math.floor(entry.Config.Coins * ctx.Stats.get(killerPlayer, "CoinGain") + 0.5)
+		local coins = math.floor(entry.Config.Coins * ctx.Stats.get(killerPlayer, "CoinGain") * ZombieService.CoinMultiplier + 0.5)
 		ctx.Players.addCoins(killerPlayer, coins)
 		ctx.Players.addKill(killerPlayer)
 		;(Remotes.get("Fx") :: any):FireClient(killerPlayer, "Coins", { Position = position, Amount = coins })
@@ -484,7 +488,7 @@ local function meleeAttack(entry: Entry, targetPosition: Vector3)
 		local position, radius = targetInfo(entry)
 		if kind == "Core" then
 			if Util.flat(entry.Root.Position - ctx.Core.position()).Magnitude <= Config.CoreAttackRadius + 2 then
-				ctx.Core.damage(cfg.CoreDamage)
+				ctx.Core.damage((cfg.CoreDamage) * ZombieService.DamageMultiplier)
 			end
 			return
 		end
@@ -492,17 +496,17 @@ local function meleeAttack(entry: Entry, targetPosition: Vector3)
 			return
 		end
 		if kind == "Player" then
-			ctx.Players.damage(target, cfg.Damage)
+			ctx.Players.damage(target, (cfg.Damage) * ZombieService.DamageMultiplier)
 			if cfg.Knockback then
 				ctx.Players.knockback(target, Util.flatUnit(position - entry.Root.Position) * cfg.Knockback + Vector3.new(0, 20, 0))
 			end
 		elseif kind == "Bot" then
-			ctx.Bots.damage(target, cfg.Damage)
+			ctx.Bots.damage(target, (cfg.Damage) * ZombieService.DamageMultiplier)
 			if cfg.Knockback then
 				ctx.Bots.knockback(target, Util.flatUnit(position - entry.Root.Position) * cfg.Knockback + Vector3.new(0, 20, 0))
 			end
 		elseif kind == "Defender" then
-			ctx.Defenders.damage(target, cfg.Damage)
+			ctx.Defenders.damage(target, (cfg.Damage) * ZombieService.DamageMultiplier)
 		end
 	end)
 end
@@ -525,24 +529,24 @@ local function bossSlam(entry: Entry)
 		for _, target in ctx.Players.activeTargets() do
 			local offset = Util.flat(target.Root.Position - center)
 			if offset.Magnitude <= slam.Radius then
-				ctx.Players.damage(target.Player, slam.Damage)
+				ctx.Players.damage(target.Player, (slam.Damage) * ZombieService.DamageMultiplier)
 				ctx.Players.knockback(target.Player, Util.flatUnit(offset) * slam.Knockback + Vector3.new(0, 45, 0))
 			end
 		end
 		for _, bot in ctx.Bots.activeTargets() do
 			local offset = Util.flat(bot.Root.Position - center)
 			if offset.Magnitude <= slam.Radius then
-				ctx.Bots.damage(bot, slam.Damage)
+				ctx.Bots.damage(bot, (slam.Damage) * ZombieService.DamageMultiplier)
 				ctx.Bots.knockback(bot, Util.flatUnit(offset) * slam.Knockback + Vector3.new(0, 45, 0))
 			end
 		end
 		for _, defender in ctx.Defenders.all() do
 			if Util.flat(defender.Root.Position - center).Magnitude <= slam.Radius then
-				ctx.Defenders.damage(defender, slam.Damage)
+				ctx.Defenders.damage(defender, (slam.Damage) * ZombieService.DamageMultiplier)
 			end
 		end
 		if Util.flat(center - ctx.Core.position()).Magnitude <= Config.CoreAttackRadius + slam.Radius * 0.5 then
-			ctx.Core.damage(entry.Config.CoreDamage)
+			ctx.Core.damage((entry.Config.CoreDamage) * ZombieService.DamageMultiplier)
 		end
 	end)
 end
@@ -590,21 +594,21 @@ local function spit(entry: Entry, targetPosition: Vector3)
 				GameState.fx("Splash", { Position = position, Radius = ranged.Splash })
 				for _, target in ctx.Players.activeTargets() do
 					if (target.Root.Position - position).Magnitude <= ranged.Splash + 1.5 then
-						ctx.Players.damage(target.Player, ranged.Damage)
+						ctx.Players.damage(target.Player, (ranged.Damage) * ZombieService.DamageMultiplier)
 					end
 				end
 				for _, bot in ctx.Bots.activeTargets() do
 					if (bot.Root.Position - position).Magnitude <= ranged.Splash + 1.5 then
-						ctx.Bots.damage(bot, ranged.Damage)
+						ctx.Bots.damage(bot, (ranged.Damage) * ZombieService.DamageMultiplier)
 					end
 				end
 				for _, defender in ctx.Defenders.all() do
 					if (defender.Root.Position - position).Magnitude <= ranged.Splash + 1.5 then
-						ctx.Defenders.damage(defender, ranged.Damage)
+						ctx.Defenders.damage(defender, (ranged.Damage) * ZombieService.DamageMultiplier)
 					end
 				end
 				if Util.flat(position - ctx.Core.position()).Magnitude <= Config.CoreAttackRadius then
-					ctx.Core.damage(ranged.CoreDamage)
+					ctx.Core.damage((ranged.CoreDamage) * ZombieService.DamageMultiplier)
 				end
 			end,
 		})

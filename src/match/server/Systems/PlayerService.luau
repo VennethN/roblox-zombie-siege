@@ -386,9 +386,12 @@ function PlayerService.resetForMatch(heroes: { [string]: string }?)
 		if not PlayerService.heroOf(player) then
 			player:SetAttribute("Hero", Heroes.Order[1])
 		end
-		task.spawn(function()
-			player:LoadCharacterAsync()
-		end)
+		-- Deployed players start the match fresh; the rest are still on the deploy screen.
+		if Util.isAlive(player.Character) then
+			task.spawn(function()
+				player:LoadCharacterAsync()
+			end)
+		end
 	end
 end
 

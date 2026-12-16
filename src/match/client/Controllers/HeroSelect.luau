@@ -24,8 +24,19 @@ local statusLabel: TextLabel
 local playersLabel: TextLabel
 local openButton: TextButton
 local botsButton: TextButton
+local difficultyButton: TextButton
 local startButton: TextButton
 local isOpen = false
+
+local deployButton: TextButton
+local closeButton: TextButton
+
+-- Alive in the match. Until then the deploy screen stays open.
+local function isDeployed(): boolean
+	local character = LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return LocalPlayer:GetAttribute("Deployed") == true and humanoid ~= nil and humanoid.Health > 0
+end
 
 local function setOpen(open: boolean)
 	isOpen = open
@@ -34,6 +45,9 @@ local function setOpen(open: boolean)
 end
 
 function HeroSelect.toggle()
+	if isOpen and not isDeployed() then
+		return
+	end
 	local phase = GameState:GetAttribute("Phase")
 	if phase == "Waiting" or phase == "Prep" or not isOpen then
 		setOpen(not isOpen)
@@ -41,6 +55,22 @@ function HeroSelect.toggle()
 end
 
 local function update()
+	local deployed = isDeployed()
+	local phaseNow = GameState:GetAttribute("Phase")
+	local resultsShowing = phaseNow == "Victory" or phaseNow == "Defeat" or phaseNow == "Loading"
+	if not deployed and not resultsShowing and not isOpen then
+		setOpen(true)
+	end
+	closeButton.Visible = deployed
+	deployButton.Visible = not deployed and not resultsShowing
+	local wait = (LocalPlayer:GetAttribute("RespawnAt") or 0) - workspace:GetServerTimeNow()
+	if wait > 0 then
+		deployButton.Text = string.format("DEPLOY IN %d", math.ceil(wait))
+		deployButton.BackgroundTransparency = 0.5
+	else
+		deployButton.Text = "DEPLOY"
+		deployButton.BackgroundTransparency = 0
+	end
 	local phase = GameState:GetAttribute("Phase")
 	local selected = LocalPlayer:GetAttribute("Hero")
 	cards.setSelected(if typeof(selected) == "string" then selected else nil)
@@ -52,6 +82,10 @@ local function update()
 	local isHost = GameState:GetAttribute("HostUserId") == LocalPlayer.UserId
 	local fill = GameState:GetAttribute("FillBots") == true
 	botsButton.Visible = standalone
+	difficultyButton.Visible = standalone
+	difficultyButton.Text = "DIFFICULTY: " .. string.upper(tostring(GameState:GetAttribute("Difficulty") or "Normal"))
+	difficultyButton.Active = isHost
+	difficultyButton.AutoButtonColor = isHost
 	startButton.Visible = standalone and isHost
 	botsButton.Text = string.format("FILL EMPTY SLOTS WITH BOTS: %s", if fill then "ON" else "OFF")
 	botsButton.BackgroundColor3 = if fill then UIKit.Colors.Good else UIKit.Colors.PanelLight
@@ -127,7 +161,17 @@ function HeroSelect.init()
 			setOpen(false)
 		end
 	end)
-	UIKit.button(root, "CLOSE", {
+	deployButton = UIKit.button(root, "DEPLOY", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -118),
+		Size = UDim2.fromOffset(320, 60),
+		TextSize = 26,
+		Font = UIKit.Fonts.Title,
+		BackgroundColor3 = UIKit.Colors.Orange,
+	}, function()
+		Remotes.get("Deploy"):FireServer(LocalPlayer:GetAttribute("Hero"))
+	end)
+	closeButton = UIKit.button(root, "CLOSE", {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -24, 0, 24),
 		Size = UDim2.fromOffset(110, 38),
@@ -136,7 +180,9 @@ function HeroSelect.init()
 		TextSize = 14,
 		Font = UIKit.Fonts.Title,
 	}, function()
-		setOpen(false)
+		if isDeployed() then
+			setOpen(false)
+		end
 	end)
 	botsButton = UIKit.button(root, "FILL EMPTY SLOTS WITH BOTS", {
 		AnchorPoint = Vector2.new(1, 1),
@@ -147,6 +193,18 @@ function HeroSelect.init()
 		Visible = false,
 	}, function()
 		Remotes.get("SquadAction"):FireServer("ToggleBots")
+	end)
+	difficultyButton = UIKit.button(root, "DIFFICULTY: NORMAL", {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(0.5, -132, 1, -14),
+		Size = UDim2.fromOffset(330, 40),
+		TextSize = 13,
+		Font = UIKit.Fonts.Title,
+		BackgroundColor3 = UIKit.Colors.PanelLight,
+		TextColor3 = UIKit.Colors.Text,
+		Visible = false,
+	}, function()
+		Remotes.get("SquadAction"):FireServer("CycleDifficulty")
 	end)
 	startButton = UIKit.button(root, "START MISSION", {
 		AnchorPoint = Vector2.new(0, 1),
@@ -190,8 +248,13 @@ function HeroSelect.init()
 	end)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and input.KeyCode == Enum.KeyCode.H then
+		if processed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.H then
 			HeroSelect.toggle()
+		elseif (input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.ButtonA) and isOpen and not isDeployed() then
+			Remotes.get("Deploy"):FireServer(LocalPlayer:GetAttribute("Hero"))
 		end
 	end)
 
@@ -200,14 +263,21 @@ function HeroSelect.init()
 		local phase = GameState:GetAttribute("Phase")
 		if phase == "Waiting" and lastPhase ~= "Waiting" then
 			setOpen(true)
-		elseif phase == "Wave" or phase == "Extraction" or phase == "Victory" or phase == "Defeat" then
+		elseif (phase == "Wave" or phase == "Extraction") and isDeployed() then
 			setOpen(false)
-		elseif phase == "Prep" and lastPhase == "Waiting" then
+		elseif phase == "Victory" or phase == "Defeat" then
+			setOpen(false)
+		elseif phase == "Prep" and lastPhase == "Waiting" and isDeployed() then
 			setOpen(false)
 		end
 		lastPhase = phase
 	end
 	GameState:GetAttributeChangedSignal("Phase"):Connect(onPhase)
+	LocalPlayer:GetAttributeChangedSignal("Deployed"):Connect(function()
+		if isDeployed() then
+			setOpen(false)
+		end
+	end)
 	onPhase()
 	-- Joined mid-match without a hero: pick one now.
 	local hero = LocalPlayer:GetAttribute("Hero")

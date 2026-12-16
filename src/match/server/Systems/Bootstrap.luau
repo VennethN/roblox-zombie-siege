@@ -9,6 +9,7 @@ local CardService = require(Systems.CardService)
 local CombatService = require(Systems.CombatService)
 local CoreService = require(Systems.CoreService)
 local DefenderService = require(Systems.DefenderService)
+local DeployService = require(Systems.DeployService)
 local GameLoop = require(Systems.GameLoop)
 local GameState = require(Systems.GameState)
 local MapBuilder = require(Systems.MapBuilder)
@@ -49,6 +50,7 @@ function Bootstrap.start(options: Options?): any
 		Combat = CombatService,
 		Zombies = ZombieService,
 		Defenders = DefenderService,
+		Deploy = DeployService,
 		Bots = BotService,
 		Stats = StatsService,
 		Cards = CardService,
@@ -63,6 +65,7 @@ function Bootstrap.start(options: Options?): any
 	CombatService.init(ctx)
 	BotService.init(ctx)
 	PlayerService.init(ctx)
+	DeployService.init(ctx)
 	ZombieService.init(ctx)
 	DefenderService.init(ctx)
 	GameLoop.init(ctx)

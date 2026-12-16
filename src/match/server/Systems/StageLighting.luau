@@ -129,6 +129,32 @@ function StageLighting.apply(preset: Preset)
 	clouds.Color = preset.Clouds.Color
 end
 
+-- Thick rolling fog (the "Fog" wave).
+function StageLighting.foggy(preset: Preset): Preset
+	local out = StageLighting.blend(preset, preset, 0)
+	out.Atmosphere.Density = math.min(0.75, preset.Atmosphere.Density + 0.28)
+	out.Atmosphere.Haze = preset.Atmosphere.Haze + 1.8
+	out.Atmosphere.Offset = 0.05
+	return out
+end
+
+-- Power failure (the "Blackout" wave): near-black ambient, only flashlights and fires light the way.
+function StageLighting.blackout(preset: Preset): Preset
+	local out = StageLighting.blend(preset, preset, 0)
+	out.Brightness = 0.25
+	out.ExposureCompensation = preset.ExposureCompensation - 0.2
+	out.Ambient = Color3.fromRGB(10, 12, 18)
+	out.OutdoorAmbient = Color3.fromRGB(22, 26, 36)
+	out.Atmosphere.Density = math.min(0.7, preset.Atmosphere.Density + 0.12)
+	out.Atmosphere.Color = Color3.fromRGB(40, 50, 65)
+	out.Atmosphere.Decay = Color3.fromRGB(10, 14, 22)
+	out.ColorCorrection.Saturation = -0.25
+	out.ColorCorrection.Contrast = preset.ColorCorrection.Contrast + 0.08
+	out.Bloom.Intensity = 1.3
+	out.SunRays.Intensity = 0
+	return out
+end
+
 local tweenToken = 0
 
 -- Blends smoothly from the current preset to `to` over `seconds`.
