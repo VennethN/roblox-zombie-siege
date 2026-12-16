@@ -5,6 +5,7 @@
 
 * Models:     assets/models/<Name>.fbx               -> asset type Model
 * Animations: assets/animations/build/<Name>.rbxm    -> asset type Animation
+* UI images:  assets/ui/<Name>.png                   -> asset type Image
 
 Look at the renders in assets/previews/ before uploading; --reviewed confirms you did. Uploaded ids
 and file hashes are kept in assets/manifest.json, so a re-run only uploads files that changed (a
@@ -34,6 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MODELS_DIR = ROOT / "assets" / "models"
 ANIMATIONS_DIR = ROOT / "assets" / "animations" / "build"
+IMAGES_DIR = ROOT / "assets" / "ui"
 MANIFEST_PATH = ROOT / "assets" / "manifest.json"
 ASSET_IDS_PATH = ROOT / "src" / "shared" / "Generated" / "AssetIds.luau"
 
@@ -43,6 +45,7 @@ NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,48}$")
 KINDS = {
     "Model": {"dir": MODELS_DIR, "suffix": ".fbx", "content_type": "model/fbx"},
     "Animation": {"dir": ANIMATIONS_DIR, "suffix": ".rbxm", "content_type": "model/x-rbxm"},
+    "Image": {"dir": IMAGES_DIR, "suffix": ".png", "content_type": "image/png"},
 }
 
 
@@ -209,6 +212,7 @@ def write_asset_ids(manifest: dict, owner_type: str, owner_id: int) -> None:
         f"\tCreatorId = {int(owner_id)},\n"
         f"\tModels = {table('Model')},\n"
         f"\tAnimations = {table('Animation')},\n"
+        f"\tImages = {table('Image')},\n"
         "}\n"
     )
     ASSET_IDS_PATH.write_text(text)
