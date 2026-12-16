@@ -78,7 +78,7 @@ local function tryPrimary()
 		end
 		local step = primary.Combo[comboIndex]
 		lastPrimary = t
-		nextPrimary = t + step.Recover
+		nextPrimary = t + step.Recover / (LocalPlayer:GetAttribute("Stat_AttackSpeed") or 1)
 		AnimationController.playOwn(step.Anim, { FadeTime = 0.05 })
 		Remotes.get("Primary"):FireServer(aim, comboIndex)
 		task.delay(step.Impact * 0.8, function()
@@ -86,7 +86,7 @@ local function tryPrimary()
 		end)
 	elseif primary.Type == "Gun" then
 		local overdrive = (LocalPlayer:GetAttribute("OverdriveUntil") or 0) > t
-		local rate = primary.FireRate * (if overdrive then hero.Abilities.F.FireRateMultiplier else 1)
+		local rate = primary.FireRate * (LocalPlayer:GetAttribute("Stat_AttackSpeed") or 1) * (if overdrive then hero.Abilities.F.FireRateMultiplier else 1)
 		if t - lastShot < 1 / rate then
 			return
 		end

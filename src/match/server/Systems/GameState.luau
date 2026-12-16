@@ -55,4 +55,8 @@ function GameState.playAnim(model: Model, name: string, speed: number?)
 	Remotes.get("PlayAnim"):FireAllClients(model, name, speed or 1)
 end
 
+function GameState.stopAnim(model: Model, name: string)
+	Remotes.get("PlayAnim"):FireAllClients(model, name, 1, true)
+end
+
 return GameState

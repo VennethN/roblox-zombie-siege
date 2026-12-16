@@ -2,9 +2,9 @@
 return {
 	MaxPlayers = 4,
 
-	-- Lobby: once one player is ready the countdown starts; it skips to 3 s when everyone is ready.
-	LobbyCountdown = 20,
-	AllReadyCountdown = 3,
+	-- Match place: how long to wait for the squad sent from the lobby before starting anyway.
+	WaitingTimeout = 25,
+	RespawnTime = 8,
 
 	TotalWaves = 10,
 	BossWaves = { [5] = true, [10] = true },

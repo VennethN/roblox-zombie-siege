@@ -1,0 +1,752 @@
+-- AI heroes that fill empty squad slots. Each bot plays one of the three heroes with the same combat
+-- code as players: it holds a gate, fights nearby zombies, uses its abilities when they pay off,
+-- revives downed teammates, and runs to the landing zone during extraction. Bots can be downed and
+-- revived like players.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Config = require(Shared.Config.Game)
+local Heroes = require(Shared.Config.Heroes)
+local Util = require(Shared.Util)
+local GameState = require(script.Parent.GameState)
+local NpcFactory = require(script.Parent.NpcFactory)
+
+local BotService = {}
+
+export type Bot = {
+	Id: number,
+	Name: string,
+	HeroName: string,
+	Hero: any,
+	Model: Model?,
+	Humanoid: Humanoid?,
+	Root: BasePart?,
+	Actor: any,
+	Downed: boolean,
+	DownedToken: number,
+	Respawning: boolean,
+	Removed: boolean,
+	Post: Vector3,
+	ComboIndex: number,
+	LastPrimary: number,
+	ReviveTarget: any,
+	ReviveStart: number?,
+	LastMoveTarget: Vector3?,
+	LastMoveAt: number,
+	StuckFrom: Vector3,
+	StuckChecks: number,
+	NextStuckCheck: number,
+}
+
+local ctx: any
+local bots: { Bot } = {}
+local nextId = 0
+local rng = Random.new()
+local TICK = 0.15
+
+local NAMES = { "Ace", "Blaze", "Comet", "Dash", "Echo", "Flint", "Gizmo", "Nova", "Pixel", "Rex" }
+local SKIN = { Color3.fromRGB(245, 205, 48), Color3.fromRGB(234, 184, 146), Color3.fromRGB(160, 110, 80), Color3.fromRGB(204, 142, 105) }
+
+local templates = Instance.new("Folder")
+templates.Name = "BotTemplates"
+templates.Parent = ServerStorage
+
+local folder: Folder
+
+local function now(): number
+	return GameState.now()
+end
+
+function BotService.all(): { Bot }
+	return bots
+end
+
+function BotService.isActive(bot: Bot): boolean
+	local humanoid = bot.Humanoid
+	return not bot.Removed and not bot.Downed and not bot.Respawning and humanoid ~= nil and humanoid.Health > 0 and bot.Model ~= nil and bot.Model.Parent ~= nil
+end
+
+export type Target = { Bot: Bot, Root: BasePart, Humanoid: Humanoid, Hero: any }
+
+-- Bots that zombies can attack (alive, not downed). Each entry is the bot itself.
+function BotService.activeTargets(): { Bot }
+	local list = {}
+	for _, bot in bots do
+		if BotService.isActive(bot) then
+			table.insert(list, bot)
+		end
+	end
+	return list
+end
+
+local function posts(): { Vector3 }
+	return { Vector3.new(0, 0, -48), Vector3.new(48, 0, 0), Vector3.new(-48, 0, 0) }
+end
+
+---------------------------------------------------------------------------------------------------
+-- Bodies
+
+function BotService.buildTemplates()
+	for _, heroName in Heroes.Order do
+		local hero = Heroes[heroName]
+		local colors = { Skin = SKIN[1], Shirt = hero.Color, Pants = Color3.fromRGB(50, 55, 70) }
+		local model = NpcFactory.create(heroName, colors, { CollisionGroup = "Characters" })
+		model.Parent = templates
+	end
+end
+
+local function label(model: Model, text: string, color: Color3)
+	local head = model:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "BotLabel"
+	gui.Size = UDim2.fromOffset(180, 26)
+	gui.StudsOffset = Vector3.new(0, 2.6, 0)
+	gui.MaxDistance = 120
+	local textLabel = Instance.new("TextLabel")
+	textLabel.Size = UDim2.fromScale(1, 1)
+	textLabel.BackgroundTransparency = 1
+	textLabel.Font = Enum.Font.GothamBlack
+	textLabel.TextScaled = true
+	textLabel.TextColor3 = color
+	textLabel.TextStrokeTransparency = 0.3
+	textLabel.Text = text
+	textLabel.Parent = gui
+	gui.Parent = head
+end
+
+local function spawnBody(bot: Bot)
+	local template = templates:FindFirstChild(bot.HeroName)
+	if not template then
+		return
+	end
+	local model = (template :: Model):Clone()
+	model.Name = "Bot " .. bot.Name
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and (part.Name == "Head" or string.find(part.Name, "Arm") or string.find(part.Name, "Hand")) then
+			if part.Name ~= "UpperTorso" then
+				part.Color = SKIN[(bot.Id - 1) % #SKIN + 1]
+			end
+		end
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	local spawn = ctx.Map.PlayerSpawn.Position + Vector3.new(rng:NextNumber(-6, 6), 0, rng:NextNumber(-4, 4))
+	local height = NpcFactory.standingHeight(model)
+	model:PivotTo(CFrame.lookAt(spawn + Vector3.new(0, height + 0.5, 0), ctx.Map.CorePosition + Vector3.new(0, height + 0.5, 0)))
+	for _, weapon in bot.Hero.Weapons do
+		ctx.Assets.mountWeapon(model, weapon.Model, weapon.Hand)
+	end
+	humanoid.MaxHealth = math.floor(bot.Hero.MaxHealth * ctx.Stats.get(bot, "MaxHealth"))
+	humanoid.Health = humanoid.MaxHealth
+	humanoid.WalkSpeed = bot.Hero.WalkSpeed + ctx.Stats.get(bot, "MoveSpeed")
+	humanoid.BreakJointsOnDeath = false
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
+	humanoid.HealthDisplayDistance = 60
+	model:SetAttribute("Bot", true)
+	model:SetAttribute("Hero", bot.HeroName)
+	model:SetAttribute("HoldAnim", bot.Hero.HoldAnim)
+	label(model, string.format("BOT %s · %s", bot.Name, bot.Hero.DisplayName), bot.Hero.Color)
+	model.Parent = folder
+	pcall(function()
+		root:SetNetworkOwner(nil)
+	end)
+	bot.Model, bot.Humanoid, bot.Root = model, humanoid, root
+	bot.Downed, bot.Respawning = false, false
+	bot.StuckFrom = root.Position
+	bot.LastMoveTarget = nil
+	ctx.Combat.resetActor(bot.Actor)
+	humanoid.Died:Connect(function()
+		if bot.Model == model then
+			bot.Respawning = true
+			task.delay(1.5, function()
+				model:Destroy()
+			end)
+			task.delay(Config.RespawnTime or 8, function()
+				if not bot.Removed and bot.Model == model then
+					spawnBody(bot)
+				end
+			end)
+		end
+	end)
+end
+
+function BotService.add(heroName: string): Bot
+	nextId += 1
+	local hero = Heroes[heroName] or Heroes[Heroes.Order[1]]
+	local bot: Bot
+	bot = {
+		Id = nextId,
+		Name = NAMES[(nextId - 1) % #NAMES + 1],
+		HeroName = heroName,
+		Hero = hero,
+		Model = nil,
+		Humanoid = nil,
+		Root = nil,
+		Actor = nil,
+		Downed = false,
+		DownedToken = 0,
+		Respawning = false,
+		Removed = false,
+		Post = posts()[(nextId - 1) % 3 + 1],
+		ComboIndex = 0,
+		LastPrimary = 0,
+		ReviveTarget = nil,
+		ReviveStart = nil,
+		LastMoveTarget = nil,
+		LastMoveAt = 0,
+		StuckFrom = Vector3.zero,
+		StuckChecks = 0,
+		NextStuckCheck = 0,
+	}
+	bot.Actor = {
+		Key = bot,
+		Player = nil,
+		UserId = 0,
+		character = function()
+			return bot.Model
+		end,
+		hero = function()
+			return bot.Hero
+		end,
+		attrs = function()
+			return bot.Model
+		end,
+		isActive = function()
+			return BotService.isActive(bot)
+		end,
+		heal = function(amount)
+			BotService.heal(bot, amount)
+		end,
+		baseSpeed = function()
+			return bot.Hero.WalkSpeed + ctx.Stats.get(bot, "MoveSpeed")
+		end,
+	}
+	table.insert(bots, bot)
+	spawnBody(bot)
+	return bot
+end
+
+function BotService.remove(bot: Bot)
+	bot.Removed = true
+	local index = table.find(bots, bot)
+	if index then
+		table.remove(bots, index)
+	end
+	if bot.Model then
+		bot.Model:Destroy()
+	end
+	ctx.Stats.reset(bot)
+	ctx.Combat.forget(bot)
+end
+
+function BotService.clearAll()
+	for _, bot in table.clone(bots) do
+		BotService.remove(bot)
+	end
+	nextId = 0
+end
+
+-- Heroes for `count` bots, preferring heroes nobody in the squad plays yet.
+function BotService.pickHeroes(count: number, taken: { string }): { string }
+	local chosen = {}
+	local used = table.clone(taken)
+	for _ = 1, count do
+		local pick: string? = nil
+		for _, heroName in Heroes.Order do
+			if not table.find(used, heroName) then
+				pick = heroName
+				break
+			end
+		end
+		pick = pick or Heroes.Order[rng:NextInteger(1, #Heroes.Order)]
+		table.insert(chosen, pick :: string)
+		table.insert(used, pick :: string)
+	end
+	return chosen
+end
+
+function BotService.refreshStats(bot: Bot)
+	local humanoid = bot.Humanoid
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	local fraction = humanoid.Health / math.max(1, humanoid.MaxHealth)
+	humanoid.MaxHealth = math.floor(bot.Hero.MaxHealth * ctx.Stats.get(bot, "MaxHealth"))
+	if not bot.Downed then
+		humanoid.Health = math.max(1, humanoid.MaxHealth * fraction)
+		humanoid.WalkSpeed = bot.Actor.baseSpeed()
+	end
+	local size = ctx.Combat.magazineSize(bot.Actor)
+	if size and bot.Model then
+		bot.Model:SetAttribute("MaxAmmo", size)
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Health, downed, revive
+
+function BotService.heal(bot: Bot, amount: number)
+	local humanoid = bot.Humanoid
+	if humanoid and BotService.isActive(bot) then
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+	end
+end
+
+function BotService.knockback(bot: Bot, velocity: Vector3)
+	if bot.Root and BotService.isActive(bot) then
+		bot.Root.AssemblyLinearVelocity += velocity
+	end
+end
+
+function BotService.revive(bot: Bot, reviverName: string?)
+	local humanoid = bot.Humanoid
+	if not (bot.Downed and humanoid and bot.Model) then
+		return
+	end
+	bot.DownedToken += 1
+	bot.Downed = false
+	bot.Model:SetAttribute("Downed", nil)
+	if bot.Model:GetAttribute("AnimState") == "Downed" then
+		bot.Model:SetAttribute("AnimState", nil)
+	end
+	local prompt = bot.Model:FindFirstChild("RevivePrompt", true)
+	if prompt then
+		prompt:Destroy()
+	end
+	humanoid.Health = humanoid.MaxHealth * Config.ReviveHealthFraction
+	humanoid.WalkSpeed = bot.Actor.baseSpeed()
+	ctx.Combat.setInvulnerable(bot, 1.5)
+	if reviverName then
+		GameState.notifyAll(string.format("%s revived bot %s", reviverName, bot.Name), Color3.fromRGB(120, 255, 140), 2)
+	end
+end
+
+local function enterDowned(bot: Bot)
+	local humanoid = bot.Humanoid
+	local model = bot.Model
+	if not (humanoid and model) then
+		return
+	end
+	bot.Downed = true
+	bot.DownedToken += 1
+	local token = bot.DownedToken
+	humanoid.Health = 1
+	humanoid.WalkSpeed = 0
+	humanoid:MoveTo(bot.Root and bot.Root.Position or Vector3.zero)
+	model:SetAttribute("Downed", true)
+	model:SetAttribute("AnimState", "Downed")
+	ctx.Combat.cancel(bot)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "RevivePrompt"
+	prompt.ActionText = "Revive"
+	prompt.ObjectText = "Bot " .. bot.Name
+	prompt.HoldDuration = Config.ReviveHoldDuration
+	prompt.KeyboardKeyCode = Enum.KeyCode.G
+	prompt.GamepadKeyCode = Enum.KeyCode.DPadUp
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.PromptButtonHoldBegan:Connect(function(reviver)
+		if ctx.Players.isActive(reviver) and reviver.Character then
+			reviver.Character:SetAttribute("AnimState", "Revive")
+		end
+	end)
+	prompt.PromptButtonHoldEnded:Connect(function(reviver)
+		if reviver.Character and reviver.Character:GetAttribute("AnimState") == "Revive" then
+			reviver.Character:SetAttribute("AnimState", nil)
+		end
+	end)
+	prompt.Triggered:Connect(function(reviver)
+		if ctx.Players.isActive(reviver) then
+			if reviver.Character and reviver.Character:GetAttribute("AnimState") == "Revive" then
+				reviver.Character:SetAttribute("AnimState", nil)
+			end
+			BotService.revive(bot, reviver.DisplayName)
+		end
+	end)
+	prompt.Parent = bot.Root
+	task.delay(Config.DownedDuration, function()
+		if bot.DownedToken == token and bot.Downed and humanoid.Parent then
+			humanoid.Health = 0
+		end
+	end)
+	if ctx.Stats.useSelfRevive(bot) then
+		task.delay(2.5, function()
+			if bot.DownedToken == token and bot.Downed then
+				BotService.revive(bot, nil)
+			end
+		end)
+	end
+end
+
+function BotService.damage(bot: Bot, amount: number)
+	local humanoid = bot.Humanoid
+	if not humanoid or not BotService.isActive(bot) then
+		return
+	end
+	local multiplier = ctx.Combat.incomingMultiplier(bot)
+	if multiplier <= 0 then
+		return
+	end
+	amount = math.max(1, math.floor(amount * multiplier + 0.5))
+	if humanoid.Health - amount <= 0 then
+		enterDowned(bot)
+	else
+		humanoid.Health -= amount
+	end
+	if bot.Root then
+		GameState.fx("PlayerHit", { Position = bot.Root.Position, Amount = amount })
+	end
+end
+
+function BotService.setVictoryPoses(center: Vector3, radius: number)
+	for _, bot in bots do
+		if BotService.isActive(bot) and bot.Root and Util.flat(bot.Root.Position - center).Magnitude <= radius and bot.Model then
+			bot.Model:SetAttribute("AnimState", "Victory")
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- AI
+
+local function moveTo(bot: Bot, position: Vector3)
+	local humanoid = bot.Humanoid :: Humanoid
+	local t = now()
+	if bot.LastMoveTarget and (bot.LastMoveTarget - position).Magnitude < 1.5 and t - bot.LastMoveAt < 2 then
+		return
+	end
+	bot.LastMoveTarget = position
+	bot.LastMoveAt = t
+	humanoid:MoveTo(position)
+end
+
+local function stop(bot: Bot)
+	if bot.LastMoveTarget and bot.Root and bot.Humanoid then
+		bot.LastMoveTarget = nil
+		bot.Humanoid:MoveTo(bot.Root.Position)
+	end
+end
+
+local function face(bot: Bot, position: Vector3)
+	local root = bot.Root :: BasePart
+	local flat = Vector3.new(position.X, root.Position.Y, position.Z)
+	if (flat - root.Position).Magnitude > 0.5 then
+		root.CFrame = CFrame.lookAt(root.Position, flat)
+	end
+end
+
+local function countWithin(position: Vector3, radius: number): (number, boolean)
+	local count, boss = 0, false
+	for _, entry in ctx.Zombies.queryRadius(position, radius) do
+		count += 1
+		if entry.Config.Boss then
+			boss = true
+		end
+	end
+	return count, boss
+end
+
+local function nearestZombie(position: Vector3, radius: number): any
+	local best, bestDistance = nil, math.huge
+	for _, entry in ctx.Zombies.queryRadius(position, radius) do
+		local distance = (entry.Root.Position - position).Magnitude
+		if distance < bestDistance then
+			best, bestDistance = entry, distance
+		end
+	end
+	return best
+end
+
+-- The point with the most zombies around it, for grenades.
+local function bestCluster(position: Vector3, range: number, need: number): Vector3?
+	local best, bestCount = nil, need - 1
+	local candidates = ctx.Zombies.queryRadius(position, range)
+	for _, entry in candidates do
+		local count = 0
+		for _, other in candidates do
+			if (other.Root.Position - entry.Root.Position).Magnitude <= 10 then
+				count += 1
+			end
+		end
+		if count > bestCount then
+			best, bestCount = entry.Root.Position, count
+		end
+	end
+	return best
+end
+
+local function roll(bot: Bot, ability: any, away: Vector3)
+	local root = bot.Root
+	if not root then
+		return
+	end
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = root
+	local velocity = Instance.new("LinearVelocity")
+	velocity.Attachment0 = attachment
+	velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	velocity.PrimaryTangentAxis = Vector3.xAxis
+	velocity.SecondaryTangentAxis = Vector3.zAxis
+	velocity.RelativeTo = Enum.ActuatorRelativeTo.World
+	velocity.PlaneVelocity = Vector2.new(away.X, away.Z) * (ability.Distance / ability.Duration)
+	velocity.MaxForce = 1e6
+	velocity.Parent = root
+	task.delay(ability.Duration, function()
+		velocity:Destroy()
+		attachment:Destroy()
+	end)
+end
+
+local function tryAbilities(bot: Bot, target: any)
+	local actor = bot.Actor
+	if ctx.Combat.isBusy(actor) then
+		return
+	end
+	local root = bot.Root :: BasePart
+	local humanoid = bot.Humanoid :: Humanoid
+	local position = root.Position
+	local healthFraction = humanoid.Health / humanoid.MaxHealth
+	for _, slot in { "Q", "E", "F" } do
+		if ctx.Combat.cooldownLeft(actor, slot) <= 0 then
+			local ability = bot.Hero.Abilities[slot]
+			local kind = ability.Kind
+			local use, aim = false, nil
+			if kind == "Slam" then
+				local count, boss = countWithin(position, ability.Radius * 0.8)
+				use = count >= 3 or boss
+			elseif kind == "Spin" then
+				use = countWithin(position, ability.Radius) >= 3
+			elseif kind == "Guard" then
+				use = healthFraction < 0.45 and countWithin(position, 10) >= 2
+			elseif kind == "Grenade" then
+				aim = bestCluster(position, 55, 3)
+				use = aim ~= nil
+			elseif kind == "Roll" then
+				local threat = nearestZombie(position, 6)
+				if threat and healthFraction < 0.4 then
+					local away = Util.flatUnit(position - threat.Root.Position)
+					if ctx.Combat.ability(actor, slot, position + away * 20) then
+						roll(bot, ability, away)
+					end
+					return
+				end
+			elseif kind == "Overdrive" then
+				local count, boss = countWithin(position, 45)
+				use = count >= 6 or boss
+			elseif kind == "AxeThrow" then
+				if target and (target.Root.Position - position).Magnitude <= 60 then
+					use = target.Config.Boss or countWithin(target.Root.Position, 12) >= 2
+					aim = target.Root.Position
+				end
+			elseif kind == "Rage" then
+				local count, boss = countWithin(position, 16)
+				use = count >= 4 or boss
+			end
+			if use then
+				if aim then
+					face(bot, aim)
+				end
+				if ctx.Combat.ability(actor, slot, aim) then
+					return
+				end
+			end
+		end
+	end
+end
+
+local function findDownedAlly(bot: Bot, position: Vector3, radius: number): (any, Vector3?)
+	for _, player in game:GetService("Players"):GetPlayers() do
+		if ctx.Players.isDowned(player) then
+			local root = Util.getRoot(player.Character)
+			if root and (root.Position - position).Magnitude <= radius then
+				return player, root.Position
+			end
+		end
+	end
+	for _, other in bots do
+		if other ~= bot and other.Downed and other.Root and (other.Root.Position - position).Magnitude <= radius then
+			return other, other.Root.Position
+		end
+	end
+	return nil, nil
+end
+
+local function clearRevive(bot: Bot)
+	bot.ReviveTarget = nil
+	bot.ReviveStart = nil
+	if bot.Model and bot.Model:GetAttribute("AnimState") == "Revive" then
+		bot.Model:SetAttribute("AnimState", nil)
+	end
+end
+
+local function handleRevive(bot: Bot, position: Vector3, t: number): boolean
+	if countWithin(position, 9) >= 3 then
+		clearRevive(bot)
+		return false
+	end
+	local ally, allyPosition = findDownedAlly(bot, position, 45)
+	if not ally or not allyPosition then
+		clearRevive(bot)
+		return false
+	end
+	if bot.ReviveTarget ~= ally then
+		clearRevive(bot)
+		bot.ReviveTarget = ally
+	end
+	if Util.flat(allyPosition - position).Magnitude > 4.5 then
+		bot.ReviveStart = nil
+		moveTo(bot, allyPosition)
+		return true
+	end
+	stop(bot)
+	face(bot, allyPosition)
+	if not bot.ReviveStart then
+		bot.ReviveStart = t
+		if bot.Model then
+			bot.Model:SetAttribute("AnimState", "Revive")
+		end
+	elseif t - bot.ReviveStart >= Config.ReviveHoldDuration then
+		if typeof(ally) == "Instance" then
+			ctx.Players.revive(ally, nil, "Bot " .. bot.Name)
+		else
+			BotService.revive(ally, "Bot " .. bot.Name)
+		end
+		clearRevive(bot)
+	end
+	return true
+end
+
+local function checkStuck(bot: Bot, t: number)
+	if t < bot.NextStuckCheck or not bot.Root or not bot.Humanoid then
+		return
+	end
+	bot.NextStuckCheck = t + 2
+	local position = bot.Root.Position
+	if bot.LastMoveTarget and (position - bot.StuckFrom).Magnitude < 1.5 then
+		bot.StuckChecks += 1
+		bot.Humanoid.Jump = true
+		if bot.StuckChecks >= 3 then
+			bot.Root.CFrame += Util.flatUnit(bot.LastMoveTarget - position) * 5 + Vector3.new(0, 2, 0)
+			bot.StuckChecks = 0
+		end
+	else
+		bot.StuckChecks = 0
+	end
+	bot.StuckFrom = position
+	if position.Y < -30 then
+		bot.Humanoid.Health = 0
+	end
+end
+
+local function fight(bot: Bot, target: any, t: number)
+	local root = bot.Root :: BasePart
+	local position = root.Position
+	local targetPosition = target.Root.Position
+	local distance = Util.flat(targetPosition - position).Magnitude - target.Radius
+	local primary = bot.Hero.Primary
+	if primary.Type == "Melee" then
+		local reach = primary.Combo[1].Range * ctx.Stats.get(bot, "MeleeReach") * 0.75
+		if distance > reach then
+			moveTo(bot, targetPosition)
+			return
+		end
+		stop(bot)
+		face(bot, targetPosition)
+		if t - bot.LastPrimary > primary.ComboReset then
+			bot.ComboIndex = 1
+		else
+			bot.ComboIndex = bot.ComboIndex % #primary.Combo + 1
+		end
+		if ctx.Combat.primary(bot.Actor, targetPosition, bot.ComboIndex) then
+			bot.LastPrimary = t
+		end
+	else
+		if distance > 40 then
+			moveTo(bot, targetPosition)
+			return
+		elseif distance < 9 then
+			moveTo(bot, position + Util.flatUnit(position - targetPosition) * 10)
+		else
+			stop(bot)
+		end
+		face(bot, targetPosition)
+		ctx.Combat.primary(bot.Actor, targetPosition + Vector3.new(0, target.Radius * 0.4, 0), nil)
+	end
+end
+
+local function think(bot: Bot, t: number)
+	if not BotService.isActive(bot) then
+		return
+	end
+	local root = bot.Root :: BasePart
+	local position = root.Position
+	checkStuck(bot, t)
+	if handleRevive(bot, position, t) then
+		return
+	end
+	local phase = GameState.get("Phase")
+	local melee = bot.Hero.Primary.Type == "Melee"
+	local engage = if melee then 32 else 55
+	local target = nearestZombie(position, engage)
+	if not target and (phase == "Wave" or phase == "Prep") then
+		-- Defend the gate even if the zombie is a little beyond our own reach.
+		target = nearestZombie(bot.Post, engage)
+	end
+	tryAbilities(bot, target)
+	if ctx.Combat.isBusy(bot.Actor) then
+		return
+	end
+	if phase == "Extraction" then
+		local landing = ctx.Map.LandingZone
+		if Util.flat(landing - position).Magnitude > Config.LandingZoneRadius * 0.6 then
+			if target and (target.Root.Position - position).Magnitude < 10 then
+				fight(bot, target, t)
+			else
+				moveTo(bot, landing + Vector3.new(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6)))
+			end
+			return
+		end
+	end
+	if target then
+		fight(bot, target, t)
+		return
+	end
+	if phase == "Wave" or phase == "Prep" then
+		if Util.flat(bot.Post - position).Magnitude > 8 then
+			moveTo(bot, bot.Post + Vector3.new(rng:NextNumber(-5, 5), 0, rng:NextNumber(-5, 5)))
+		else
+			stop(bot)
+		end
+	else
+		stop(bot)
+	end
+end
+
+function BotService.init(context)
+	ctx = context
+	folder = Instance.new("Folder")
+	folder.Name = "Bots"
+	folder.Parent = workspace
+	local accumulator = 0
+	RunService.Heartbeat:Connect(function(dt)
+		accumulator += dt
+		if accumulator < TICK then
+			return
+		end
+		accumulator = 0
+		local t = now()
+		for _, bot in table.clone(bots) do
+			local ok, err = pcall(think, bot, t)
+			if not ok then
+				warn("[BotService] " .. tostring(err))
+			end
+		end
+	end)
+end
+
+return BotService

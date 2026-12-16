@@ -30,6 +30,13 @@ local PRIORITY = {
 	Action4 = 6,
 }
 
+-- Roblox's own R15 animations (usable in any experience), for bot locomotion.
+local BUILTIN: { [string]: number } = {
+	Bot_Run = 507767714,
+	Bot_Walk = 507777826,
+	Bot_Idle = 507766388,
+}
+
 local AnimLibrary = {}
 AnimLibrary.PriorityRank = PRIORITY
 
@@ -40,6 +47,9 @@ local clipCache: { [string]: Clip } = {}
 local failed: { [string]: boolean } = {}
 
 function AnimLibrary.getAssetId(name: string): number?
+	if BUILTIN[name] then
+		return BUILTIN[name]
+	end
 	local id = AssetIds.Animations and AssetIds.Animations[name]
 	if typeof(id) == "number" and id > 0 then
 		return id
@@ -57,6 +67,9 @@ function AnimLibrary.ownerMatches(): boolean
 end
 
 function AnimLibrary.useUploaded(name: string): boolean
+	if BUILTIN[name] then
+		return true
+	end
 	if Config.ForceFallbackAnimations or failed[name] then
 		return false
 	end

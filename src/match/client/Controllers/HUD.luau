@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Cards = require(Shared.Config.Cards)
 local Heroes = require(Shared.Config.Heroes)
 local Remotes = require(Shared.Remotes)
 local Util = require(Shared.Util)
@@ -27,6 +28,7 @@ local bossBar: UIKit.Bar
 local healthBar: UIKit.Bar
 local heroLabel: TextLabel
 local coinsLabel: TextLabel
+local cardsLabel: TextLabel
 local ammoLabel: TextLabel
 local slots: { [string]: { Frame: Frame, Shade: Frame, Time: TextLabel, Name: TextLabel } } = {}
 local abilityBar: Frame
@@ -73,6 +75,18 @@ local function buildPlayerPanel()
 	heroLabel = UIKit.label(panel, "", { Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(12, 8), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 20, Font = Enum.Font.GothamBlack })
 	healthBar = UIKit.bar(panel, UDim2.new(1, -24, 0, 20), UIKit.Colors.Good, { Position = UDim2.fromOffset(12, 36) })
 	coinsLabel = UIKit.label(panel, "", { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.fromOffset(12, 60), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UIKit.Colors.Gold, TextSize = 16 })
+	cardsLabel = UIKit.label(gui, "", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, -108),
+		Size = UDim2.fromOffset(420, 40),
+		TextSize = 13,
+		Font = Enum.Font.GothamMedium,
+		TextColor3 = Color3.fromRGB(215, 180, 255),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Bottom,
+		TextStrokeTransparency = 0.5,
+		Visible = false,
+	})
 end
 
 local function buildAbilities()
@@ -217,11 +231,12 @@ local function phaseText(phase: string?, wave: number, total: number, remaining:
 	local timer = if endsAt > 0 then Util.formatTime(timeLeft) else ""
 	if phase == "Loading" then
 		return "LOADING", "Building the base…"
-	elseif phase == "Lobby" then
-		if endsAt > 0 then
-			return "STARTING IN " .. timer, "Pick a hero and press Ready"
+	elseif phase == "Waiting" then
+		local bots = if GameState:GetAttribute("FillBots") then "bots fill empty slots" else "no bots"
+		if GameState:GetAttribute("Standalone") then
+			return "WAITING FOR THE HOST", "Pick a hero · " .. bots
 		end
-		return "LOBBY", "Pick a hero and press Ready to start"
+		return "SQUAD ARRIVING " .. timer, "Pick a hero · " .. bots
 	elseif phase == "Prep" then
 		local boss = if GameState:GetAttribute("BossWave") then "BOSS " else ""
 		return string.format("%sWAVE %d IN %s", boss, wave, timer), "Hire defenders on the glowing pads (G) · Ready to skip"
@@ -284,6 +299,20 @@ local function update()
 		healthBar.set(humanoid.Health / math.max(1, humanoid.MaxHealth), string.format("%d / %d", math.ceil(humanoid.Health), humanoid.MaxHealth))
 	end
 	coinsLabel.Text = string.format("● %d coins", LocalPlayer:GetAttribute("Coins") or 0)
+	local owned = LocalPlayer:GetAttribute("Cards")
+	if typeof(owned) == "string" and owned ~= "" then
+		local names = {}
+		for _, cardId in string.split(owned, ",") do
+			local card = Cards.ById[cardId]
+			if card then
+				table.insert(names, card.Name)
+			end
+		end
+		cardsLabel.Text = "Cards: " .. table.concat(names, " · ")
+		cardsLabel.Visible = true
+	else
+		cardsLabel.Visible = false
+	end
 
 	local now = ClientState.serverNow()
 	abilityBar.Visible = hero ~= nil
@@ -298,7 +327,8 @@ local function update()
 			local readyAt = LocalPlayer:GetAttribute("CD_" .. key) or 0
 			local left = readyAt - now
 			if left > 0 then
-				slot.Shade.Size = UDim2.fromScale(1, math.clamp(left / ability.Cooldown, 0, 1))
+				local cooldown = ability.Cooldown * (LocalPlayer:GetAttribute("Stat_Cooldown") or 1)
+				slot.Shade.Size = UDim2.fromScale(1, math.clamp(left / cooldown, 0, 1))
 				slot.Time.Text = string.format("%d", math.ceil(left))
 			else
 				slot.Shade.Size = UDim2.fromScale(1, 0)

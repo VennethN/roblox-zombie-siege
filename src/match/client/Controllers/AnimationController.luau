@@ -40,6 +40,7 @@ type ModelState = {
 	Model: Model,
 	IsNpc: boolean,
 	IsZombie: boolean,
+	IsBot: boolean,
 	Tracks: { [string]: AnimationTrack },
 	Records: { [string]: Record },
 	Motors: { [string]: Motor6D }?,
@@ -84,11 +85,14 @@ local function getState(model: Model): ModelState
 	end
 	local zombiesFolder = workspace:FindFirstChild("Zombies")
 	local defendersFolder = workspace:FindFirstChild("Defenders")
+	local botsFolder = workspace:FindFirstChild("Bots")
 	local isZombie = zombiesFolder ~= nil and model.Parent == zombiesFolder
+	local isBot = botsFolder ~= nil and model.Parent == botsFolder
 	state = {
 		Model = model,
-		IsNpc = isZombie or (defendersFolder ~= nil and model.Parent == defendersFolder),
+		IsNpc = isZombie or isBot or (defendersFolder ~= nil and model.Parent == defendersFolder),
 		IsZombie = isZombie,
+		IsBot = isBot,
 		Tracks = {},
 		Records = {},
 		Motors = nil,
@@ -414,7 +418,7 @@ local function stepFallback(state: ModelState, dt: number)
 end
 
 local function stepLocomotion(state: ModelState)
-	if not state.IsZombie then
+	if not (state.IsZombie or state.IsBot) then
 		return
 	end
 	local root = state.Model:FindFirstChild("HumanoidRootPart")
@@ -425,12 +429,14 @@ local function stepLocomotion(state: ModelState)
 	end
 	local velocity = root.AssemblyLinearVelocity
 	local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+	local walk = if state.IsBot then "Bot_Run" else "Zombie_Walk"
 	if speed > 1.2 then
-		setLoop(state, "Locomotion", "Zombie_Walk")
+		setLoop(state, "Locomotion", walk)
 		local scale = state.Model:GetScale()
-		AnimationController.adjustSpeed(state.Model, "Zombie_Walk", math.clamp(speed / (7 * scale), 0.6, 2.2))
+		local baseSpeed = if state.IsBot then 16 else 7 * scale
+		AnimationController.adjustSpeed(state.Model, walk, math.clamp(speed / baseSpeed, 0.6, 2.2))
 	else
-		setLoop(state, "Locomotion", "Zombie_Idle")
+		setLoop(state, "Locomotion", if state.IsBot then "Bot_Idle" else "Zombie_Idle")
 	end
 end
 
@@ -458,6 +464,7 @@ function AnimationController.init()
 
 	watchFolder("Zombies")
 	watchFolder("Defenders")
+	watchFolder("Bots")
 	Players.PlayerAdded:Connect(watchPlayer)
 	for _, player in Players:GetPlayers() do
 		watchPlayer(player)

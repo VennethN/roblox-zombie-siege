@@ -14,9 +14,6 @@ local PlayerService = {}
 type State = {
 	Kills: number,
 	DownedToken: number,
-	InvulnerableUntil: number,
-	GuardUntil: number,
-	GuardReduction: number,
 	Damage: number,
 }
 
@@ -134,9 +131,9 @@ local function applyHero(player: Player, character: Model)
 		character:SetAttribute("HoldAnim", nil)
 		return
 	end
-	humanoid.MaxHealth = hero.MaxHealth
-	humanoid.Health = hero.MaxHealth
-	humanoid.WalkSpeed = hero.WalkSpeed
+	humanoid.MaxHealth = math.floor(hero.MaxHealth * ctx.Stats.get(player, "MaxHealth"))
+	humanoid.Health = humanoid.MaxHealth
+	humanoid.WalkSpeed = hero.WalkSpeed + ctx.Stats.get(player, "MoveSpeed")
 	humanoid.UseJumpPower = true
 	humanoid.JumpPower = 50
 	character:SetAttribute("Hero", heroName)
@@ -144,14 +141,6 @@ local function applyHero(player: Player, character: Model)
 	for _, weapon in hero.Weapons do
 		ctx.Assets.mountWeapon(character, weapon.Model, weapon.Hand)
 	end
-	if hero.Primary.Type == "Gun" then
-		player:SetAttribute("MaxAmmo", hero.Primary.MagSize)
-		player:SetAttribute("Ammo", hero.Primary.MagSize)
-	else
-		player:SetAttribute("MaxAmmo", nil)
-		player:SetAttribute("Ammo", nil)
-	end
-	player:SetAttribute("Reloading", false)
 	ctx.Combat.resetPlayer(player)
 end
 
@@ -159,8 +148,6 @@ local function onCharacterAdded(player: Player, character: Model)
 	local state = states[player]
 	if state then
 		state.DownedToken += 1
-		state.InvulnerableUntil = 0
-		state.GuardUntil = 0
 	end
 	player:SetAttribute("Downed", false)
 	player:SetAttribute("DownedUntil", nil)
@@ -213,24 +200,22 @@ function PlayerService.heal(player: Player, amount: number)
 	end
 end
 
-function PlayerService.setGuard(player: Player, duration: number, reduction: number)
-	local state = states[player]
-	if state then
-		state.GuardUntil = now() + duration
-		state.GuardReduction = reduction
-		player:SetAttribute("GuardUntil", state.GuardUntil)
+-- Re-applies card stats (max health, speed, magazine) to the current character.
+function PlayerService.refreshStats(player: Player)
+	local hero = PlayerService.heroOf(player)
+	local humanoid = Util.getHumanoid(player.Character)
+	if not (hero and humanoid) or humanoid.Health <= 0 then
+		return
 	end
-end
-
-function PlayerService.isGuarding(player: Player): boolean
-	local state = states[player]
-	return state ~= nil and now() < state.GuardUntil
-end
-
-function PlayerService.setInvulnerable(player: Player, duration: number)
-	local state = states[player]
-	if state then
-		state.InvulnerableUntil = math.max(state.InvulnerableUntil, now() + duration)
+	local fraction = humanoid.Health / math.max(1, humanoid.MaxHealth)
+	humanoid.MaxHealth = math.floor(hero.MaxHealth * ctx.Stats.get(player, "MaxHealth"))
+	if not PlayerService.isDowned(player) then
+		humanoid.Health = math.max(1, humanoid.MaxHealth * fraction)
+		humanoid.WalkSpeed = hero.WalkSpeed + ctx.Stats.get(player, "MoveSpeed")
+	end
+	local size = ctx.Combat.magazineSize(ctx.Combat.actorForPlayer(player))
+	if size then
+		player:SetAttribute("MaxAmmo", size)
 	end
 end
 
@@ -240,7 +225,8 @@ local function clearAnimState(character: Model?, name: string)
 	end
 end
 
-function PlayerService.revive(player: Player, reviver: Player?)
+-- `reviverName` names a bot that did the revive; `reviver` is a player who did.
+function PlayerService.revive(player: Player, reviver: Player?, reviverName: string?)
 	local state = states[player]
 	local character = player.Character
 	local humanoid = Util.getHumanoid(character)
@@ -257,14 +243,16 @@ function PlayerService.revive(player: Player, reviver: Player?)
 		prompt:Destroy()
 	end
 	local hero = PlayerService.heroOf(player)
-	humanoid.WalkSpeed = if hero then hero.WalkSpeed else 16
+	humanoid.WalkSpeed = (if hero then hero.WalkSpeed else 16) + ctx.Stats.get(player, "MoveSpeed")
 	humanoid.JumpPower = 50
 	humanoid.Health = humanoid.MaxHealth * Config.ReviveHealthFraction
-	PlayerService.setInvulnerable(player, 1.5)
+	ctx.Combat.setInvulnerable(player, 1.5)
 	if reviver then
 		clearAnimState(reviver.Character, "Revive")
 		GameState.notifyAll(string.format("%s revived %s", reviver.DisplayName, player.DisplayName), Color3.fromRGB(120, 255, 140), 2.5)
 		PlayerService.addCoins(reviver, 15)
+	elseif reviverName then
+		GameState.notifyAll(string.format("%s revived %s", reviverName, player.DisplayName), Color3.fromRGB(120, 255, 140), 2.5)
 	end
 end
 
@@ -319,6 +307,15 @@ local function enterDowned(player: Player, character: Model, humanoid: Humanoid)
 			humanoid.Health = 0
 		end
 	end)
+
+	-- Second Wind card: get back up on your own.
+	if ctx.Stats.useSelfRevive(player) then
+		task.delay(2.5, function()
+			if state.DownedToken == token and PlayerService.isDowned(player) then
+				PlayerService.revive(player, nil, "Second Wind")
+			end
+		end)
+	end
 end
 
 -- Damage from zombies. Returns the damage actually taken.
@@ -329,13 +326,14 @@ function PlayerService.damage(player: Player, amount: number): number
 	if not (state and character and humanoid) or humanoid.Health <= 0 or PlayerService.isDowned(player) then
 		return 0
 	end
-	local t = now()
-	if t < state.InvulnerableUntil or character:FindFirstChildOfClass("ForceField") then
+	if character:FindFirstChildOfClass("ForceField") then
 		return 0
 	end
-	if t < state.GuardUntil then
-		amount *= 1 - state.GuardReduction
+	local multiplier = ctx.Combat.incomingMultiplier(player)
+	if multiplier <= 0 then
+		return 0
 	end
+	amount *= multiplier
 	amount = math.max(1, math.floor(amount + 0.5))
 	if humanoid.Health - amount <= 0 then
 		enterDowned(player, character, humanoid)
@@ -351,8 +349,13 @@ end
 
 ---------------------------------------------------------------------------------------------------
 
-function PlayerService.resetForMatch()
+-- `heroes` (user id string → hero name) comes from the lobby; players without one keep their pick.
+function PlayerService.resetForMatch(heroes: { [string]: string }?)
 	for _, player in Players:GetPlayers() do
+		local fromLobby = heroes and heroes[tostring(player.UserId)]
+		if fromLobby and Heroes[fromLobby] then
+			player:SetAttribute("Hero", fromLobby)
+		end
 		local state = states[player]
 		if state then
 			state.Kills = 0
@@ -393,10 +396,10 @@ function PlayerService.init(context)
 	ctx = context
 
 	local function onPlayerAdded(player: Player)
-		states[player] = { Kills = 0, DownedToken = 0, InvulnerableUntil = 0, GuardUntil = 0, GuardReduction = 0, Damage = 0 }
+		states[player] = { Kills = 0, DownedToken = 0, Damage = 0 }
 		player:SetAttribute("Hero", "")
 		player:SetAttribute("Ready", false)
-		player:SetAttribute("Coins", if GameState.get("Phase") == "Lobby" then 0 else Config.StartingCoins)
+		player:SetAttribute("Coins", if GameState.get("Phase") == "Waiting" then 0 else Config.StartingCoins)
 		local stats = Instance.new("Folder")
 		stats.Name = "leaderstats"
 		for _, name in { "Kills", "Coins" } do
@@ -428,7 +431,7 @@ function PlayerService.init(context)
 		local phase = GameState.get("Phase")
 		local current = player:GetAttribute("Hero")
 		local character = player.Character
-		local canSwap = phase == "Lobby" or phase == "Prep" or current == "" or not Util.isAlive(character)
+		local canSwap = phase == "Waiting" or phase == "Prep" or current == "" or not Util.isAlive(character)
 		if canSwap and not PlayerService.isDowned(player) then
 			PlayerService.selectHero(player, heroName)
 		end

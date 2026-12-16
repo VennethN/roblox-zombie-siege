@@ -108,8 +108,11 @@ function BuildMenu.init()
 		end
 		local coins = LocalPlayer:GetAttribute("Coins") or 0
 		coinsLabel.Text = string.format("You have %d coins. Defenders stay on this pad until they fall.", coins)
+		local discount = LocalPlayer:GetAttribute("Stat_DefenderCost") or 1
 		for typeName, button in buttons do
-			local affordable = coins >= Defenders[typeName].Cost
+			local cost = math.floor(Defenders[typeName].Cost * discount + 0.5)
+			button.Text = string.format("HIRE · %d", cost)
+			local affordable = coins >= cost
 			button.AutoButtonColor = affordable
 			button.BackgroundTransparency = if affordable then 0 else 0.6
 		end

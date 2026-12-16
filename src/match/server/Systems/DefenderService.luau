@@ -110,7 +110,8 @@ function DefenderService.hire(player: Player, padId: number, typeName: string): 
 	if not root or Util.flat(root.Position - pad.Position).Magnitude > 16 then
 		return false, "Move closer to the pad."
 	end
-	if not ctx.Players.spendCoins(player, cfg.Cost) then
+	local cost = math.floor(cfg.Cost * ctx.Stats.get(player, "DefenderCost") + 0.5)
+	if not ctx.Players.spendCoins(player, cost) then
 		return false, "Not enough coins."
 	end
 
@@ -124,8 +125,8 @@ function DefenderService.hire(player: Player, padId: number, typeName: string): 
 		ctx.Assets.mountWeapon(model, weapon.Model, weapon.Hand)
 	end
 	npcRoot.Anchored = true
-	humanoid.MaxHealth = cfg.Health
-	humanoid.Health = cfg.Health
+	humanoid.MaxHealth = math.floor(cfg.Health * ctx.Stats.get(player, "DefenderHealth"))
+	humanoid.Health = humanoid.MaxHealth
 	model:SetAttribute("Defender", typeName)
 	model:SetAttribute("HoldAnim", cfg.HoldAnim)
 	model:SetAttribute("Owner", player.DisplayName)
@@ -211,8 +212,16 @@ local function face(entry: Entry, position: Vector3)
 	end
 end
 
-local function attacker(entry: Entry): Player?
-	return if entry.Owner and entry.Owner.Parent then entry.Owner else nil
+-- The owner's combat actor, so kills earn them coins; nil once they have left.
+local function attacker(entry: Entry): any
+	return if entry.Owner and entry.Owner.Parent then ctx.Combat.actorForPlayer(entry.Owner) else nil
+end
+
+local function ownerDamage(entry: Entry, base: number): number
+	if entry.Owner and entry.Owner.Parent then
+		return base * ctx.Stats.get(entry.Owner, "DefenderDamage")
+	end
+	return base
 end
 
 local function nearestZombie(entry: Entry, range: number, needSight: boolean): any
@@ -251,7 +260,7 @@ local function rifleman(entry: Entry, t: number)
 	local hand = entry.Model:FindFirstChild("RightHand") :: BasePart?
 	local muzzle = (if hand then hand.Position else entry.Root.Position) + entry.Root.CFrame.LookVector * 3
 	GameState.fx("Tracer", { From = muzzle, To = target.Root.Position, Color = Color3.fromRGB(255, 220, 140) })
-	ctx.Zombies.damage(target, cfg.Damage, attacker(entry), nil)
+	ctx.Zombies.damage(target, ownerDamage(entry, cfg.Damage), attacker(entry), nil)
 end
 
 local function knight(entry: Entry, t: number)
@@ -277,7 +286,7 @@ local function knight(entry: Entry, t: number)
 		for _, zombie in ctx.Zombies.queryRadius(origin, cfg.Range + 3) do
 			local offset = Util.flat(zombie.Root.Position - origin)
 			if offset.Magnitude - zombie.Radius <= cfg.Range and (offset.Magnitude < 2 or offset.Unit:Dot(forward) >= cosHalf) then
-				ctx.Zombies.damage(zombie, cfg.Damage, attacker(entry), Util.flatUnit(offset) * 25)
+				ctx.Zombies.damage(zombie, ownerDamage(entry, cfg.Damage), attacker(entry), Util.flatUnit(offset) * 25)
 			end
 		end
 	end)
@@ -294,6 +303,12 @@ local function medic(entry: Entry, t: number)
 		if (target.Root.Position - position).Magnitude <= cfg.HealRadius and target.Humanoid.Health < target.Humanoid.MaxHealth then
 			ctx.Players.heal(target.Player, cfg.HealPerSecond)
 			GameState.fx("Heal", { Position = target.Root.Position })
+		end
+	end
+	for _, bot in ctx.Bots.activeTargets() do
+		if (bot.Root.Position - position).Magnitude <= cfg.HealRadius and bot.Humanoid.Health < bot.Humanoid.MaxHealth then
+			ctx.Bots.heal(bot, cfg.HealPerSecond)
+			GameState.fx("Heal", { Position = bot.Root.Position })
 		end
 	end
 	for _, other in list do
@@ -330,7 +345,7 @@ function DefenderService.init(context)
 		accumulator = 0
 		local t = now()
 		local exclude: { Instance } = {}
-		for _, name in { "Zombies", "Defenders", "Projectiles" } do
+		for _, name in { "Zombies", "Defenders", "Projectiles", "Bots" } do
 			local folder = workspace:FindFirstChild(name)
 			if folder then
 				table.insert(exclude, folder)

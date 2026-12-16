@@ -12,6 +12,15 @@
       "$className": "ServerScriptService",
       "Server": {
         "$path": "src/lobby/server"
+      },
+      "MatchModules": {
+        "$className": "Folder",
+        "AssetLoader": {
+          "$path": "src/match/server/Systems/AssetLoader.luau"
+        },
+        "NpcFactory": {
+          "$path": "src/match/server/Systems/NpcFactory.luau"
+        }
       }
     },
     "StarterPlayer": {
@@ -33,6 +42,13 @@
         "ClockTime": 17.6,
         "Brightness": 2.2,
         "GlobalShadows": true
+      }
+    },
+    "Players": {
+      "$className": "Players",
+      "$properties": {
+        "RespawnTime": 3,
+        "CharacterAutoLoads": true
       }
     }
   }

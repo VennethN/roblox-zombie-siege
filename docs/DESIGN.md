@@ -4,16 +4,41 @@ A co-op horde defence game for 1–4 players. Pick a hero, defend the power core
 walled base through 10 waves of zombies, hire defenders on pads between waves, beat two boss waves,
 then run to the extraction chopper.
 
-## Match flow
+## Flow
 
-| Phase | What happens |
+| Phase | Place | What happens |
+| --- | --- | --- |
+| Lobby | Lobby | Pick a hero. Step on one of three squad pads (up to 4 per squad). The first player on a pad is the host and chooses whether bots fill the empty slots (on by default) and can start early. A 20 s countdown starts with the first player, dropping to 5 s when the squad is full; then the squad is teleported to its own match server. |
+| Waiting | Match | Squad members arrive (the match starts when all are in, or after 25 s). If the match place was joined directly (e.g. in Studio), the first player is host and starts the mission. |
+| Prep | Match | 35 s before wave 1, 25 s before the others. Hire defenders, swap heroes (H). Everyone pressing Ready skips the timer. |
+| Card pick | Match | After waves 2, 4, 6 and 8, the prep phase opens with an upgrade card pick (see below). |
+| Wave | Match | Zombies come down three lanes (north, east, west) through the gates. The wave ends when all are dead. +60 coins each. |
+| Boss waves | Match | Waves 5 and 10 add the Behemoth (wave 10 has two). |
+| Extraction | Match | After wave 10 the south gate opens and a chopper flies in to the landing zone. Be standing on the pad, alive, when the 50 s timer ends. The core no longer matters. |
+| Results | Match | Victory if any player extracted; defeat if the core is destroyed during a wave or nobody reached the pad. Then everyone is teleported back to the lobby. |
+
+## Bots
+
+With "fill with bots" on, every empty slot in a squad of 4 gets an AI hero, preferring heroes nobody
+in the squad plays. If a player leaves mid-match a bot takes their place; if they come back, a bot
+leaves. Bots use the same attacks, abilities and cards as players. Each bot holds one of the three
+gates, fights zombies in reach, uses abilities when they pay off (a slam into a crowd, a grenade at a
+cluster, guard or roll when hurt), revives downed teammates, and runs to the landing zone during
+extraction. Bots can be downed and revived like players. Zombie numbers and boss health count bots as
+squad members.
+
+## Upgrade cards
+
+After every second wave each player picks one of three cards (a random one is taken if the timer runs
+out). Rerolling costs 40 coins, then 20 more each time. Cards stack for the rest of the match. Bots
+pick one at random. Rarer cards get more likely as the match goes on. All cards are in
+`src/shared/Config/Cards.luau`:
+
+| Rarity | Cards |
 | --- | --- |
-| Lobby | Pick a hero, press Ready. A 20 s countdown starts once someone is ready; it drops to 3 s when everyone is. |
-| Prep | 35 s before wave 1, 25 s before the others. Hire defenders, swap heroes (H). Everyone pressing Ready skips the timer. |
-| Wave | Zombies come down three lanes (north, east, west) through the gates. The wave ends when all are dead. +60 coins each. |
-| Boss waves | Waves 5 and 10 add the Behemoth (wave 10 has two). |
-| Extraction | After wave 10 the south gate opens and a chopper flies in to the landing zone. Be standing on the pad, alive, when the 50 s timer ends. The core no longer matters. |
-| Results | Victory if anyone extracted; defeat if the core is destroyed during a wave or nobody reached the pad. Then back to the lobby. |
+| Common | Toughness (+20% max health), Sharpened Edge (+12% damage), Adrenaline (+10% attack speed), Fleet Foot (+2 speed), Regeneration (2 HP/s), Greed (+30% coins), War Chest (+150 coins), Reinforced Core (+15% core health, +400 repair), Hiring Discount (defenders −20%), Quick Hands (Gunslinger: +50% magazine, faster reloads), Long Reach (melee heroes: +20% reach) |
+| Rare | Quick Recovery (−15% cooldowns), Vampiric (4% lifesteal), Lucky Strikes (+10% double-damage chance), Iron Skin (−12% damage taken), Blast Radius (+30% ability area), Executioner (+50% damage to zombies under 30% health), Field Engineer (your defenders +40% health and damage), Bounty Hunter (+35% boss damage) |
+| Epic | Chain Reaction (20% of kills explode), Second Wind (get up on your own once per wave), Berserker (+25% damage, +15% attack speed, +10% damage taken), Juggernaut (+40% max health, −10% damage taken, −1 speed) |
 
 ## Heroes
 
@@ -69,8 +94,10 @@ Hire on the 8 glowing pads (2 inside each gate, 2 beside the core) with coins fr
 | `src/shared/Config/` | ReplicatedStorage.Shared.Config | All tuning: heroes, zombies, waves, defenders, match timings. |
 | `src/shared/AnimLibrary.luau` | ReplicatedStorage.Shared | Chooses uploaded animation or Blender keyframe data. |
 | `src/shared/Generated/` | ReplicatedStorage.Shared.Generated | `AssetIds` (written by the upload tool), `AnimationData` (written by the Blender exporter). |
-| `src/server/Systems/` | ServerScriptService.Server.Systems | Map, assets, players, combat, zombies, defenders, core, match loop. |
-| `src/client/Controllers/` | StarterPlayerScripts.Client.Controllers | Animation, effects, camera, input, HUD, hero select, hire menu. |
+| `src/match/server/Systems/` | ServerScriptService.Server.Systems (match) | Map, assets, players, combat, bots, cards and stats, zombies, defenders, core, match loop. |
+| `src/match/client/Controllers/` | StarterPlayerScripts.Client.Controllers (match) | Animation, effects, camera, input, HUD, hero menu, hire menu, card picker. |
+| `src/lobby/` | the lobby place | Lobby map, squads and teleport, hero statues, lobby UI. |
+| `src/shared/UI/` | ReplicatedStorage.Shared.UI | UI helpers and hero cards used by both places. |
 
 The server is authoritative: clients play animations immediately and send attack requests; the
 server checks cooldowns, waits for each animation's impact time and works out hits.

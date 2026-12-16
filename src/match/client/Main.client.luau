@@ -8,6 +8,7 @@ local order = {
 	"HUD",
 	"HeroSelect",
 	"BuildMenu",
+	"CardPicker",
 	"InputController",
 }
 

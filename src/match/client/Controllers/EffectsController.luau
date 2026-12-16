@@ -156,7 +156,11 @@ local HANDLERS: { [string]: (any) -> () } = {
 	Hit = function(data)
 		EffectsController.spark(data.Position, if data.Friendly then Color3.fromRGB(255, 120, 100) else nil)
 		if data.Attacker == LocalPlayer.UserId and data.Amount and data.Amount > 0 then
-			EffectsController.floatingText(data.Position, tostring(data.Amount), Color3.fromRGB(255, 240, 120))
+			if data.Crit then
+				EffectsController.floatingText(data.Position, tostring(data.Amount) .. "!", Color3.fromRGB(255, 140, 40), 30)
+			else
+				EffectsController.floatingText(data.Position, tostring(data.Amount), Color3.fromRGB(255, 240, 120))
+			end
 		end
 	end,
 	PlayerHit = function(data)

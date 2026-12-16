@@ -23,6 +23,8 @@ local readyButton: TextButton
 local statusLabel: TextLabel
 local playersLabel: TextLabel
 local openButton: TextButton
+local botsButton: TextButton
+local startButton: TextButton
 local isOpen = false
 
 local function setOpen(open: boolean)
@@ -33,7 +35,7 @@ end
 
 function HeroSelect.toggle()
 	local phase = GameState:GetAttribute("Phase")
-	if phase == "Lobby" or phase == "Prep" or not isOpen then
+	if phase == "Waiting" or phase == "Prep" or not isOpen then
 		setOpen(not isOpen)
 	end
 end
@@ -45,10 +47,24 @@ local function update()
 	local ready = LocalPlayer:GetAttribute("Ready") == true
 	readyButton.Text = if ready then "READY ✓" else "READY"
 	readyButton.BackgroundColor3 = if ready then UIKit.Colors.Good else UIKit.Colors.Accent
-	readyButton.Visible = phase == "Lobby" or phase == "Prep"
+	readyButton.Visible = phase == "Waiting" or phase == "Prep"
+	local standalone = phase == "Waiting" and GameState:GetAttribute("Standalone") == true
+	local isHost = GameState:GetAttribute("HostUserId") == LocalPlayer.UserId
+	local fill = GameState:GetAttribute("FillBots") == true
+	botsButton.Visible = standalone
+	startButton.Visible = standalone and isHost
+	botsButton.Text = string.format("FILL EMPTY SLOTS WITH BOTS: %s", if fill then "ON" else "OFF")
+	botsButton.BackgroundColor3 = if fill then UIKit.Colors.Good else UIKit.Colors.PanelLight
+	botsButton.TextColor3 = if fill then Color3.fromRGB(15, 18, 24) else UIKit.Colors.Text
+	botsButton.Active = isHost
+	botsButton.AutoButtonColor = isHost
 	local endsAt = GameState:GetAttribute("PhaseEndsAt") or 0
-	if phase == "Lobby" then
-		statusLabel.Text = if endsAt > 0 then "Match starts in " .. Util.formatTime(endsAt - workspace:GetServerTimeNow()) else "Press Ready when you're set. The match starts once someone is ready."
+	if phase == "Waiting" then
+		if standalone then
+			statusLabel.Text = if isHost then "You're the host: choose bots, then start the mission (or everyone presses Ready)." else "Waiting for the host to start the mission."
+		else
+			statusLabel.Text = "Your squad is arriving. Starting in " .. Util.formatTime(endsAt - workspace:GetServerTimeNow())
+		end
 	elseif phase == "Prep" then
 		statusLabel.Text = "Swap heroes now, or close this and get ready for the next wave."
 	else
@@ -66,7 +82,7 @@ local function update()
 		table.insert(lines, string.format("%s%s — %s", if playerReady then "✓ " else "", player.DisplayName, if heroName and heroName ~= "" then heroName else "choosing…"))
 	end
 	playersLabel.Text = string.format("Squad (%d/%d ready)\n", readyCount, #all) .. table.concat(lines, "\n")
-	openButton.Visible = not isOpen and (phase == "Lobby" or phase == "Prep")
+	openButton.Visible = not isOpen and (phase == "Waiting" or phase == "Prep")
 end
 
 function HeroSelect.init()
@@ -112,6 +128,25 @@ function HeroSelect.init()
 	}, function()
 		setOpen(false)
 	end)
+	botsButton = UIKit.button(root, "FILL EMPTY SLOTS WITH BOTS", {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(0.5, -140, 1, -70),
+		Size = UDim2.fromOffset(330, 52),
+		TextSize = 16,
+		Visible = false,
+	}, function()
+		Remotes.get("SquadAction"):FireServer("ToggleBots")
+	end)
+	startButton = UIKit.button(root, "START MISSION", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0.5, 140, 1, -70),
+		Size = UDim2.fromOffset(220, 52),
+		TextSize = 20,
+		BackgroundColor3 = UIKit.Colors.Gold,
+		Visible = false,
+	}, function()
+		Remotes.get("SquadAction"):FireServer("Start")
+	end)
 	statusLabel = UIKit.label(root, "", {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -36),
@@ -145,11 +180,11 @@ function HeroSelect.init()
 	local lastPhase = nil
 	local function onPhase()
 		local phase = GameState:GetAttribute("Phase")
-		if phase == "Lobby" and lastPhase ~= "Lobby" then
+		if phase == "Waiting" and lastPhase ~= "Waiting" then
 			setOpen(true)
 		elseif phase == "Wave" or phase == "Extraction" or phase == "Victory" or phase == "Defeat" then
 			setOpen(false)
-		elseif phase == "Prep" and lastPhase == "Lobby" then
+		elseif phase == "Prep" and lastPhase == "Waiting" then
 			setOpen(false)
 		end
 		lastPhase = phase

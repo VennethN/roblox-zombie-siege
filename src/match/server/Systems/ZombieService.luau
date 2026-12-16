@@ -42,7 +42,7 @@ export type Entry = {
 	StuckFrom: Vector3,
 	StuckChecks: number,
 	NextStuckCheck: number,
-	LastAttacker: Player?,
+	LastAttacker: any, -- CombatService actor (player or bot)
 	Dead: boolean,
 }
 
@@ -157,6 +157,13 @@ local function explosion(entry: Entry, position: Vector3, hurtsHeroes: boolean)
 				ctx.Players.knockback(target.Player, Util.flatUnit(target.Root.Position - position) * 50 + Vector3.new(0, 30, 0))
 			end
 		end
+		for _, bot in ctx.Bots.activeTargets() do
+			local distance = (bot.Root.Position - position).Magnitude
+			if distance <= cfg.Radius then
+				ctx.Bots.damage(bot, cfg.Damage * (1 - 0.4 * distance / cfg.Radius))
+				ctx.Bots.knockback(bot, Util.flatUnit(bot.Root.Position - position) * 50 + Vector3.new(0, 30, 0))
+			end
+		end
 		for _, defender in ctx.Defenders.all() do
 			if (defender.Root.Position - position).Magnitude <= cfg.Radius then
 				ctx.Defenders.damage(defender, cfg.Damage)
@@ -184,14 +191,24 @@ local function onDied(entry: Entry)
 	remove(entry)
 	local position = entry.Root.Position
 	local killer = entry.LastAttacker
-	if killer and killer.Parent and not entry.Detonated then
-		ctx.Players.addCoins(killer, entry.Config.Coins)
-		ctx.Players.addKill(killer)
-		;(Remotes.get("Fx") :: any):FireClient(killer, "Coins", { Position = position, Amount = entry.Config.Coins })
+	local killerPlayer: Player? = killer and killer.Player
+	if killerPlayer and killerPlayer.Parent and not entry.Detonated then
+		local coins = math.floor(entry.Config.Coins * ctx.Stats.get(killerPlayer, "CoinGain") + 0.5)
+		ctx.Players.addCoins(killerPlayer, coins)
+		ctx.Players.addKill(killerPlayer)
+		;(Remotes.get("Fx") :: any):FireClient(killerPlayer, "Coins", { Position = position, Amount = coins })
 	end
 	if entry.Config.Explode and not entry.Detonated then
 		entry.Detonated = true
 		explosion(entry, position, false)
+	elseif killer and rng:NextNumber() < ctx.Stats.get(killer.Key, "KillExplode") then
+		-- Chain Reaction card.
+		GameState.fx("Explosion", { Position = position, Radius = 9 })
+		task.defer(function()
+			for _, other in ZombieService.queryRadius(position, 9) do
+				ZombieService.damage(other, 45, killer, Util.flatUnit(other.Root.Position - position) * 35)
+			end
+		end)
 	end
 	if entry.Config.Boss then
 		GameState.notifyAll(entry.Config.DisplayName .. " defeated!", Color3.fromRGB(255, 220, 90), 3)
@@ -201,7 +218,8 @@ local function onDied(entry: Entry)
 end
 
 -- Returns the damage dealt.
-function ZombieService.damage(entry: Entry, amount: number, attacker: Player?, knockback: Vector3?): number
+-- `attacker` is a CombatService actor (player or bot), or nil for defenders without an owner.
+function ZombieService.damage(entry: Entry, amount: number, attacker: any, knockback: Vector3?, crit: boolean?): number
 	if entry.Dead or amount <= 0 then
 		return 0
 	end
@@ -219,6 +237,7 @@ function ZombieService.damage(entry: Entry, amount: number, attacker: Player?, k
 		Position = entry.Root.Position + Vector3.new(0, entry.Radius, 0),
 		Amount = math.floor(amount + 0.5),
 		Attacker = if attacker then attacker.UserId else 0,
+		Crit = crit == true,
 	})
 	if humanoid.Health <= 0 then
 		onDied(entry)
@@ -349,17 +368,20 @@ local function targetInfo(entry: Entry): (Vector3?, number)
 		if not target.Dead and target.Root.Parent then
 			return target.Root.Position, 1.4
 		end
+	elseif kind == "Bot" then
+		if ctx.Bots.isActive(target) then
+			return target.Root.Position, 1.2
+		end
 	elseif kind == "Core" then
 		return entry.CoreSpot, 0
 	end
 	return nil, 0
 end
 
-local function tauntRadiusFor(player: Player): number?
-	if not ctx.Players.isGuarding(player) then
+local function tauntRadiusFor(key: any, hero: any): number?
+	if not ctx.Combat.isGuarding(key) then
 		return nil
 	end
-	local hero = ctx.Players.heroOf(player)
 	local guard = hero and hero.Abilities.F
 	return if guard and guard.TauntRadius then guard.TauntRadius else 30
 end
@@ -370,7 +392,7 @@ local function selectTarget(entry: Entry)
 	local best, bestKind, bestScore = nil, nil, math.huge
 	for _, target in ctx.Players.activeTargets() do
 		local distance = (target.Root.Position - position).Magnitude
-		local taunt = tauntRadiusFor(target.Player)
+		local taunt = tauntRadiusFor(target.Player, ctx.Players.heroOf(target.Player))
 		local score = distance
 		if taunt and distance <= taunt then
 			score -= 1000
@@ -379,6 +401,19 @@ local function selectTarget(entry: Entry)
 		end
 		if score < bestScore then
 			best, bestKind, bestScore = target.Player, "Player", score
+		end
+	end
+	for _, bot in ctx.Bots.activeTargets() do
+		local distance = (bot.Root.Position - position).Magnitude
+		local taunt = tauntRadiusFor(bot, bot.Hero)
+		local score = distance
+		if taunt and distance <= taunt then
+			score -= 1000
+		elseif distance > cfg.AggroRange then
+			score = math.huge
+		end
+		if score < bestScore then
+			best, bestKind, bestScore = bot, "Bot", score
 		end
 	end
 	for _, defender in ctx.Defenders.all() do
@@ -461,6 +496,11 @@ local function meleeAttack(entry: Entry, targetPosition: Vector3)
 			if cfg.Knockback then
 				ctx.Players.knockback(target, Util.flatUnit(position - entry.Root.Position) * cfg.Knockback + Vector3.new(0, 20, 0))
 			end
+		elseif kind == "Bot" then
+			ctx.Bots.damage(target, cfg.Damage)
+			if cfg.Knockback then
+				ctx.Bots.knockback(target, Util.flatUnit(position - entry.Root.Position) * cfg.Knockback + Vector3.new(0, 20, 0))
+			end
 		elseif kind == "Defender" then
 			ctx.Defenders.damage(target, cfg.Damage)
 		end
@@ -487,6 +527,13 @@ local function bossSlam(entry: Entry)
 			if offset.Magnitude <= slam.Radius then
 				ctx.Players.damage(target.Player, slam.Damage)
 				ctx.Players.knockback(target.Player, Util.flatUnit(offset) * slam.Knockback + Vector3.new(0, 45, 0))
+			end
+		end
+		for _, bot in ctx.Bots.activeTargets() do
+			local offset = Util.flat(bot.Root.Position - center)
+			if offset.Magnitude <= slam.Radius then
+				ctx.Bots.damage(bot, slam.Damage)
+				ctx.Bots.knockback(bot, Util.flatUnit(offset) * slam.Knockback + Vector3.new(0, 45, 0))
 			end
 		end
 		for _, defender in ctx.Defenders.all() do
@@ -546,6 +593,11 @@ local function spit(entry: Entry, targetPosition: Vector3)
 						ctx.Players.damage(target.Player, ranged.Damage)
 					end
 				end
+				for _, bot in ctx.Bots.activeTargets() do
+					if (bot.Root.Position - position).Magnitude <= ranged.Splash + 1.5 then
+						ctx.Bots.damage(bot, ranged.Damage)
+					end
+				end
 				for _, defender in ctx.Defenders.all() do
 					if (defender.Root.Position - position).Magnitude <= ranged.Splash + 1.5 then
 						ctx.Defenders.damage(defender, ranged.Damage)
@@ -595,6 +647,11 @@ end
 local function anyPlayerWithin(position: Vector3, radius: number): boolean
 	for _, target in ctx.Players.activeTargets() do
 		if Util.flat(target.Root.Position - position).Magnitude <= radius then
+			return true
+		end
+	end
+	for _, bot in ctx.Bots.activeTargets() do
+		if Util.flat(bot.Root.Position - position).Magnitude <= radius then
 			return true
 		end
 	end
@@ -685,7 +742,7 @@ function ZombieService.init(context)
 			if entry.Target == player then
 				entry.Target, entry.TargetKind = nil, nil
 			end
-			if entry.LastAttacker == player then
+			if entry.LastAttacker and entry.LastAttacker.Player == player then
 				entry.LastAttacker = nil
 			end
 		end

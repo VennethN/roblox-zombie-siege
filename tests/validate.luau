@@ -42,6 +42,7 @@ local Heroes = loadModule("src/shared/Config/Heroes.luau")
 local Zombies = loadModule("src/shared/Config/Zombies.luau")
 local Waves = loadModule("src/shared/Config/Waves.luau")
 local Defenders = loadModule("src/shared/Config/Defenders.luau")
+local Cards = loadModule("src/shared/Config/Cards.luau")
 local AnimationData = if fs.isFile("src/shared/Generated/AnimationData.luau") then loadModule("src/shared/Generated/AnimationData.luau") else {}
 
 -- Animations named in the configs.
@@ -96,7 +97,7 @@ for name, data in AnimationData do
 end
 
 -- Weapons named in the configs.
-local loader = fs.readFile("src/server/Systems/AssetLoader.luau")
+local loader = fs.readFile("src/match/server/Systems/AssetLoader.luau")
 local function checkWeapon(model: string, user: string)
 	check(fs.isFile("assets/models/" .. model .. ".fbx"), string.format("%s (used by %s) has no assets/models/%s.fbx", model, user, model))
 	check(string.find(loader, "\t" .. model .. " = function", 1, true) ~= nil, model .. " has no stand-in builder in AssetLoader")
@@ -125,6 +126,22 @@ for index, wave in Waves do
 end
 for _, typeName in Waves.Extraction do
 	check(Zombies[typeName] ~= nil, "extraction uses unknown zombie " .. typeName)
+end
+
+-- Cards.
+local instants = { Coins = true, CoreMaxHealth = true, CoreRepair = true }
+for _, card in Cards.List do
+	check(Cards.Rarities[card.Rarity] ~= nil, card.Id .. " has an unknown rarity")
+	for _, effect in card.Effects do
+		if effect.Stat then
+			check(Cards.Stats[effect.Stat] ~= nil, string.format("%s changes unknown stat %s", card.Id, tostring(effect.Stat)))
+		else
+			check(instants[effect.Instant] == true, string.format("%s has unknown instant effect %s", card.Id, tostring(effect.Instant)))
+		end
+	end
+	for _, heroName in card.Heroes or {} do
+		check(Heroes[heroName] ~= nil, card.Id .. " names unknown hero " .. heroName)
+	end
 end
 
 -- Built place.

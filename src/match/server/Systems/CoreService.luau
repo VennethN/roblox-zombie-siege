@@ -39,9 +39,25 @@ function CoreService.isDestroyed(): boolean
 	return destroyed
 end
 
+local maxHealth = Config.CoreMaxHealth
+
 function CoreService.reset()
-	health = Config.CoreMaxHealth
+	maxHealth = Config.CoreMaxHealth
+	health = maxHealth
 	destroyed = false
+	GameState.set("CoreMaxHealth", maxHealth)
+	GameState.set("CoreHealth", health)
+end
+
+-- Reinforced Core card: raise max health by a fraction and add the same amount of health.
+function CoreService.increaseMax(fraction: number)
+	if destroyed then
+		return
+	end
+	local extra = math.floor(Config.CoreMaxHealth * fraction)
+	maxHealth += extra
+	health += extra
+	GameState.set("CoreMaxHealth", maxHealth)
 	GameState.set("CoreHealth", health)
 end
 
@@ -71,7 +87,7 @@ function CoreService.repair(amount: number)
 	if destroyed then
 		return
 	end
-	health = math.min(Config.CoreMaxHealth, health + amount)
+	health = math.min(maxHealth, health + amount)
 	GameState.set("CoreHealth", health)
 end
 
