@@ -1,10 +1,12 @@
 -- Over-the-shoulder camera while playing a hero: the mouse is locked to the centre, the character faces
 -- where the camera looks, and attacks aim at the crosshair. Left Ctrl frees the mouse; menus free it too.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local ClientState = require(script.Parent.ClientState)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ClientState = require(Shared.UI.ClientState)
 
 local LocalPlayer = Players.LocalPlayer
 

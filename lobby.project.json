@@ -1,5 +1,5 @@
 {
-  "name": "ZombieSiege",
+  "name": "ZombieSiegeLobby",
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
@@ -11,37 +11,20 @@
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "Server": {
-        "$path": "src/server"
+        "$path": "src/lobby/server"
       }
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "$properties": {
         "GameSettingsAvatar": "R15",
-        "CameraMaxZoomDistance": 40,
-        "CameraMinZoomDistance": 6,
-        "CharacterWalkSpeed": 16,
-        "CharacterJumpPower": 50,
         "LoadCharacterAppearance": true
       },
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
         "Client": {
-          "$path": "src/client"
+          "$path": "src/lobby/client"
         }
-      }
-    },
-    "Players": {
-      "$className": "Players",
-      "$properties": {
-        "RespawnTime": 8,
-        "CharacterAutoLoads": true
-      }
-    },
-    "Workspace": {
-      "$className": "Workspace",
-      "$properties": {
-        "Gravity": 196.2
       }
     },
     "Lighting": {
@@ -49,9 +32,7 @@
       "$properties": {
         "ClockTime": 17.6,
         "Brightness": 2.2,
-        "GlobalShadows": true,
-        "OutdoorAmbient": [0.42, 0.36, 0.4],
-        "Ambient": [0.25, 0.22, 0.26]
+        "GlobalShadows": true
       }
     }
   }

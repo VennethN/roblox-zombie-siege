@@ -13,6 +13,9 @@ local RELIABLE = {
 	"Notify", -- S→C text, color, duration
 	"Knockback", -- S→C velocity
 	"MatchResult", -- S→C result table
+	"SquadAction", -- C→S action ("Join", "Leave", "ToggleBots", "Start"), value
+	"PickCard", -- C→S choice index (1-3) or "Reroll"
+	"CardOffer", -- S→C { Cards = { cardId }, Deadline = serverTime, RerollCost = number } or nil to close
 }
 
 local UNRELIABLE = {

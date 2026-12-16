@@ -12,7 +12,7 @@ local Remotes = require(Shared.Remotes)
 local Util = require(Shared.Util)
 local AnimationController = require(script.Parent.AnimationController)
 local CameraController = require(script.Parent.CameraController)
-local ClientState = require(script.Parent.ClientState)
+local ClientState = require(Shared.UI.ClientState)
 local EffectsController = require(script.Parent.EffectsController)
 
 local LocalPlayer = Players.LocalPlayer

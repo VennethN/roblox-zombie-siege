@@ -1,0 +1,58 @@
+{
+  "name": "ZombieSiegeMatch",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Shared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Server": {
+        "$path": "src/match/server"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$properties": {
+        "GameSettingsAvatar": "R15",
+        "CameraMaxZoomDistance": 40,
+        "CameraMinZoomDistance": 6,
+        "CharacterWalkSpeed": 16,
+        "CharacterJumpPower": 50,
+        "LoadCharacterAppearance": true
+      },
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Client": {
+          "$path": "src/match/client"
+        }
+      }
+    },
+    "Players": {
+      "$className": "Players",
+      "$properties": {
+        "RespawnTime": 8,
+        "CharacterAutoLoads": true
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "Gravity": 196.2
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "ClockTime": 17.6,
+        "Brightness": 2.2,
+        "GlobalShadows": true,
+        "OutdoorAmbient": [0.42, 0.36, 0.4],
+        "Ambient": [0.25, 0.22, 0.26]
+      }
+    }
+  }
+}

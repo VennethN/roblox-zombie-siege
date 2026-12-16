@@ -7,8 +7,8 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Defenders = require(Shared.Config.Defenders)
 local Remotes = require(Shared.Remotes)
-local ClientState = require(script.Parent.ClientState)
-local UIKit = require(script.Parent.UIKit)
+local ClientState = require(Shared.UI.ClientState)
+local UIKit = require(Shared.UI.UIKit)
 
 local LocalPlayer = Players.LocalPlayer
 

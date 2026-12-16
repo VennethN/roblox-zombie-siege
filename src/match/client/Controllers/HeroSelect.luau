@@ -5,11 +5,11 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Heroes = require(Shared.Config.Heroes)
 local Remotes = require(Shared.Remotes)
 local Util = require(Shared.Util)
-local ClientState = require(script.Parent.ClientState)
-local UIKit = require(script.Parent.UIKit)
+local ClientState = require(Shared.UI.ClientState)
+local HeroCards = require(Shared.UI.HeroCards)
+local UIKit = require(Shared.UI.UIKit)
 
 local LocalPlayer = Players.LocalPlayer
 local GameState = ReplicatedStorage:WaitForChild("GameState")
@@ -18,7 +18,7 @@ local HeroSelect = {}
 
 local gui: ScreenGui
 local root: Frame
-local cards: { [string]: { Frame: Frame, Stroke: UIStroke } } = {}
+local cards: HeroCards.Cards
 local readyButton: TextButton
 local statusLabel: TextLabel
 local playersLabel: TextLabel
@@ -38,74 +38,10 @@ function HeroSelect.toggle()
 	end
 end
 
-local function abilityLine(parent: Instance, key: string, name: string, description: string, order: number)
-	local row = UIKit.frame(parent, { Size = UDim2.new(1, 0, 0, 46), BackgroundTransparency = 1, LayoutOrder = order })
-	UIKit.label(row, key, {
-		Size = UDim2.fromOffset(34, 20),
-		TextColor3 = UIKit.Colors.Accent,
-		TextSize = 13,
-		Font = Enum.Font.GothamBlack,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	UIKit.label(row, name, { Size = UDim2.new(1, -36, 0, 18), Position = UDim2.fromOffset(36, 0), TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left })
-	UIKit.label(row, description, {
-		Size = UDim2.new(1, -36, 0, 28),
-		Position = UDim2.fromOffset(36, 17),
-		TextSize = 12,
-		Font = Enum.Font.GothamMedium,
-		TextColor3 = UIKit.Colors.Muted,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-	})
-end
-
-local function buildCard(parent: Instance, heroName: string, order: number)
-	local hero = Heroes[heroName]
-	local card = UIKit.frame(parent, { Size = UDim2.fromOffset(300, 430), BackgroundColor3 = UIKit.Colors.PanelLight, LayoutOrder = order })
-	UIKit.corner(card, 12)
-	local stroke = UIKit.stroke(card, hero.Color, 3, 1)
-	local stripe = UIKit.frame(card, { Size = UDim2.new(1, 0, 0, 8), BackgroundColor3 = hero.Color, BackgroundTransparency = 0 })
-	UIKit.corner(stripe, 4)
-	local body = UIKit.frame(card, { Size = UDim2.new(1, -24, 1, -70), Position = UDim2.fromOffset(12, 16), BackgroundTransparency = 1 })
-	UIKit.list(body, Enum.FillDirection.Vertical, 4)
-	UIKit.label(body, hero.DisplayName, { Size = UDim2.new(1, 0, 0, 30), TextSize = 26, Font = Enum.Font.GothamBlack, TextColor3 = hero.Color, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 1 })
-	UIKit.label(body, hero.Role .. string.format("  ·  %d HP  ·  speed %d", hero.MaxHealth, hero.WalkSpeed), {
-		Size = UDim2.new(1, 0, 0, 18),
-		TextSize = 13,
-		TextColor3 = UIKit.Colors.Muted,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		LayoutOrder = 2,
-	})
-	UIKit.label(body, hero.Description, {
-		Size = UDim2.new(1, 0, 0, 52),
-		TextSize = 13,
-		Font = Enum.Font.GothamMedium,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		LayoutOrder = 3,
-	})
-	abilityLine(body, "LMB", hero.Primary.Label, if hero.Primary.Type == "Gun" then "Hold to fire. R to reload." else "Hold to swing a combo.", 4)
-	for index, key in { "Q", "E", "F" } do
-		local ability = hero.Abilities[key]
-		abilityLine(body, key, ability.Name, ability.Description, 4 + index)
-	end
-	UIKit.button(card, "PICK " .. string.upper(hero.DisplayName), {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -12),
-		Size = UDim2.new(1, -24, 0, 40),
-		BackgroundColor3 = hero.Color,
-	}, function()
-		Remotes.get("SelectHero"):FireServer(heroName)
-	end)
-	cards[heroName] = { Frame = card, Stroke = stroke }
-end
-
 local function update()
 	local phase = GameState:GetAttribute("Phase")
 	local selected = LocalPlayer:GetAttribute("Hero")
-	for heroName, card in cards do
-		card.Stroke.Transparency = if heroName == selected then 0 else 1
-	end
+	cards.setSelected(if typeof(selected) == "string" then selected else nil)
 	local ready = LocalPlayer:GetAttribute("Ready") == true
 	readyButton.Text = if ready then "READY ✓" else "READY"
 	readyButton.BackgroundColor3 = if ready then UIKit.Colors.Good else UIKit.Colors.Accent
@@ -151,18 +87,9 @@ function HeroSelect.init()
 		TextColor3 = UIKit.Colors.Muted,
 		Font = Enum.Font.GothamMedium,
 	})
-	local row = UIKit.frame(root, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(3 * 300 + 2 * 18, 430),
-		BackgroundTransparency = 1,
-	})
-	UIKit.list(row, Enum.FillDirection.Horizontal, 18, Enum.HorizontalAlignment.Center)
-	local scale = Instance.new("UIScale")
-	scale.Parent = row
-	for index, heroName in Heroes.Order do
-		buildCard(row, heroName, index)
-	end
+	cards = HeroCards.build(root, function(heroName)
+		Remotes.get("SelectHero"):FireServer(heroName)
+	end)
 	readyButton = UIKit.button(root, "READY", {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -70),
@@ -208,14 +135,6 @@ function HeroSelect.init()
 	}, function()
 		setOpen(true)
 	end)
-
-	-- Shrink the cards on small screens.
-	local function fit()
-		local viewport = workspace.CurrentCamera.ViewportSize
-		scale.Scale = math.clamp(math.min(viewport.X / 1000, (viewport.Y - 200) / 460), 0.45, 1)
-	end
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
-	fit()
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not processed and input.KeyCode == Enum.KeyCode.H then

@@ -10,8 +10,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Heroes = require(Shared.Config.Heroes)
 local Remotes = require(Shared.Remotes)
 local Util = require(Shared.Util)
-local ClientState = require(script.Parent.ClientState)
-local UIKit = require(script.Parent.UIKit)
+local ClientState = require(Shared.UI.ClientState)
+local UIKit = require(Shared.UI.UIKit)
 
 local LocalPlayer = Players.LocalPlayer
 local GameState = ReplicatedStorage:WaitForChild("GameState")
