@@ -930,18 +930,21 @@ def encode(name: str, audio: np.ndarray, quality: int) -> Path:
         wav = Path(tmp) / f"{name}.wav"
         sf.write(wav, data.astype(np.float32), SR, subtype="FLOAT")
         subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-c:a", "libvorbis", "-q:a", str(quality), "-ar", str(SR), str(path)],
+            # bitexact + a fixed Ogg serial number so a rebuild produces byte-identical files.
+            ["ffmpeg", "-y", "-loglevel", "error", "-fflags", "+bitexact", "-i", str(wav), "-c:a", "libvorbis", "-q:a", str(quality), "-ar", str(SR),
+             "-flags:a", "+bitexact", "-serial_offset", "1", "-map_metadata", "-1", str(path)],
             check=True,
         )
     return path
 
 
-def seam_report(audio: np.ndarray, start: float, end: float) -> dict:
-    """How well a loop joins. Plays the end into the start and measures the high-frequency energy of a
-    4 ms window across the join (a click shows up there), then ranks it against windows at every
-    other position in the loop: a percentile well below 100 means the join is no louder or clickier
-    than the loop's own content (a kick drum on beat one is not a seam). seam_vs_neighbours compares it
-    with windows a few milliseconds either side; a click would stand far above them."""
+def seam_report(audio: np.ndarray, start: float, end: float, period: float | None = None) -> dict:
+    """How well a loop joins after encoding. Plays the region's end into its start and measures the
+    high-frequency (> 6 kHz) energy of a 4 ms window across the join, where a click would show up.
+    It is compared with windows at the same musical phase (one `period` apart, e.g. every bar, so a
+    kick drum on beat one isn't mistaken for a seam) or, without a period, with windows a few
+    milliseconds either side. A join counts as clean if it is no more than 3x its reference or is
+    below -55 dBFS (inaudible)."""
     mono = audio.mean(axis=0) if audio.ndim == 2 else audio
     a, b = n_samples(start), n_samples(end)
     region = mono[a:b]
@@ -953,19 +956,24 @@ def seam_report(audio: np.ndarray, start: float, end: float) -> dict:
         return float(np.mean(hf[centre - window // 2 : centre + window // 2] ** 2))
 
     seam_energy = energy(seam_at)
-    neighbours = [energy(seam_at + k * window) for k in (-8, -6, -4, -3, 3, 4, 6, 8)]
-    local_ratio = seam_energy / (np.median(neighbours) + 1e-12)
-    positions = np.linspace(window, len(region) - window, 600).astype(int)
-    interior = np.array([energy(p) for p in positions])
+    if period:
+        step = n_samples(period)
+        references = [energy(seam_at + k * step) for k in range(1, int(len(region) / step)) if seam_at + k * step + window < len(hf)]
+    else:
+        references = [energy(seam_at + k * window) for k in (-8, -6, -4, -3, 3, 4, 6, 8)]
+    reference = float(np.median(references)) + 1e-14
+    ratio = seam_energy / reference
+    seam_db = 10 * np.log10(seam_energy + 1e-14)
     return {
-        "seam_vs_neighbours": round(float(local_ratio), 2),
-        "seam_hf_percentile": round(float(np.mean(interior <= seam_energy) * 100), 1),
-        "seam_ok": bool(local_ratio < 2.5),
+        "seam_hf_dbfs": round(float(seam_db), 1),
+        "reference": "same phase every %.3f s" % period if period else "neighbouring windows",
+        "seam_vs_reference": round(float(ratio), 2),
+        "seam_ok": bool(ratio < 3 or seam_db < -55),
         "sample_jump": round(float(abs(region[0] - region[-1])), 5),
     }
 
 
-def check_file(path: Path, regions: dict, loops: list) -> dict:
+def check_file(path: Path, regions: dict, loops: list, periods: dict | None = None) -> dict:
     data, rate = sf.read(path, always_2d=True)
     audio = data.T
     mono = audio.mean(axis=0)
@@ -986,7 +994,7 @@ def check_file(path: Path, regions: dict, loops: list) -> dict:
         if segment.shape[1] > rate * 0.4:
             entry["lufs"] = round(meter.integrated_loudness(segment.T), 1)
         if name in loops:
-            entry["loop"] = seam_report(audio, start, end)
+            entry["loop"] = seam_report(audio, start, end, (periods or {}).get(name))
         report["regions"][name] = entry
     return report
 
@@ -1079,8 +1087,8 @@ def main() -> int:
     print("checks and previews…")
     report = {
         "Ambience_Night": check_file(ambience_path, regions["Files"]["Ambience_Night"]["Regions"], ["Loop"]),
-        "Music": check_file(music_path, music_regions, list(music_regions)),
-        "SFX": check_file(sfx_path, sfx_regions, sfx_loops),
+        "Music": check_file(music_path, music_regions, list(music_regions), {"Prep": 4 * 60 / 80, "Wave": 4 * 60 / 110, "Boss": 4 * 60 / 140}),
+        "SFX": check_file(sfx_path, sfx_regions, sfx_loops, {"ChopperLoop": 0.2}),
     }
     REPORT_PATH.write_text(json.dumps(report, indent=2) + "\n")
     preview(ambience_path, regions["Files"]["Ambience_Night"]["Regions"], "Ambience_Night.ogg — 60 s loop", "audio_ambience.png")

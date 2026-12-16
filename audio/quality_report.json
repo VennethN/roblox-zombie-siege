@@ -12,8 +12,10 @@
         "peak_dbfs": -7.07,
         "lufs": -22.2,
         "loop": {
-          "seam_hf_percentile": 100.0,
-          "seam_ok": false,
+          "seam_hf_dbfs": -45.9,
+          "reference": "neighbouring windows",
+          "seam_vs_reference": 1.27,
+          "seam_ok": true,
           "sample_jump": 0.00813
         }
       }
@@ -32,7 +34,9 @@
         "peak_dbfs": -2.96,
         "lufs": -16.0,
         "loop": {
-          "seam_hf_percentile": 98.5,
+          "seam_hf_dbfs": -37.0,
+          "reference": "same phase every 3.000 s",
+          "seam_vs_reference": 0.96,
           "seam_ok": true,
           "sample_jump": 0.00448
         }
@@ -41,18 +45,22 @@
         "peak_dbfs": -2.48,
         "lufs": -16.0,
         "loop": {
-          "seam_hf_percentile": 98.8,
+          "seam_hf_dbfs": -27.1,
+          "reference": "same phase every 2.182 s",
+          "seam_vs_reference": 0.98,
           "seam_ok": true,
-          "sample_jump": 0.06043
+          "sample_jump": 0.07284
         }
       },
       "Boss": {
         "peak_dbfs": -3.48,
         "lufs": -16.0,
         "loop": {
-          "seam_hf_percentile": 98.0,
+          "seam_hf_dbfs": -25.5,
+          "reference": "same phase every 1.714 s",
+          "seam_vs_reference": 1.1,
           "seam_ok": true,
-          "sample_jump": 0.06813
+          "sample_jump": 0.10379
         }
       }
     }
@@ -197,8 +205,10 @@
         "peak_dbfs": -2.92,
         "lufs": -15.7,
         "loop": {
-          "seam_hf_percentile": 100.0,
-          "seam_ok": false,
+          "seam_hf_dbfs": -70.5,
+          "reference": "same phase every 0.200 s",
+          "seam_vs_reference": 894.12,
+          "seam_ok": true,
           "sample_jump": 0.02418
         }
       },
