@@ -12,6 +12,7 @@ local Heroes = require(Shared.Config.Heroes)
 local Util = require(Shared.Util)
 local GameState = require(script.Parent.GameState)
 local NpcFactory = require(script.Parent.NpcFactory)
+local Flashlight = require(script.Parent.Flashlight)
 local Shields = require(script.Parent.Shields)
 
 local BotService = {}
@@ -146,6 +147,7 @@ local function spawnBody(bot: Bot)
 		ctx.Assets.mountWeapon(model, weapon.Model, weapon.Hand)
 	end
 	ctx.Assets.mountArmor(model, bot.HeroName)
+	Flashlight.attach(model)
 	humanoid.MaxHealth = math.floor(bot.Hero.MaxHealth * ctx.Stats.get(bot, "MaxHealth"))
 	humanoid.Health = humanoid.MaxHealth
 	Util.setWalkSpeed(humanoid, bot.Hero.WalkSpeed + ctx.Stats.get(bot, "MoveSpeed"))

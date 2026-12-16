@@ -2,9 +2,10 @@
 -- core (dark metal walls with teal light strips, blast-door gates, spotlight towers, a geodesic dome
 -- frame over the courtyard), three zombie lanes through an overgrown alien jungle, eight defence pads
 -- and a landing zone for the extraction chopper. The reactor model itself is placed by CoreService.
-local Lighting = game:GetService("Lighting")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config.Game)
+
+local StageLighting = require(script.Parent.StageLighting)
 
 local MapBuilder = {}
 
@@ -23,6 +24,7 @@ export type Map = {
 	ChopperRestPosition: Vector3,
 	openSouthGate: () -> (),
 	closeSouthGate: () -> (),
+	Lighting: { Start: StageLighting.Preset, End: StageLighting.Preset },
 }
 
 local HALF = 64 -- half the width of the walled base
@@ -482,36 +484,6 @@ local function breachPoint(parent: Instance, position: Vector3, facing: Vector3)
 	light(fog, Color3.fromRGB(110, 255, 130), 26, 1.5)
 end
 
-local function setupLighting()
-	Lighting.ClockTime = 21.5
-	Lighting.Brightness = 1.6
-	Lighting.Ambient = Color3.fromRGB(34, 44, 56)
-	Lighting.OutdoorAmbient = Color3.fromRGB(70, 96, 118)
-	Lighting.EnvironmentDiffuseScale = 0.4
-	Lighting.EnvironmentSpecularScale = 0.6
-	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-	atmosphere.Density = 0.42
-	atmosphere.Offset = 0.2
-	atmosphere.Color = Color3.fromRGB(80, 130, 150)
-	atmosphere.Decay = Color3.fromRGB(30, 50, 70)
-	atmosphere.Glare = 0.2
-	atmosphere.Haze = 2.2
-	atmosphere.Parent = Lighting
-
-	local correction = Instance.new("ColorCorrectionEffect")
-	correction.TintColor = Color3.fromRGB(215, 235, 255)
-	correction.Contrast = 0.14
-	correction.Saturation = 0.05
-	correction.Brightness = 0.02
-	correction.Parent = Lighting
-
-	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 1.1
-	bloom.Size = 30
-	bloom.Threshold = 0.95
-	bloom.Parent = Lighting
-end
-
 ---------------------------------------------------------------------------------------------------
 
 function MapBuilder.build(): Map
@@ -524,7 +496,7 @@ function MapBuilder.build(): Map
 		folder(name, workspace)
 	end
 
-	setupLighting()
+	StageLighting.apply(StageLighting.Presets.OutpostDusk)
 
 	-- Ground and the boundary.
 	part(groundFolder, { Name = "Ground", Size = Vector3.new(840, 2, 840), CFrame = CFrame.new(0, -1, 0), Color = COLORS.Ground, Material = Enum.Material.Grass })
@@ -791,6 +763,7 @@ function MapBuilder.build(): Map
 	deco(baseFolder, { Name = "SpawnRing", Size = Vector3.new(14.6, 0.2, 10.6), CFrame = CFrame.new(0, 0.95, 42), Color = COLORS.Teal, Material = Enum.Material.Neon, Transparency = 0.5 })
 
 	local map: Map = {
+		Lighting = { Start = StageLighting.Presets.OutpostDusk, End = StageLighting.Presets.OutpostNight },
 		Folder = root,
 		CorePosition = corePosition,
 		CoreHitbox = coreHitbox,

@@ -1,0 +1,211 @@
+{
+  "Ambience_Night": {
+    "file": "Ambience_Night.ogg",
+    "size_kb": 859.0,
+    "seconds": 60.6,
+    "channels": 2,
+    "peak_dbfs": -7.07,
+    "clipped_samples": 0,
+    "dc_offset": 9e-06,
+    "regions": {
+      "Loop": {
+        "peak_dbfs": -7.07,
+        "lufs": -22.2,
+        "loop": {
+          "seam_hf_percentile": 100.0,
+          "seam_ok": false,
+          "sample_jump": 0.00813
+        }
+      }
+    }
+  },
+  "Music": {
+    "file": "Music.ogg",
+    "size_kb": 2781.3,
+    "seconds": 151.164,
+    "channels": 2,
+    "peak_dbfs": -2.48,
+    "clipped_samples": 0,
+    "dc_offset": -1.5e-05,
+    "regions": {
+      "Prep": {
+        "peak_dbfs": -2.96,
+        "lufs": -16.0,
+        "loop": {
+          "seam_hf_percentile": 98.5,
+          "seam_ok": true,
+          "sample_jump": 0.00448
+        }
+      },
+      "Wave": {
+        "peak_dbfs": -2.48,
+        "lufs": -16.0,
+        "loop": {
+          "seam_hf_percentile": 98.8,
+          "seam_ok": true,
+          "sample_jump": 0.06043
+        }
+      },
+      "Boss": {
+        "peak_dbfs": -3.48,
+        "lufs": -16.0,
+        "loop": {
+          "seam_hf_percentile": 98.0,
+          "seam_ok": true,
+          "sample_jump": 0.06813
+        }
+      }
+    }
+  },
+  "SFX": {
+    "file": "SFX.ogg",
+    "size_kb": 625.4,
+    "seconds": 67.39,
+    "channels": 1,
+    "peak_dbfs": -1.32,
+    "clipped_samples": 0,
+    "dc_offset": -2e-05,
+    "regions": {
+      "RifleShot1": {
+        "peak_dbfs": -1.38,
+        "lufs": -18.3
+      },
+      "RifleShot2": {
+        "peak_dbfs": -1.32,
+        "lufs": -18.2
+      },
+      "RifleShot3": {
+        "peak_dbfs": -1.36,
+        "lufs": -19.8
+      },
+      "RifleReload": {
+        "peak_dbfs": -3.84,
+        "lufs": -29.0
+      },
+      "EmptyClick": {
+        "peak_dbfs": -6.06
+      },
+      "SwordSwing1": {
+        "peak_dbfs": -2.86,
+        "lufs": -16.8
+      },
+      "SwordSwing2": {
+        "peak_dbfs": -3.35,
+        "lufs": -17.6
+      },
+      "AxeSwing": {
+        "peak_dbfs": -2.78
+      },
+      "MeleeHit1": {
+        "peak_dbfs": -1.38,
+        "lufs": -19.0
+      },
+      "MeleeHit2": {
+        "peak_dbfs": -1.44,
+        "lufs": -20.5
+      },
+      "BulletImpact": {
+        "peak_dbfs": -2.99
+      },
+      "HitMarker": {
+        "peak_dbfs": -8.04
+      },
+      "ShieldHit": {
+        "peak_dbfs": -3.78
+      },
+      "ShieldBreak": {
+        "peak_dbfs": -2.03,
+        "lufs": -17.7
+      },
+      "Explosion1": {
+        "peak_dbfs": -1.47,
+        "lufs": -19.5
+      },
+      "Explosion2": {
+        "peak_dbfs": -1.46,
+        "lufs": -18.6
+      },
+      "Thunder1": {
+        "peak_dbfs": -1.67,
+        "lufs": -21.4
+      },
+      "Thunder2": {
+        "peak_dbfs": -2.95,
+        "lufs": -22.0
+      },
+      "Siren": {
+        "peak_dbfs": -3.09,
+        "lufs": -12.6
+      },
+      "BossRoar": {
+        "peak_dbfs": -1.53,
+        "lufs": -14.9
+      },
+      "ZombieGroan1": {
+        "peak_dbfs": -3.08,
+        "lufs": -15.7
+      },
+      "ZombieGroan2": {
+        "peak_dbfs": -2.92,
+        "lufs": -16.1
+      },
+      "ZombieGroan3": {
+        "peak_dbfs": -2.96,
+        "lufs": -16.6
+      },
+      "ZombieGroan4": {
+        "peak_dbfs": -2.82,
+        "lufs": -15.2
+      },
+      "ZombieGroan5": {
+        "peak_dbfs": -2.98,
+        "lufs": -14.8
+      },
+      "ZombieGroan6": {
+        "peak_dbfs": -2.97,
+        "lufs": -16.3
+      },
+      "ZombieAttack1": {
+        "peak_dbfs": -3.02,
+        "lufs": -14.7
+      },
+      "ZombieAttack2": {
+        "peak_dbfs": -2.78,
+        "lufs": -13.7
+      },
+      "TurretShot": {
+        "peak_dbfs": -2.55
+      },
+      "Dodge": {
+        "peak_dbfs": -3.97,
+        "lufs": -20.5
+      },
+      "Footstep1": {
+        "peak_dbfs": -7.97
+      },
+      "Footstep2": {
+        "peak_dbfs": -8.06
+      },
+      "UIClick": {
+        "peak_dbfs": -8.06
+      },
+      "CardReveal": {
+        "peak_dbfs": -4.96,
+        "lufs": -16.9
+      },
+      "ChopperLoop": {
+        "peak_dbfs": -2.92,
+        "lufs": -15.7,
+        "loop": {
+          "seam_hf_percentile": 100.0,
+          "seam_ok": false,
+          "sample_jump": 0.02418
+        }
+      },
+      "CoreAlarm": {
+        "peak_dbfs": -4.0,
+        "lufs": -11.1
+      }
+    }
+  }
+}

@@ -16,6 +16,7 @@ local Zombies = require(Shared.Config.Zombies)
 local Remotes = require(Shared.Remotes)
 local Util = require(Shared.Util)
 local GameState = require(script.Parent.GameState)
+local StageLighting = require(script.Parent.StageLighting)
 
 local GameLoop = {}
 
@@ -251,8 +252,20 @@ local function waiting()
 	connection:Disconnect()
 end
 
+-- Dusk at wave 1, deep night by the last wave: lighting for a point in the siege (0..1).
+local currentLight: StageLighting.Preset? = nil
+local function lightingAt(progress: number): StageLighting.Preset
+	return StageLighting.blend(ctx.Map.Lighting.Start, ctx.Map.Lighting.End, math.clamp(progress, 0, 1))
+end
+local function moveLighting(progress: number, seconds: number)
+	local target = lightingAt(progress)
+	StageLighting.tween(currentLight or target, target, seconds)
+	currentLight = target
+end
+
 local function prep(token: number, wave: number): boolean
 	clearReady()
+	moveLighting((wave - 1) / math.max(1, Config.TotalWaves - 1), 12)
 	local duration = if wave == 1 then Config.FirstPrepTime else Config.PrepTime
 	local cards = ctx.Cards.isCardWave(wave - 1)
 	if cards then
@@ -351,6 +364,7 @@ local function runWave(token: number, wave: number): boolean
 end
 
 local function extraction(token: number)
+	moveLighting(1.1, 8)
 	GameState.setPhase("Extraction", Config.ExtractionDuration)
 	GameState.set("ZombiesRemaining", 0)
 	GameState.notifyAll("The chopper is coming! Get to the landing zone south of the base!", Color3.fromRGB(255, 220, 90), 5)
@@ -442,6 +456,8 @@ local function runMatch()
 	ctx.Core.reset()
 	ctx.Map.closeSouthGate()
 	removeChopper()
+	currentLight = lightingAt(0)
+	StageLighting.apply(currentLight)
 	ctx.Stats.resetAll()
 	ctx.Bots.clearAll()
 	ctx.Players.resetForMatch(if launch then (launch :: MatchLaunch.Launch).Heroes else nil)

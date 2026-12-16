@@ -8,6 +8,7 @@ local Heroes = require(Shared.Config.Heroes)
 local Remotes = require(Shared.Remotes)
 local Util = require(Shared.Util)
 local GameState = require(script.Parent.GameState)
+local Flashlight = require(script.Parent.Flashlight)
 local Shields = require(script.Parent.Shields)
 
 local PlayerService = {}
@@ -141,6 +142,7 @@ local function applyHero(player: Player, character: Model)
 	humanoid.JumpPower = 0
 	Shields.setup(player, player, hero.MaxShield)
 	ctx.Assets.mountArmor(character, heroName)
+	Flashlight.attach(character)
 	character:SetAttribute("Hero", heroName)
 	character:SetAttribute("HoldAnim", hero.HoldAnim)
 	for _, weapon in hero.Weapons do

@@ -41,7 +41,8 @@
       "$properties": {
         "ClockTime": 17.6,
         "Brightness": 2.2,
-        "GlobalShadows": true
+        "GlobalShadows": true,
+        "Technology": "Future"
       }
     },
     "Players": {

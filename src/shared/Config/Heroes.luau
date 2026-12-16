@@ -97,7 +97,8 @@ Heroes.Commando = {
 		ReserveAmmo = 210,
 		ReloadTime = 2.2, -- with a round still chambered (+1 in the magazine)
 		EmptyReloadTime = 2.8,
-		Recoil = { Vertical = 0.85, Horizontal = 0.35, AdsMultiplier = 0.55, Recovery = 9 },
+		-- Degrees of kick per shot; the view springs back at Recovery per second.
+		Recoil = { Vertical = 0.32, Horizontal = 0.1, AdsMultiplier = 0.6, Recovery = 14 },
 		AdsFov = 46,
 		AdsSpeedMultiplier = 0.6,
 		AdsAnim = "Commando_ADS",
