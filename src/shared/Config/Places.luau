@@ -2,6 +2,6 @@
 -- publishes; set them by hand if you publish from Studio. 0 means "not set": teleports are skipped
 -- and each place runs on its own (handy in Studio, where teleports don't work anyway).
 return {
-	LobbyPlaceId = 0,
-	MatchPlaceId = 0,
+	LobbyPlaceId = 109725457169008,
+	MatchPlaceId = 72664042853100,
 }

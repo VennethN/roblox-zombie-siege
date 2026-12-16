@@ -15,6 +15,9 @@ local NpcFactory = require(script.Parent.NpcFactory)
 
 local BotService = {}
 
+-- Stops the bot AI (used by tests to check combat one step at a time).
+BotService.Paused = false
+
 export type Bot = {
 	Id: number,
 	Name: string,
@@ -735,7 +738,7 @@ function BotService.init(context)
 	local accumulator = 0
 	RunService.Heartbeat:Connect(function(dt)
 		accumulator += dt
-		if accumulator < TICK then
+		if accumulator < TICK or BotService.Paused then
 			return
 		end
 		accumulator = 0
