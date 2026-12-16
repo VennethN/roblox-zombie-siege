@@ -495,7 +495,7 @@ function CombatService.primary(actor: Actor, aimPoint: Vector3, comboIndex: numb
 			local currentRoot = Util.getRoot(actor.character())
 			if currentRoot then
 				meleeArc(actor, currentRoot, step.Range * stat(actor, "MeleeReach"), step.Arc, step.Damage, step.Knockback)
-				GameState.fx("Swing", { Position = currentRoot.Position + currentRoot.CFrame.LookVector * 3 }, actor.Player)
+				GameState.fx("Swing", { Position = currentRoot.Position + currentRoot.CFrame.LookVector * 3, Sound = hero.Primary.SwingSound }, actor.Player)
 			end
 		end)
 		return true

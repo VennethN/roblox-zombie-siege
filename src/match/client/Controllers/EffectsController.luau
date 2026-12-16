@@ -21,6 +21,8 @@ folder.Name = "ClientEffects"
 folder.Parent = workspace
 
 local shake = 0
+local soundRng = Random.new()
+local lastCoreAlarm = 0
 
 local function effectPart(props: { [string]: any }): Part
 	local part = Instance.new("Part")
@@ -46,24 +48,34 @@ local function fadeOut(part: BasePart, duration: number, grow: Vector3?)
 	Debris:AddItem(part, duration + 0.05)
 end
 
-function EffectsController.playSound(name: string, position: Vector3?, volumeScale: number?)
-	local spec = Sounds[name]
-	if not spec then
-		return
-	end
+-- Plays a sound cue once: at a position in the world (3D), on a part (follows it), or
+-- in your ears (nil). Small pitch changes keep repeated sounds from feeling robotic.
+function EffectsController.playSound(name: string, at: (Vector3 | BasePart)?, volumeScale: number?, pitchVariance: number?): Sound?
 	local sound = Instance.new("Sound")
-	sound.SoundId = spec.Id
-	sound.Volume = spec.Volume * (volumeScale or 1)
-	sound.RollOffMaxDistance = 160
-	if position then
-		local holder = effectPart({ Size = Vector3.one * 0.1, Transparency = 1, CFrame = CFrame.new(position) })
+	if not Sounds.apply(sound, name, volumeScale) then
+		sound:Destroy()
+		return nil
+	end
+	local variance = pitchVariance or 0.06
+	sound.PlaybackSpeed = 1 + soundRng:NextNumber(-variance, variance)
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
+	sound.RollOffMinDistance = 8
+	sound.RollOffMaxDistance = 220
+	local length = if sound.PlaybackRegionsEnabled then sound.PlaybackRegion.Max - sound.PlaybackRegion.Min else 3
+	local lifetime = length / sound.PlaybackSpeed + 0.3
+	if typeof(at) == "Vector3" then
+		local holder = effectPart({ Size = Vector3.one * 0.1, Transparency = 1, CFrame = CFrame.new(at) })
 		sound.Parent = holder
-		Debris:AddItem(holder, 4)
+		Debris:AddItem(holder, lifetime)
+	elseif typeof(at) == "Instance" then
+		sound.Parent = at
+		Debris:AddItem(sound, lifetime)
 	else
 		sound.Parent = workspace.CurrentCamera
-		Debris:AddItem(sound, 4)
+		Debris:AddItem(sound, lifetime)
 	end
 	sound:Play()
+	return sound
 end
 
 function EffectsController.addShake(amount: number)
@@ -159,12 +171,17 @@ end
 local HANDLERS: { [string]: (any) -> () } = {
 	Tracer = function(data)
 		EffectsController.tracer(data.From, data.To, data.Color)
-		if distanceToMe(data.From) < 120 then
-			EffectsController.playSound("Shot", data.From, 0.6)
+		if distanceToMe(data.From) < 160 then
+			local cue = if typeof(data.Sound) == "string" and Sounds.has(data.Sound) then data.Sound else "Shot"
+			EffectsController.playSound(cue, data.From, 0.8)
+		end
+		if distanceToMe(data.To) < 40 then
+			EffectsController.playSound("BulletImpact", data.To, 0.6, 0.15)
 		end
 	end,
 	Swing = function(data)
-		EffectsController.playSound("Slash", data.Position, 0.7)
+		local cue = if typeof(data.Sound) == "string" and Sounds.has(data.Sound) then data.Sound else "Slash"
+		EffectsController.playSound(cue, data.Position, 0.8)
 	end,
 	Hit = function(data)
 		EffectsController.spark(data.Position, if data.Friendly then Color3.fromRGB(255, 120, 100) else nil)
@@ -207,6 +224,7 @@ local HANDLERS: { [string]: (any) -> () } = {
 	end,
 	HitMarker = function(data)
 		ClientState.HitMarker:Fire({ Kill = data.Kill == true, Headshot = data.Headshot == true })
+		EffectsController.playSound("HitMarker", nil, if data.Kill or data.Headshot then 1.3 else 0.8, 0.03)
 		-- Melee hits freeze your swing for a moment so they land with weight.
 		local character = LocalPlayer.Character
 		local heroName = character and character:GetAttribute("Hero")
@@ -214,18 +232,25 @@ local HANDLERS: { [string]: (any) -> () } = {
 		if character and hero and hero.Primary.Type == "Melee" then
 			AnimationController.hitStop(character, if data.Kill then 0.09 else 0.06)
 			EffectsController.addShake(0.12)
+			EffectsController.playSound("MeleeHit", nil, 0.9)
 		end
 	end,
 	Alarm = function(_data)
-		EffectsController.playSound("Siren", nil, 0.8)
+		EffectsController.playSound("Siren", nil, 1, 0)
 		EffectsController.addShake(0.2)
 	end,
 	ShieldHit = function(data)
+		EffectsController.playSound("ShieldHit", data.Position, 0.9)
 		EffectsController.spark(data.Position, Color3.fromRGB(110, 200, 255))
 		ring(data.Position - Vector3.new(0, 2.5, 0), 2.5, Color3.fromRGB(110, 200, 255), 0.25)
 	end,
 	CoreHit = function(data)
 		EffectsController.spark(data.Position, Color3.fromRGB(120, 220, 255))
+		-- The reactor's alarm chirps at most every few seconds so you notice it is under attack.
+		if os.clock() - lastCoreAlarm > 4 then
+			lastCoreAlarm = os.clock()
+			EffectsController.playSound("CoreAlarm", nil, 0.8, 0)
+		end
 	end,
 }
 

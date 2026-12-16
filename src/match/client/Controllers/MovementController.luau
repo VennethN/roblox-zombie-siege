@@ -103,6 +103,7 @@ function MovementController.dodge(): boolean
 		attachment:Destroy()
 	end)
 	AnimationController.playOwn("Dodge_Roll", { FadeTime = 0.05 })
+	EffectsController.playSound("Dodge", nil, 1)
 	Remotes.get("Dodge"):FireServer()
 	return true
 end

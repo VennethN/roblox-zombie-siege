@@ -4,6 +4,7 @@ local Controllers = script.Parent:WaitForChild("Controllers")
 local order = {
 	"AnimationController",
 	"EffectsController",
+	"AudioController",
 	"CameraController",
 	"MovementController",
 	"HUD",

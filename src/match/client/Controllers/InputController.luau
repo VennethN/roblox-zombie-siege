@@ -140,6 +140,11 @@ local function fireGun(hero: any)
 			return
 		end
 		if (LocalPlayer:GetAttribute("Ammo") or 0) <= 0 then
+			if triggerReleased or t - lastShot > 0.35 then
+				EffectsController.playSound("EmptyClick", nil, 1, 0.02)
+				lastShot = t
+			end
+			triggerReleased = false
 			Remotes.get("Reload"):FireServer()
 			return
 		end
@@ -165,7 +170,7 @@ local function fireGun(hero: any)
 		EffectsController.tracer(muzzle, muzzle + direction * (aim - muzzle).Magnitude)
 		EffectsController.muzzleFlash(muzzle)
 	end
-	EffectsController.playSound("Shot", nil, 0.5)
+	EffectsController.playSound("Shot", nil, 0.6, 0.04)
 	local recoil = primary.Recoil
 	if recoil and not overdrive then
 		local scale = if ads then recoil.AdsMultiplier else 1
@@ -197,7 +202,7 @@ local function swingMelee(hero: any)
 	task.delay(step.Impact * 0.8, function()
 		local character = LocalPlayer.Character
 		local hand = character and character:FindFirstChild("RightHand")
-		EffectsController.playSound("Slash", if hand and hand:IsA("BasePart") then hand.Position else nil, 0.8)
+		EffectsController.playSound(primary.SwingSound or "Slash", if hand and hand:IsA("BasePart") then hand.Position else nil, 0.9)
 	end)
 end
 
@@ -236,6 +241,13 @@ local function tryHeavy()
 	MovementController.slowFor(recover, 0.15)
 	AnimationController.playOwn(heavy.Anim, { FadeTime = 0.05 })
 	Remotes.get("Heavy"):FireServer()
+	task.delay(heavy.Impact * 0.75, function()
+		-- The heavy swing uses the hero's swing sound, pitched down so it feels weightier.
+		local sound = EffectsController.playSound(hero.Primary.SwingSound or "Slash", nil, 1.1, 0)
+		if sound then
+			sound.PlaybackSpeed = 0.8
+		end
+	end)
 	task.delay(heavy.Impact, function()
 		EffectsController.addShake(0.45)
 	end)
@@ -401,6 +413,7 @@ function InputController.init()
 		if LocalPlayer:GetAttribute("Reloading") and hero and hero.Primary.ReloadAnim then
 			setAds(false)
 			AnimationController.playOwn(hero.Primary.ReloadAnim, { FadeTime = 0.1 })
+			EffectsController.playSound("Reload", nil, 1, 0)
 		end
 	end)
 

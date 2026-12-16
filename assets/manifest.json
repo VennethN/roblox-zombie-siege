@@ -172,6 +172,20 @@
           "sha256": "a8a7e8025489731bb9f4a79d90fb51697db015d39e379bec99629d610fae038c"
         }
       },
+      "Audio": {
+        "Ambience_Night": {
+          "id": 91888285222693,
+          "sha256": "81f245c2429598922f545d1396f782e93e282c504311551bd305b33029258cdb"
+        },
+        "Music": {
+          "id": 140394380221535,
+          "sha256": "585588986e80ca6640b3da4f85d093925a9ca35814d1862b218678d78305fcd1"
+        },
+        "SFX": {
+          "id": 132064304904323,
+          "sha256": "01ae0efb29bc79ca8a8c02d4babcd7f60f92a1da822bf5b85ec2c7ed31ca0757"
+        }
+      },
       "Image": {
         "Icon_Commando_E": {
           "id": 135217519204044,

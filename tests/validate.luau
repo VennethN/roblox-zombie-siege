@@ -166,6 +166,47 @@ if placePath and fs.isFile(placePath) then
 	print("checked place " .. placePath)
 end
 
+-- Audio: the generated region table matches regions.json, and every cue in Sounds.luau
+-- names a file and regions that exist.
+do
+	local serde = require("@lune/serde")
+	local AudioRegions = loadModule("src/shared/Generated/AudioRegions.luau")
+	local json = serde.decode("json", fs.readFile("assets/audio/regions.json"))
+	for fileName, info in json.Files do
+		local generated = AudioRegions[fileName]
+		check(generated ~= nil, "AudioRegions is missing " .. fileName .. " (run tools/gen_audio_regions.py)")
+		if generated then
+			for region, range in info.Regions do
+				local mine = generated.Regions[region]
+				check(
+					mine ~= nil and math.abs(mine[1] - range[1]) < 1e-6 and math.abs(mine[2] - range[2]) < 1e-6,
+					"AudioRegions " .. fileName .. "." .. region .. " is out of date (run tools/gen_audio_regions.py)"
+				)
+			end
+		end
+	end
+	local source = fs.readFile("src/shared/Sounds.luau")
+	local cues: { [string]: boolean } = {}
+	for line in string.gmatch(source, "[^\n]+") do
+		local cue = string.match(line, "^\t(%w+) = {")
+		if cue then
+			cues[cue] = true
+		end
+		local file = string.match(line, 'File = "(%w+)"')
+		local variants = string.match(line, "Variants = {([^}]*)}")
+		if file then
+			check(AudioRegions[file] ~= nil, "Sounds cue uses unknown audio file " .. file)
+			for variant in string.gmatch(variants or "", '"(%w+)"') do
+				check(AudioRegions[file] ~= nil and AudioRegions[file].Regions[variant] ~= nil, "Sounds cue uses unknown region " .. file .. "." .. variant)
+			end
+		end
+	end
+	for _, heroName in Heroes.Order do
+		local swing = Heroes[heroName].Primary.SwingSound
+		check(swing == nil or cues[swing] == true, heroName .. ".Primary.SwingSound names an unknown sound cue " .. tostring(swing))
+	end
+end
+
 local count = 0
 for _ in AnimationData do
 	count += 1

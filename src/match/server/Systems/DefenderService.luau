@@ -419,7 +419,7 @@ local function turret(entry: Entry, t: number)
 	end
 	entry.NextAction = t + cfg.FireInterval
 	local muzzle = frame.Position + frame.LookVector * 2.6
-	GameState.fx("Tracer", { From = muzzle, To = target.Root.Position, Color = Color3.fromRGB(120, 240, 255) })
+	GameState.fx("Tracer", { From = muzzle, To = target.Root.Position, Color = Color3.fromRGB(120, 240, 255), Sound = "TurretShot" })
 	ctx.Zombies.damage(target, ownerDamage(entry, cfg.Damage), attacker(entry), nil)
 end
 

@@ -931,8 +931,8 @@ def encode(name: str, audio: np.ndarray, quality: int) -> Path:
         sf.write(wav, data.astype(np.float32), SR, subtype="FLOAT")
         subprocess.run(
             # bitexact + a fixed Ogg serial number so a rebuild produces byte-identical files.
-            ["ffmpeg", "-y", "-loglevel", "error", "-fflags", "+bitexact", "-i", str(wav), "-c:a", "libvorbis", "-q:a", str(quality), "-ar", str(SR),
-             "-flags:a", "+bitexact", "-serial_offset", "1", "-map_metadata", "-1", str(path)],
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-c:a", "libvorbis", "-q:a", str(quality), "-ar", str(SR),
+             "-flags:a", "+bitexact", "-fflags", "+bitexact", "-serial_offset", "1", "-map_metadata", "-1", str(path)],
             check=True,
         )
     return path

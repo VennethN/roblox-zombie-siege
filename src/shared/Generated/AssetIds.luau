@@ -95,4 +95,9 @@ return {
 		Portrait_Ravager = 83348713145675,
 		Portrait_Vanguard = 113059925146272,
 	},
+	Audio = {
+		Ambience_Night = 91888285222693,
+		Music = 140394380221535,
+		SFX = 132064304904323,
+	},
 }

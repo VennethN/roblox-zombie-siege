@@ -23,6 +23,7 @@ Heroes.Vanguard = {
 	Primary = {
 		Type = "Melee",
 		Label = "Sword combo",
+		SwingSound = "Slash",
 		ComboReset = 1.0,
 		Combo = {
 			{ Anim = "Vanguard_Swing1", Impact = 0.2, Damage = 32, Range = 10, Arc = 150, Recover = 0.5, Stamina = 14 },
@@ -158,6 +159,7 @@ Heroes.Ravager = {
 	Primary = {
 		Type = "Melee",
 		Label = "Axe chops",
+		SwingSound = "AxeSwing",
 		ComboReset = 0.8,
 		Combo = {
 			{ Anim = "Ravager_Chop1", Impact = 0.15, Damage = 24, Range = 8.5, Arc = 120, Recover = 0.36, Stamina = 11 },
