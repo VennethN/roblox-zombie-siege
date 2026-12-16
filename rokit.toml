@@ -1,0 +1,5 @@
+# Tool versions used to build and check this project (https://github.com/rojo-rbx/rokit)
+[tools]
+rojo = "rojo-rbx/rojo@7.4.4"
+lune = "lune-org/lune@0.10.4"
+selene = "Kampfkarren/selene@0.29.0"

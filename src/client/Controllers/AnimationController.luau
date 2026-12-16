@@ -1,0 +1,496 @@
+-- Plays every custom animation on this client.
+--
+-- Two ways to play an animation (docs/ASSET_CONTRACT.md):
+-- * Uploaded: an Animation asset played through the model's Animator. Tracks on your own character
+--   replicate to everyone, so other players' characters are left to replication.
+-- * Fallback: the keyframes exported from Blender (Shared/Generated/AnimationData), applied to the
+--   Motor6D transforms every frame. Used when an upload is missing or cannot play in this experience.
+--   Nothing replicates, so every client plays fallback animations for every character.
+--
+-- Looping animations follow attributes the server sets: HoldAnim (weapon hold), AnimState (Downed,
+-- Revive, Victory). Zombie walking and idling is worked out here from each zombie's velocity.
+local ContentProvider = game:GetService("ContentProvider")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local AnimLibrary = require(Shared.AnimLibrary)
+local Remotes = require(Shared.Remotes)
+
+local LocalPlayer = Players.LocalPlayer
+
+local AnimationController = {}
+
+export type PlayOptions = { Speed: number?, Looped: boolean?, FadeTime: number?, Weight: number? }
+
+type Record = {
+	Clip: AnimLibrary.Clip,
+	Time: number,
+	Speed: number,
+	Weight: number,
+	TargetWeight: number,
+	FadeTime: number,
+	Looped: boolean,
+	Stopping: boolean,
+	Order: number,
+}
+
+type ModelState = {
+	Model: Model,
+	IsNpc: boolean,
+	IsZombie: boolean,
+	Tracks: { [string]: AnimationTrack },
+	Records: { [string]: Record },
+	Motors: { [string]: Motor6D }?,
+	Touched: { [Motor6D]: boolean },
+	Hold: string?,
+	State: string?,
+	Locomotion: string?,
+	Connections: { RBXScriptConnection },
+}
+
+local states: { [Model]: ModelState } = {}
+local order = 0
+
+local function isOtherPlayersCharacter(model: Model): boolean
+	local player = Players:GetPlayerFromCharacter(model)
+	return player ~= nil and player ~= LocalPlayer
+end
+
+-- Whether this client should play `name` on `model` (uploaded tracks on other players replicate).
+local function shouldPlay(model: Model, name: string): boolean
+	if isOtherPlayersCharacter(model) then
+		return not AnimLibrary.useUploaded(name)
+	end
+	return true
+end
+
+local function cleanup(model: Model)
+	local state = states[model]
+	if not state then
+		return
+	end
+	for _, connection in state.Connections do
+		connection:Disconnect()
+	end
+	states[model] = nil
+end
+
+local function getState(model: Model): ModelState
+	local state = states[model]
+	if state then
+		return state
+	end
+	local zombiesFolder = workspace:FindFirstChild("Zombies")
+	local defendersFolder = workspace:FindFirstChild("Defenders")
+	local isZombie = zombiesFolder ~= nil and model.Parent == zombiesFolder
+	state = {
+		Model = model,
+		IsNpc = isZombie or (defendersFolder ~= nil and model.Parent == defendersFolder),
+		IsZombie = isZombie,
+		Tracks = {},
+		Records = {},
+		Motors = nil,
+		Touched = {},
+		Hold = nil,
+		State = nil,
+		Locomotion = nil,
+		Connections = {},
+	}
+	states[model] = state
+	table.insert(
+		state.Connections,
+		model.DescendantAdded:Connect(function(inst)
+			if inst:IsA("Motor6D") then
+				state.Motors = nil
+			end
+		end)
+	)
+	table.insert(
+		state.Connections,
+		model.AncestryChanged:Connect(function(_, parent)
+			if parent == nil then
+				cleanup(model)
+			end
+		end)
+	)
+	return state
+end
+
+local function motorsOf(state: ModelState): { [string]: Motor6D }
+	local motors = state.Motors
+	if motors then
+		return motors
+	end
+	local found: { [string]: Motor6D } = {}
+	for _, inst in state.Model:GetDescendants() do
+		if inst:IsA("Motor6D") and inst.Part1 then
+			found[inst.Part1.Name] = inst
+		end
+	end
+	state.Motors = found
+	return found
+end
+
+local function animatorOf(model: Model): Animator?
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return nil
+	end
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = humanoid
+	end
+	return animator
+end
+
+local function loadTrack(state: ModelState, name: string): AnimationTrack?
+	local track = state.Tracks[name]
+	if track then
+		return track
+	end
+	local animation = AnimLibrary.getAnimation(name)
+	local animator = animatorOf(state.Model)
+	if not (animation and animator) then
+		return nil
+	end
+	local ok, result = pcall(function()
+		return animator:LoadAnimation(animation)
+	end)
+	if not ok or not result then
+		AnimLibrary.markFailed(name)
+		return nil
+	end
+	state.Tracks[name] = result
+	-- An animation this experience is not allowed to use loads with no length; switch to the fallback.
+	task.delay(4, function()
+		if result.Length == 0 then
+			AnimLibrary.markFailed(name)
+		end
+	end)
+	return result
+end
+
+function AnimationController.play(model: Model, name: string, options: PlayOptions?)
+	if not model or not model.Parent or not shouldPlay(model, name) then
+		return
+	end
+	local opts = options or {}
+	local state = getState(model)
+	local speed = opts.Speed or 1
+	local fade = opts.FadeTime or 0.1
+	if AnimLibrary.useUploaded(name) then
+		local track = loadTrack(state, name)
+		if track then
+			if opts.Looped ~= nil then
+				track.Looped = opts.Looped
+			end
+			track:Play(fade, opts.Weight or 1, speed)
+			return
+		end
+	end
+	local clip = AnimLibrary.getClip(name)
+	if not clip then
+		return
+	end
+	order += 1
+	local looped = if opts.Looped ~= nil then opts.Looped else clip.Looped
+	state.Records[name] = {
+		Clip = clip,
+		Time = 0,
+		Speed = speed,
+		Weight = if fade > 0 then 0 else 1,
+		TargetWeight = opts.Weight or 1,
+		FadeTime = fade,
+		Looped = looped,
+		Stopping = false,
+		Order = order,
+	}
+end
+
+function AnimationController.stop(model: Model, name: string, fadeTime: number?)
+	local state = states[model]
+	if not state then
+		return
+	end
+	local track = state.Tracks[name]
+	if track and track.IsPlaying then
+		track:Stop(fadeTime or 0.15)
+	end
+	local record = state.Records[name]
+	if record then
+		record.Stopping = true
+		record.FadeTime = fadeTime or 0.15
+	end
+end
+
+function AnimationController.isPlaying(model: Model, name: string): boolean
+	local state = states[model]
+	if not state then
+		return false
+	end
+	local track = state.Tracks[name]
+	return (track ~= nil and track.IsPlaying) or (state.Records[name] ~= nil and not state.Records[name].Stopping)
+end
+
+function AnimationController.adjustSpeed(model: Model, name: string, speed: number)
+	local state = states[model]
+	if not state then
+		return
+	end
+	local track = state.Tracks[name]
+	if track then
+		track:AdjustSpeed(speed)
+	end
+	local record = state.Records[name]
+	if record then
+		record.Speed = speed
+	end
+end
+
+-- Plays on your own character, and asks the server to pass fallback animations on to other clients.
+function AnimationController.playOwn(name: string, options: PlayOptions?)
+	local character = LocalPlayer.Character
+	if not character then
+		return
+	end
+	AnimationController.play(character, name, options)
+	if not AnimLibrary.useUploaded(name) then
+		Remotes.get("PlayAnim"):FireServer(name, options and options.Speed or 1, false, options and options.Looped)
+	end
+end
+
+function AnimationController.stopOwn(name: string, fadeTime: number?)
+	local character = LocalPlayer.Character
+	if not character then
+		return
+	end
+	AnimationController.stop(character, name, fadeTime)
+	if not AnimLibrary.useUploaded(name) then
+		Remotes.get("PlayAnim"):FireServer(name, 1, true)
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Attribute-driven loops
+
+local function setLoop(state: ModelState, slot: "Hold" | "State" | "Locomotion", name: string?)
+	local current = state[slot]
+	if current == name then
+		return
+	end
+	if current then
+		AnimationController.stop(state.Model, current, 0.2)
+	end
+	state[slot] = name
+	if name then
+		AnimationController.play(state.Model, name, { Looped = true, FadeTime = 0.2 })
+	end
+end
+
+local function refreshAttributes(model: Model)
+	local state = getState(model)
+	local hold = model:GetAttribute("HoldAnim")
+	local animState = model:GetAttribute("AnimState")
+	setLoop(state, "Hold", if typeof(hold) == "string" then hold else nil)
+	setLoop(state, "State", if typeof(animState) == "string" then animState else nil)
+end
+
+local function watch(model: Model)
+	if states[model] then
+		return
+	end
+	local state = getState(model)
+	table.insert(
+		state.Connections,
+		model.AttributeChanged:Connect(function(attribute)
+			if attribute == "HoldAnim" or attribute == "AnimState" then
+				refreshAttributes(model)
+			end
+		end)
+	)
+	refreshAttributes(model)
+end
+
+local function watchFolder(folderName: string)
+	task.spawn(function()
+		local folder = workspace:WaitForChild(folderName)
+		folder.ChildAdded:Connect(function(child)
+			if child:IsA("Model") then
+				watch(child)
+			end
+		end)
+		for _, child in folder:GetChildren() do
+			if child:IsA("Model") then
+				watch(child)
+			end
+		end
+	end)
+end
+
+local function watchPlayer(player: Player)
+	player.CharacterAdded:Connect(function(character)
+		task.wait()
+		watch(character)
+	end)
+	if player.Character then
+		watch(player.Character)
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Fallback playback, applied after the Animator each frame
+
+local function updateWeight(record: Record, dt: number)
+	local target = if record.Stopping then 0 else record.TargetWeight
+	if record.FadeTime <= 0 then
+		record.Weight = target
+		return
+	end
+	local step = dt / record.FadeTime
+	if record.Weight < target then
+		record.Weight = math.min(target, record.Weight + step)
+	else
+		record.Weight = math.max(target, record.Weight - step)
+	end
+end
+
+local function stepFallback(state: ModelState, dt: number)
+	local records = state.Records
+	if next(records) == nil and next(state.Touched) == nil then
+		return
+	end
+	local active: { Record } = {}
+	for name, record in records do
+		record.Time += dt * record.Speed
+		local length = record.Clip.Length
+		if record.Looped and length > 0 then
+			record.Time %= length
+		elseif record.Time >= length and not record.Stopping then
+			record.Stopping = true
+			record.FadeTime = 0.15
+			record.Time = length
+		end
+		updateWeight(record, dt)
+		if record.Stopping and record.Weight <= 0 then
+			records[name] = nil
+		else
+			table.insert(active, record)
+		end
+	end
+	table.sort(active, function(a, b)
+		if a.Clip.Priority ~= b.Clip.Priority then
+			return a.Clip.Priority < b.Clip.Priority
+		end
+		return a.Order < b.Order
+	end)
+	local motors = motorsOf(state)
+	local touched: { [Motor6D]: boolean } = {}
+	for jointName, motor in motors do
+		local pose: CFrame? = nil
+		for _, record in active do
+			local track = record.Clip.Joints[jointName]
+			if track then
+				local base = pose or (if state.IsNpc then CFrame.identity else motor.Transform)
+				pose = base:Lerp(AnimLibrary.sample(track, record.Time), record.Weight)
+			end
+		end
+		if pose then
+			motor.Transform = pose
+			touched[motor] = true
+		end
+	end
+	-- Joints no animation drives any more go back to rest (the Animator resets player joints itself).
+	if state.IsNpc then
+		for motor in state.Touched do
+			if not touched[motor] and motor.Parent then
+				motor.Transform = CFrame.identity
+			end
+		end
+	end
+	state.Touched = touched
+end
+
+local function stepLocomotion(state: ModelState)
+	if not state.IsZombie then
+		return
+	end
+	local root = state.Model:FindFirstChild("HumanoidRootPart")
+	local humanoid = state.Model:FindFirstChildOfClass("Humanoid")
+	if not (root and root:IsA("BasePart") and humanoid) or humanoid.Health <= 0 then
+		setLoop(state, "Locomotion", nil)
+		return
+	end
+	local velocity = root.AssemblyLinearVelocity
+	local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+	if speed > 1.2 then
+		setLoop(state, "Locomotion", "Zombie_Walk")
+		local scale = state.Model:GetScale()
+		AnimationController.adjustSpeed(state.Model, "Zombie_Walk", math.clamp(speed / (7 * scale), 0.6, 2.2))
+	else
+		setLoop(state, "Locomotion", "Zombie_Idle")
+	end
+end
+
+local locomotionClock = 0
+
+function AnimationController.init()
+	-- Check once that the uploaded animations can be used here; any that fail use the fallback.
+	task.spawn(function()
+		local animations = AnimLibrary.allAnimations()
+		if #animations == 0 then
+			return
+		end
+		pcall(function()
+			ContentProvider:PreloadAsync(animations, function(contentId, status)
+				if status == Enum.AssetFetchStatus.Failure then
+					for _, animation in animations do
+						if animation.AnimationId == contentId then
+							AnimLibrary.markFailed(animation.Name)
+						end
+					end
+				end
+			end)
+		end)
+	end)
+
+	watchFolder("Zombies")
+	watchFolder("Defenders")
+	Players.PlayerAdded:Connect(watchPlayer)
+	for _, player in Players:GetPlayers() do
+		watchPlayer(player)
+	end
+
+	Remotes.get("PlayAnim").OnClientEvent:Connect(function(model, name, speed, stopIt, looped)
+		if typeof(model) ~= "Instance" or not model:IsA("Model") or typeof(name) ~= "string" then
+			return
+		end
+		if stopIt then
+			AnimationController.stop(model, name, 0.15)
+		else
+			AnimationController.play(model, name, { Speed = if typeof(speed) == "number" then speed else 1, Looped = looped })
+		end
+	end)
+
+	RunService.PreSimulation:Connect(function(dt)
+		locomotionClock += dt
+		local doLocomotion = locomotionClock >= 0.1
+		if doLocomotion then
+			locomotionClock = 0
+		end
+		for model, state in states do
+			if model.Parent == nil then
+				cleanup(model)
+			else
+				if doLocomotion then
+					stepLocomotion(state)
+				end
+				stepFallback(state, dt)
+			end
+		end
+	end)
+end
+
+return AnimationController

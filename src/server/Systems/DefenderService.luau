@@ -1,0 +1,357 @@
+-- Defenders: R15 characters that players hire on the defence pads. They hold their pad and fight.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Defenders = require(Shared.Config.Defenders)
+local Remotes = require(Shared.Remotes)
+local Util = require(Shared.Util)
+local GameState = require(script.Parent.GameState)
+local NpcFactory = require(script.Parent.NpcFactory)
+
+local DefenderService = {}
+
+export type Entry = {
+	Type: string,
+	Config: any,
+	Model: Model,
+	Humanoid: Humanoid,
+	Root: BasePart,
+	Pad: any,
+	Owner: Player?,
+	NextAction: number,
+	Dead: boolean,
+}
+
+local ctx: any
+local templates = Instance.new("Folder")
+templates.Name = "DefenderTemplates"
+templates.Parent = ServerStorage
+
+local list: { Entry } = {}
+local TICK = 0.15
+
+local function now(): number
+	return GameState.now()
+end
+
+function DefenderService.buildTemplates()
+	for typeName, cfg in Defenders do
+		if typeof(cfg) == "table" and cfg.Colors then
+			task.spawn(function()
+				local model = NpcFactory.create(typeName, cfg.Colors, { CollisionGroup = "Defenders" })
+				model.Parent = templates
+			end)
+		end
+	end
+end
+
+function DefenderService.all(): { Entry }
+	return list
+end
+
+local function setPadPrompt(pad: any, enabled: boolean)
+	local prompt = pad.Part:FindFirstChild("HirePrompt")
+	if prompt and prompt:IsA("ProximityPrompt") then
+		prompt.Enabled = enabled
+	end
+end
+
+local function remove(entry: Entry)
+	local index = table.find(list, entry)
+	if index then
+		table.remove(list, index)
+	end
+	if entry.Pad.Defender == entry then
+		entry.Pad.Defender = nil
+		setPadPrompt(entry.Pad, true)
+	end
+end
+
+local function label(model: Model, text: string)
+	local head = model:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "DefenderLabel"
+	gui.Size = UDim2.fromOffset(160, 24)
+	gui.StudsOffset = Vector3.new(0, 2.4, 0)
+	gui.MaxDistance = 80
+	gui.AlwaysOnTop = false
+	local textLabel = Instance.new("TextLabel")
+	textLabel.Size = UDim2.fromScale(1, 1)
+	textLabel.BackgroundTransparency = 1
+	textLabel.Font = Enum.Font.GothamBold
+	textLabel.TextScaled = true
+	textLabel.TextColor3 = Color3.fromRGB(190, 230, 255)
+	textLabel.TextStrokeTransparency = 0.4
+	textLabel.Text = text
+	textLabel.Parent = gui
+	gui.Parent = head
+end
+
+function DefenderService.hire(player: Player, padId: number, typeName: string): (boolean, string?)
+	local phase = GameState.get("Phase")
+	if phase ~= "Prep" and phase ~= "Wave" and phase ~= "Extraction" then
+		return false, "Defenders can be hired once the match starts."
+	end
+	local cfg = Defenders[typeName]
+	local pad = ctx.Map.Pads[padId]
+	local template = templates:FindFirstChild(typeName)
+	if not (cfg and pad and template and cfg.Cost) then
+		return false, nil
+	end
+	if pad.Defender then
+		return false, "That pad already has a defender."
+	end
+	local root = Util.getRoot(player.Character)
+	if not root or Util.flat(root.Position - pad.Position).Magnitude > 16 then
+		return false, "Move closer to the pad."
+	end
+	if not ctx.Players.spendCoins(player, cfg.Cost) then
+		return false, "Not enough coins."
+	end
+
+	local model = (template :: Model):Clone()
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local npcRoot = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	local height = NpcFactory.standingHeight(model)
+	local position = pad.Position + Vector3.new(0, 0.5 + height, 0)
+	model:PivotTo(CFrame.lookAt(position, position + pad.Facing))
+	for _, weapon in cfg.Weapons do
+		ctx.Assets.mountWeapon(model, weapon.Model, weapon.Hand)
+	end
+	npcRoot.Anchored = true
+	humanoid.MaxHealth = cfg.Health
+	humanoid.Health = cfg.Health
+	model:SetAttribute("Defender", typeName)
+	model:SetAttribute("HoldAnim", cfg.HoldAnim)
+	model:SetAttribute("Owner", player.DisplayName)
+	label(model, string.format("%s · %s", cfg.DisplayName, player.DisplayName))
+	model.Parent = workspace:FindFirstChild("Defenders")
+
+	local entry: Entry = {
+		Type = typeName,
+		Config = cfg,
+		Model = model,
+		Humanoid = humanoid,
+		Root = npcRoot,
+		Pad = pad,
+		Owner = player,
+		NextAction = now() + 0.5,
+		Dead = false,
+	}
+	pad.Defender = entry
+	setPadPrompt(pad, false)
+	table.insert(list, entry)
+	GameState.fx("Heal", { Position = position })
+	return true, nil
+end
+
+local function die(entry: Entry)
+	if entry.Dead then
+		return
+	end
+	entry.Dead = true
+	remove(entry)
+	entry.Model:SetAttribute("HoldAnim", nil)
+	for _, joint in entry.Model:GetDescendants() do
+		if joint:IsA("JointInstance") or joint:IsA("WeldConstraint") then
+			joint:Destroy()
+		end
+	end
+	entry.Root.Anchored = false
+	if entry.Owner and entry.Owner.Parent then
+		GameState.notify(entry.Owner, "Your " .. entry.Config.DisplayName .. " has fallen.", Color3.fromRGB(255, 140, 100), 2.5)
+	end
+	task.delay(2.5, function()
+		entry.Model:Destroy()
+	end)
+end
+
+function DefenderService.damage(entry: Entry, amount: number)
+	if entry.Dead or amount <= 0 then
+		return
+	end
+	amount *= 1 - (entry.Config.DamageReduction or 0)
+	entry.Humanoid.Health -= amount
+	GameState.fx("Hit", { Position = entry.Root.Position + Vector3.new(0, 1.5, 0), Amount = math.floor(amount + 0.5), Attacker = 0, Friendly = true })
+	if entry.Humanoid.Health <= 0 then
+		die(entry)
+	end
+end
+
+function DefenderService.heal(entry: Entry, amount: number)
+	if not entry.Dead then
+		entry.Humanoid.Health = math.min(entry.Humanoid.MaxHealth, entry.Humanoid.Health + amount)
+	end
+end
+
+function DefenderService.clearAll()
+	for _, entry in table.clone(list) do
+		entry.Dead = true
+		remove(entry)
+		entry.Model:Destroy()
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- AI
+
+local sightParams = RaycastParams.new()
+sightParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function face(entry: Entry, position: Vector3)
+	local root = entry.Root
+	local flat = Vector3.new(position.X, root.Position.Y, position.Z)
+	if (flat - root.Position).Magnitude > 0.5 then
+		root.CFrame = CFrame.lookAt(root.Position, flat)
+	end
+end
+
+local function attacker(entry: Entry): Player?
+	return if entry.Owner and entry.Owner.Parent then entry.Owner else nil
+end
+
+local function nearestZombie(entry: Entry, range: number, needSight: boolean): any
+	local position = entry.Root.Position
+	local best, bestDistance = nil, math.huge
+	for _, zombie in ctx.Zombies.queryRadius(position, range) do
+		local distance = (zombie.Root.Position - position).Magnitude
+		if distance < bestDistance then
+			if needSight then
+				local head = entry.Model:FindFirstChild("Head") :: BasePart?
+				local origin = if head then head.Position else position
+				local hit = workspace:Raycast(origin, zombie.Root.Position - origin, sightParams)
+				if hit then
+					continue
+				end
+			end
+			best, bestDistance = zombie, distance
+		end
+	end
+	return best
+end
+
+local function rifleman(entry: Entry, t: number)
+	local cfg = entry.Config
+	local target = nearestZombie(entry, cfg.Range, true)
+	if not target then
+		face(entry, entry.Root.Position + entry.Pad.Facing)
+		return
+	end
+	face(entry, target.Root.Position)
+	if t < entry.NextAction then
+		return
+	end
+	entry.NextAction = t + cfg.FireInterval
+	GameState.playAnim(entry.Model, cfg.AttackAnim, 1)
+	local hand = entry.Model:FindFirstChild("RightHand") :: BasePart?
+	local muzzle = (if hand then hand.Position else entry.Root.Position) + entry.Root.CFrame.LookVector * 3
+	GameState.fx("Tracer", { From = muzzle, To = target.Root.Position, Color = Color3.fromRGB(255, 220, 140) })
+	ctx.Zombies.damage(target, cfg.Damage, attacker(entry), nil)
+end
+
+local function knight(entry: Entry, t: number)
+	local cfg = entry.Config
+	local target = nearestZombie(entry, cfg.Range + 2, false)
+	if not target then
+		face(entry, entry.Root.Position + entry.Pad.Facing)
+		return
+	end
+	face(entry, target.Root.Position)
+	if t < entry.NextAction then
+		return
+	end
+	entry.NextAction = t + cfg.FireInterval
+	GameState.playAnim(entry.Model, cfg.AttackAnim, 1)
+	task.delay(cfg.AttackImpact, function()
+		if entry.Dead then
+			return
+		end
+		local origin = entry.Root.Position
+		local forward = Util.flatUnit(entry.Root.CFrame.LookVector)
+		local cosHalf = math.cos(math.rad(cfg.Arc / 2))
+		for _, zombie in ctx.Zombies.queryRadius(origin, cfg.Range + 3) do
+			local offset = Util.flat(zombie.Root.Position - origin)
+			if offset.Magnitude - zombie.Radius <= cfg.Range and (offset.Magnitude < 2 or offset.Unit:Dot(forward) >= cosHalf) then
+				ctx.Zombies.damage(zombie, cfg.Damage, attacker(entry), Util.flatUnit(offset) * 25)
+			end
+		end
+	end)
+end
+
+local function medic(entry: Entry, t: number)
+	local cfg = entry.Config
+	if t < entry.NextAction then
+		return
+	end
+	entry.NextAction = t + 1
+	local position = entry.Root.Position
+	for _, target in ctx.Players.activeTargets() do
+		if (target.Root.Position - position).Magnitude <= cfg.HealRadius and target.Humanoid.Health < target.Humanoid.MaxHealth then
+			ctx.Players.heal(target.Player, cfg.HealPerSecond)
+			GameState.fx("Heal", { Position = target.Root.Position })
+		end
+	end
+	for _, other in list do
+		if (other.Root.Position - position).Magnitude <= cfg.HealRadius and other.Humanoid.Health < other.Humanoid.MaxHealth then
+			DefenderService.heal(other, cfg.HealPerSecond)
+		end
+	end
+	if Util.flat(position - ctx.Core.position()).Magnitude <= cfg.HealRadius + 10 then
+		ctx.Core.repair(cfg.CoreRepairPerSecond)
+	end
+end
+
+local BEHAVIOURS = { Rifleman = rifleman, Knight = knight, Medic = medic }
+
+function DefenderService.init(context)
+	ctx = context
+	Remotes.get("HireDefender").OnServerEvent:Connect(function(player, padId, typeName)
+		if typeof(padId) ~= "number" or typeof(typeName) ~= "string" then
+			return
+		end
+		local ok, message = DefenderService.hire(player, padId, typeName)
+		if not ok and message then
+			GameState.notify(player, message, Color3.fromRGB(255, 160, 120), 2)
+		elseif ok then
+			GameState.notify(player, Defenders[typeName].DisplayName .. " hired!", Color3.fromRGB(140, 220, 255), 2)
+		end
+	end)
+	local accumulator = 0
+	RunService.Heartbeat:Connect(function(dt)
+		accumulator += dt
+		if accumulator < TICK then
+			return
+		end
+		accumulator = 0
+		local t = now()
+		local exclude: { Instance } = {}
+		for _, name in { "Zombies", "Defenders", "Projectiles" } do
+			local folder = workspace:FindFirstChild(name)
+			if folder then
+				table.insert(exclude, folder)
+			end
+		end
+		for _, player in game:GetService("Players"):GetPlayers() do
+			if player.Character then
+				table.insert(exclude, player.Character)
+			end
+		end
+		sightParams.FilterDescendantsInstances = exclude
+		for _, entry in table.clone(list) do
+			local behaviour = BEHAVIOURS[entry.Type]
+			if behaviour and not entry.Dead then
+				local ok, err = pcall(behaviour, entry, t)
+				if not ok then
+					warn("[DefenderService] " .. tostring(err))
+				end
+			end
+		end
+	end)
+end
+
+return DefenderService

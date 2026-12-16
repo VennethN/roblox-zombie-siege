@@ -1,0 +1,448 @@
+-- Players: hero choice, readiness, coins, health, being downed and revived.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Config = require(Shared.Config.Game)
+local Heroes = require(Shared.Config.Heroes)
+local Remotes = require(Shared.Remotes)
+local Util = require(Shared.Util)
+local GameState = require(script.Parent.GameState)
+
+local PlayerService = {}
+
+type State = {
+	Kills: number,
+	DownedToken: number,
+	InvulnerableUntil: number,
+	GuardUntil: number,
+	GuardReduction: number,
+	Damage: number,
+}
+
+local ctx: any
+local states: { [Player]: State } = {}
+
+local function now(): number
+	return GameState.now()
+end
+
+function PlayerService.state(player: Player): State?
+	return states[player]
+end
+
+local function setCollisionGroup(character: Model)
+	local function apply(part: Instance)
+		if part:IsA("BasePart") then
+			part.CollisionGroup = "Characters"
+		end
+	end
+	for _, part in character:GetDescendants() do
+		apply(part)
+	end
+	character.DescendantAdded:Connect(apply)
+end
+
+local function setLeaderstat(player: Player, name: string, value: number)
+	local stats = player:FindFirstChild("leaderstats")
+	local stat = stats and stats:FindFirstChild(name)
+	if stat and stat:IsA("IntValue") then
+		stat.Value = value
+	end
+end
+
+function PlayerService.getCoins(player: Player): number
+	return player:GetAttribute("Coins") or 0
+end
+
+function PlayerService.addCoins(player: Player, amount: number)
+	local coins = PlayerService.getCoins(player) + amount
+	player:SetAttribute("Coins", coins)
+	setLeaderstat(player, "Coins", coins)
+end
+
+function PlayerService.spendCoins(player: Player, amount: number): boolean
+	local coins = PlayerService.getCoins(player)
+	if coins < amount then
+		return false
+	end
+	player:SetAttribute("Coins", coins - amount)
+	setLeaderstat(player, "Coins", coins - amount)
+	return true
+end
+
+function PlayerService.addKill(player: Player)
+	local state = states[player]
+	if state then
+		state.Kills += 1
+		setLeaderstat(player, "Kills", state.Kills)
+	end
+end
+
+function PlayerService.addDamageDealt(player: Player, amount: number)
+	local state = states[player]
+	if state then
+		state.Damage += amount
+	end
+end
+
+function PlayerService.isDowned(player: Player): boolean
+	return player:GetAttribute("Downed") == true
+end
+
+-- A player who can fight and be targeted: alive, spawned and not downed.
+function PlayerService.isActive(player: Player): boolean
+	local character = player.Character
+	return character ~= nil and Util.isAlive(character) and not PlayerService.isDowned(player)
+end
+
+export type Target = { Player: Player, Character: Model, Root: BasePart, Humanoid: Humanoid }
+
+function PlayerService.activeTargets(): { Target }
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		if PlayerService.isActive(player) then
+			local character = player.Character :: Model
+			local root = Util.getRoot(character)
+			local humanoid = Util.getHumanoid(character)
+			if root and humanoid then
+				table.insert(list, { Player = player, Character = character, Root = root, Humanoid = humanoid })
+			end
+		end
+	end
+	return list
+end
+
+function PlayerService.heroOf(player: Player): any
+	local name = player:GetAttribute("Hero")
+	return if name and name ~= "" then Heroes[name] else nil
+end
+
+---------------------------------------------------------------------------------------------------
+-- Hero setup
+
+local function applyHero(player: Player, character: Model)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	ctx.Assets.removeWeapons(character)
+	local heroName = player:GetAttribute("Hero")
+	local hero = PlayerService.heroOf(player)
+	if not hero then
+		character:SetAttribute("Hero", nil)
+		character:SetAttribute("HoldAnim", nil)
+		return
+	end
+	humanoid.MaxHealth = hero.MaxHealth
+	humanoid.Health = hero.MaxHealth
+	humanoid.WalkSpeed = hero.WalkSpeed
+	humanoid.UseJumpPower = true
+	humanoid.JumpPower = 50
+	character:SetAttribute("Hero", heroName)
+	character:SetAttribute("HoldAnim", hero.HoldAnim)
+	for _, weapon in hero.Weapons do
+		ctx.Assets.mountWeapon(character, weapon.Model, weapon.Hand)
+	end
+	if hero.Primary.Type == "Gun" then
+		player:SetAttribute("MaxAmmo", hero.Primary.MagSize)
+		player:SetAttribute("Ammo", hero.Primary.MagSize)
+	else
+		player:SetAttribute("MaxAmmo", nil)
+		player:SetAttribute("Ammo", nil)
+	end
+	player:SetAttribute("Reloading", false)
+	ctx.Combat.resetPlayer(player)
+end
+
+local function onCharacterAdded(player: Player, character: Model)
+	local state = states[player]
+	if state then
+		state.DownedToken += 1
+		state.InvulnerableUntil = 0
+		state.GuardUntil = 0
+	end
+	player:SetAttribute("Downed", false)
+	player:SetAttribute("DownedUntil", nil)
+	setCollisionGroup(character)
+	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
+	if not humanoid then
+		return
+	end
+	humanoid.BreakJointsOnDeath = false
+	-- Wait for the avatar to finish loading: packages replace the hands that weapons are welded to.
+	if not player:HasAppearanceLoaded() then
+		local loaded = false
+		local connection = player.CharacterAppearanceLoaded:Connect(function()
+			loaded = true
+		end)
+		local deadline = os.clock() + 6
+		while not loaded and os.clock() < deadline and character.Parent do
+			task.wait(0.1)
+		end
+		connection:Disconnect()
+	end
+	if character.Parent and player.Character == character then
+		applyHero(player, character)
+	end
+end
+
+function PlayerService.selectHero(player: Player, heroName: string)
+	if not Heroes[heroName] then
+		return
+	end
+	player:SetAttribute("Hero", heroName)
+	local character = player.Character
+	if character and Util.isAlive(character) and not PlayerService.isDowned(player) then
+		applyHero(player, character)
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Damage, downed and revive
+
+function PlayerService.knockback(player: Player, velocity: Vector3)
+	Remotes.get("Knockback"):FireClient(player, velocity)
+end
+
+function PlayerService.heal(player: Player, amount: number)
+	local character = player.Character
+	local humanoid = Util.getHumanoid(character)
+	if humanoid and humanoid.Health > 0 and not PlayerService.isDowned(player) then
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+	end
+end
+
+function PlayerService.setGuard(player: Player, duration: number, reduction: number)
+	local state = states[player]
+	if state then
+		state.GuardUntil = now() + duration
+		state.GuardReduction = reduction
+		player:SetAttribute("GuardUntil", state.GuardUntil)
+	end
+end
+
+function PlayerService.isGuarding(player: Player): boolean
+	local state = states[player]
+	return state ~= nil and now() < state.GuardUntil
+end
+
+function PlayerService.setInvulnerable(player: Player, duration: number)
+	local state = states[player]
+	if state then
+		state.InvulnerableUntil = math.max(state.InvulnerableUntil, now() + duration)
+	end
+end
+
+local function clearAnimState(character: Model?, name: string)
+	if character and character:GetAttribute("AnimState") == name then
+		character:SetAttribute("AnimState", nil)
+	end
+end
+
+function PlayerService.revive(player: Player, reviver: Player?)
+	local state = states[player]
+	local character = player.Character
+	local humanoid = Util.getHumanoid(character)
+	if not (state and character and humanoid) or not PlayerService.isDowned(player) then
+		return
+	end
+	state.DownedToken += 1
+	player:SetAttribute("Downed", false)
+	player:SetAttribute("DownedUntil", nil)
+	character:SetAttribute("Downed", nil)
+	clearAnimState(character, "Downed")
+	local prompt = character:FindFirstChild("RevivePrompt", true)
+	if prompt then
+		prompt:Destroy()
+	end
+	local hero = PlayerService.heroOf(player)
+	humanoid.WalkSpeed = if hero then hero.WalkSpeed else 16
+	humanoid.JumpPower = 50
+	humanoid.Health = humanoid.MaxHealth * Config.ReviveHealthFraction
+	PlayerService.setInvulnerable(player, 1.5)
+	if reviver then
+		clearAnimState(reviver.Character, "Revive")
+		GameState.notifyAll(string.format("%s revived %s", reviver.DisplayName, player.DisplayName), Color3.fromRGB(120, 255, 140), 2.5)
+		PlayerService.addCoins(reviver, 15)
+	end
+end
+
+local function enterDowned(player: Player, character: Model, humanoid: Humanoid)
+	local state = states[player]
+	if not state then
+		return
+	end
+	state.DownedToken += 1
+	local token = state.DownedToken
+	humanoid.Health = 1
+	humanoid.WalkSpeed = Config.DownedCrawlSpeed
+	humanoid.UseJumpPower = true
+	humanoid.JumpPower = 0
+	player:SetAttribute("Downed", true)
+	player:SetAttribute("DownedUntil", now() + Config.DownedDuration)
+	character:SetAttribute("Downed", true)
+	character:SetAttribute("AnimState", "Downed")
+	ctx.Combat.cancel(player)
+	GameState.notifyAll(player.DisplayName .. " is down! Hold G next to them to revive.", Color3.fromRGB(255, 120, 90), 3)
+
+	local root = Util.getRoot(character)
+	if root then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "RevivePrompt"
+		prompt.ActionText = "Revive"
+		prompt.ObjectText = player.DisplayName
+		prompt.HoldDuration = Config.ReviveHoldDuration
+		prompt.KeyboardKeyCode = Enum.KeyCode.G
+		prompt.GamepadKeyCode = Enum.KeyCode.DPadUp
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt:SetAttribute("RevivePlayer", player.UserId)
+		prompt.PromptButtonHoldBegan:Connect(function(reviver)
+			if reviver ~= player and PlayerService.isActive(reviver) and reviver.Character then
+				reviver.Character:SetAttribute("AnimState", "Revive")
+			end
+		end)
+		prompt.PromptButtonHoldEnded:Connect(function(reviver)
+			clearAnimState(reviver.Character, "Revive")
+		end)
+		prompt.Triggered:Connect(function(reviver)
+			if reviver ~= player and PlayerService.isActive(reviver) then
+				PlayerService.revive(player, reviver)
+			end
+		end)
+		prompt.Parent = root
+	end
+
+	task.delay(Config.DownedDuration, function()
+		if state.DownedToken == token and PlayerService.isDowned(player) and humanoid.Parent then
+			humanoid.Health = 0
+		end
+	end)
+end
+
+-- Damage from zombies. Returns the damage actually taken.
+function PlayerService.damage(player: Player, amount: number): number
+	local state = states[player]
+	local character = player.Character
+	local humanoid = Util.getHumanoid(character)
+	if not (state and character and humanoid) or humanoid.Health <= 0 or PlayerService.isDowned(player) then
+		return 0
+	end
+	local t = now()
+	if t < state.InvulnerableUntil or character:FindFirstChildOfClass("ForceField") then
+		return 0
+	end
+	if t < state.GuardUntil then
+		amount *= 1 - state.GuardReduction
+	end
+	amount = math.max(1, math.floor(amount + 0.5))
+	if humanoid.Health - amount <= 0 then
+		enterDowned(player, character, humanoid)
+	else
+		humanoid.Health -= amount
+	end
+	local root = Util.getRoot(character)
+	if root then
+		GameState.fx("PlayerHit", { Position = root.Position, Amount = amount })
+	end
+	return amount
+end
+
+---------------------------------------------------------------------------------------------------
+
+function PlayerService.resetForMatch()
+	for _, player in Players:GetPlayers() do
+		local state = states[player]
+		if state then
+			state.Kills = 0
+			state.Damage = 0
+		end
+		player:SetAttribute("Coins", Config.StartingCoins)
+		setLeaderstat(player, "Coins", Config.StartingCoins)
+		setLeaderstat(player, "Kills", 0)
+		player:SetAttribute("Ready", false)
+		if not PlayerService.heroOf(player) then
+			player:SetAttribute("Hero", Heroes.Order[1])
+		end
+		task.spawn(function()
+			player:LoadCharacterAsync()
+		end)
+	end
+end
+
+function PlayerService.setVictoryPose(player: Player)
+	local character = player.Character
+	if character and Util.isAlive(character) then
+		character:SetAttribute("AnimState", "Victory")
+	end
+end
+
+function PlayerService.stats(): { { Name: string, Kills: number, Damage: number } }
+	local list = {}
+	for player, state in states do
+		table.insert(list, { Name = player.DisplayName, Kills = state.Kills, Damage = math.floor(state.Damage) })
+	end
+	table.sort(list, function(a, b)
+		return a.Kills > b.Kills
+	end)
+	return list
+end
+
+function PlayerService.init(context)
+	ctx = context
+
+	local function onPlayerAdded(player: Player)
+		states[player] = { Kills = 0, DownedToken = 0, InvulnerableUntil = 0, GuardUntil = 0, GuardReduction = 0, Damage = 0 }
+		player:SetAttribute("Hero", "")
+		player:SetAttribute("Ready", false)
+		player:SetAttribute("Coins", if GameState.get("Phase") == "Lobby" then 0 else Config.StartingCoins)
+		local stats = Instance.new("Folder")
+		stats.Name = "leaderstats"
+		for _, name in { "Kills", "Coins" } do
+			local value = Instance.new("IntValue")
+			value.Name = name
+			value.Parent = stats
+		end
+		stats.Parent = player
+		setLeaderstat(player, "Coins", player:GetAttribute("Coins"))
+		player.CharacterAdded:Connect(function(character)
+			onCharacterAdded(player, character)
+		end)
+		if player.Character then
+			task.spawn(onCharacterAdded, player, player.Character)
+		end
+	end
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		states[player] = nil
+	end)
+
+	Remotes.get("SelectHero").OnServerEvent:Connect(function(player, heroName)
+		if typeof(heroName) ~= "string" or not Heroes[heroName] then
+			return
+		end
+		local phase = GameState.get("Phase")
+		local current = player:GetAttribute("Hero")
+		local character = player.Character
+		local canSwap = phase == "Lobby" or phase == "Prep" or current == "" or not Util.isAlive(character)
+		if canSwap and not PlayerService.isDowned(player) then
+			PlayerService.selectHero(player, heroName)
+		end
+	end)
+
+	Remotes.get("SetReady").OnServerEvent:Connect(function(player, ready)
+		if typeof(ready) ~= "boolean" then
+			return
+		end
+		if ready and not PlayerService.heroOf(player) then
+			PlayerService.selectHero(player, Heroes.Order[1])
+		end
+		player:SetAttribute("Ready", ready)
+	end)
+end
+
+return PlayerService
