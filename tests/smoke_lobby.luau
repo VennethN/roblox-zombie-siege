@@ -35,7 +35,29 @@ check(report.squads == 3, "expected 3 squads, found " .. tostring(report.squads)
 if squads then
 	local first = squads:GetChildren()[1]
 	report.squadAttributes = first and first:GetAttributes() or {}
+	for _, squad in squads:GetChildren() do
+		check(squad:GetAttribute("Stage") == "Random", squad.Name .. " should start on the Random stage")
+		check(squad:GetAttribute("Difficulty") == "Normal", squad.Name .. " should start on Normal difficulty")
+	end
 end
+for _, pad in map.Pads do
+	check(pad.Info ~= nil and pad.Info.Text ~= "", "pad " .. pad.Name .. " has no stage/difficulty line")
+end
+
+-- The stage and difficulty the host picks travel in the launch data and are checked on the way in.
+local MatchLaunch = require(ReplicatedStorage.Shared.MatchLaunch)
+local launch = MatchLaunch.decode(MatchLaunch.encode({
+	SquadId = "test",
+	HostUserId = 1,
+	Members = { 1 },
+	Heroes = {},
+	FillBots = true,
+	Stage = "Dockyard",
+	Difficulty = "Hard",
+}))
+check(launch ~= nil and launch.Stage == "Dockyard" and launch.Difficulty == "Hard", "launch data lost the stage or difficulty")
+local forged = MatchLaunch.decode({ Kind = MatchLaunch.KIND, Version = MatchLaunch.VERSION, Members = { 1 }, Stage = "../Bootstrap", Difficulty = "Impossible" })
+check(forged ~= nil and forged.Stage == nil and forged.Difficulty == nil, "launch data accepted an unknown stage or difficulty")
 
 local statues = {}
 for _, inst in workspace:GetDescendants() do

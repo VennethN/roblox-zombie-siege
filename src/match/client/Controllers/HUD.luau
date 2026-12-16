@@ -523,12 +523,16 @@ local function phaseText(phase: string?, wave: number, total: number, remaining:
 	local timer = if endsAt > 0 then Util.formatTime(endsAt - ClientState.serverNow()) else ""
 	local boss = GameState:GetAttribute("BossWave") == true
 	if phase == "Loading" then
-		return "BOOTING DEFENCES", "Building the outpost…"
+		return "BOOTING DEFENCES", "Building the battlefield…"
 	elseif phase == "Waiting" then
 		local bots = if GameState:GetAttribute("FillBots") then "bots fill empty slots" else "no bots"
 		local difficulty = GameState:GetAttribute("Difficulty")
 		if typeof(difficulty) == "string" then
 			bots ..= " · " .. difficulty
+		end
+		local stage = GameState:GetAttribute("Stage")
+		if typeof(stage) == "string" then
+			bots = stage .. " · " .. bots
 		end
 		if GameState:GetAttribute("Standalone") then
 			return "STANDBY", "Pick a hero · the host starts the mission · " .. bots
@@ -540,6 +544,10 @@ local function phaseText(phase: string?, wave: number, total: number, remaining:
 		local sub = if LocalPlayer:GetAttribute("CardPending") then "Pick an upgrade card" else "Fortify: hire defenders on the glowing pads (G) · Ready to skip"
 		if typeof(difficulty) == "string" then
 			sub = string.upper(difficulty) .. " · " .. sub
+		end
+		local stage = GameState:GetAttribute("Stage")
+		if typeof(stage) == "string" then
+			sub = string.upper(stage) .. " · " .. sub
 		end
 		return title, sub
 	elseif phase == "Wave" then

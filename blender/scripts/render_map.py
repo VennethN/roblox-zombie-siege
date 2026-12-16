@@ -72,7 +72,19 @@ def make_mesh(shape):
         # Roblox cylinders run along X.
         obj.data.transform(Matrix.Rotation(math.radians(90), 4, "Y"))
     elif shape == "Wedge":
-        bpy.ops.mesh.primitive_cube_add(size=1)
+        # Roblox wedge: full height at its back (+Z), sloping down to its front (-Z). Vertices are in
+        # Blender local axes, where Roblox local (x, y, z) is (x, -z, y).
+        mesh = bpy.data.meshes.new("wedge")
+        verts = [
+            (-0.5, -0.5, -0.5), (0.5, -0.5, -0.5), (0.5, 0.5, -0.5), (-0.5, 0.5, -0.5),  # bottom
+            (-0.5, -0.5, 0.5), (0.5, -0.5, 0.5),  # top edge at Roblox +Z (Blender -Y)
+        ]
+        faces = [(0, 3, 2, 1), (0, 1, 5, 4), (3, 4, 5, 2), (0, 4, 3), (1, 2, 5)]
+        mesh.from_pydata(verts, [], faces)
+        mesh.update()
+        obj = bpy.data.objects.new("wedge", mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        return obj
     else:
         bpy.ops.mesh.primitive_cube_add(size=1)
     return bpy.context.active_object

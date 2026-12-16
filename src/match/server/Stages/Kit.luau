@@ -25,9 +25,11 @@ export type Map = {
 	openSouthGate: () -> (),
 	closeSouthGate: () -> (),
 	Lighting: { Start: StageLighting.Preset, End: StageLighting.Preset },
-	-- Optional, per stage: where bots stand guard (one per lane entry) and where the ammo crates go.
+	-- Optional, per stage: where bots stand guard (one per lane entry), where the ammo crates go, and
+	-- waypoints from the middle of the base through the extraction gate to the landing zone.
 	BotPosts: { Vector3 }?,
 	ResupplyPositions: { Vector3 }?,
+	ExtractionRoute: { Vector3 }?,
 	StageId: string?,
 	DisplayName: string?,
 }
@@ -196,8 +198,12 @@ function Kit.laneDistance(p: Vector3, lanes: { Lane }): number
 end
 
 -- A flat strip on the ground between two points (a dirt trail, a road marking). `y` is the ground level.
+-- Strips overlap where a trail bends, so each sits a little higher than the last to keep them from
+-- flickering through each other.
+local trailCount = 0
 function Kit.trail(parent: Instance, a: Vector3, b: Vector3, width: number, color: Color3?, material: Enum.Material?, y: number?): Part
-	local level = (y or 0) + 0.05
+	trailCount += 1
+	local level = (y or 0) + 0.05 + (trailCount % 4) * 0.03
 	local mid = (a + b) / 2
 	local length = (Vector3.new(b.X, 0, b.Z) - Vector3.new(a.X, 0, a.Z)).Magnitude
 	return Kit.deco(parent, {

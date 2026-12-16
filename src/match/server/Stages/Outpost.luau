@@ -407,6 +407,7 @@ function Outpost.build(): Kit.Map
 		closeSouthGate = closeSouthGate,
 		BotPosts = { Vector3.new(0, 0, -48), Vector3.new(48, 0, 0), Vector3.new(-48, 0, 0) },
 		ResupplyPositions = { Vector3.new(-12, 0, 30), Vector3.new(12, 0, 30) },
+		ExtractionRoute = { Vector3.new(0, 0, 40), Vector3.new(0, 0, 80), landingZone },
 	}
 end
 

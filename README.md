@@ -13,7 +13,7 @@ The experience has two places, built from this repository with [Rojo](https://ro
 
 | Place | Project | Code | What happens there |
 | --- | --- | --- | --- |
-| Lobby (start place) | `lobby.project.json` | `src/lobby/` | Pick a hero, step on a squad pad, choose whether bots fill empty slots, get teleported to a match. |
+| Lobby (start place) | `lobby.project.json` | `src/lobby/` | Pick a hero, then Quick Deploy (or step on a squad pad with friends); the squad host picks the stage, difficulty and bots; the squad is teleported to a match. |
 | Match | `match.project.json` | `src/match/` | The waves, cards, defenders and extraction; then everyone is sent back to the lobby. |
 
 Both use `src/shared/` (configs, UI helpers, the lobby-to-match hand-off in `MatchLaunch.luau`). The

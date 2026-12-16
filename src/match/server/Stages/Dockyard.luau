@@ -573,8 +573,26 @@ function Dockyard.build(): Kit.Map
 		Kit.lightPost(port, Vector3.new(if i % 2 == 0 then -24 else 24, 0, z), COLORS.Sodium)
 	end
 
-	-- East: the container maze.
+	-- East: the container maze, with a work lamp slung across each blind corner.
 	buildMaze(port, lanes[2].Points, rng)
+	do
+		local points = lanes[2].Points
+		for i = 2, 7 do
+			local corner, previous = points[i], points[i - 1]
+			local dir = Vector3.new(corner.X - previous.X, 0, corner.Z - previous.Z).Unit
+			local across = Vector3.new(-dir.Z, 0, dir.X)
+			local top = Vector3.new(corner.X, 2 * CH + 0.5, corner.Z)
+			Kit.beam(port, top - across * 13, top + across * 13, 0.5, rgb(60, 60, 64))
+			local lamp = deco(port, {
+				Name = "CornerLamp",
+				Size = Vector3.new(2, 0.5, 1),
+				CFrame = CFrame.lookAt(top - Vector3.new(0, 0.6, 0), top - Vector3.new(0, 0.6, 0) + dir),
+				Color = COLORS.Sodium,
+				Material = Enum.Material.Neon,
+			})
+			Kit.light(lamp, COLORS.Sodium, 34, 1.4)
+		end
+	end
 
 	-- West: the waterfront. Container rows on the landward side, cranes over the lane, the ship moored
 	-- alongside, and walls around the corner where the lane turns into the yard.
@@ -660,6 +678,7 @@ function Dockyard.build(): Kit.Map
 		closeSouthGate = closeSouthGate,
 		BotPosts = { Vector3.new(0, 0, -50), Vector3.new(50, 0, 0), Vector3.new(-50, 0, 30) },
 		ResupplyPositions = { Vector3.new(-14, 0, 34), Vector3.new(14, 0, 34) },
+		ExtractionRoute = { Vector3.new(0, 0, 52), Vector3.new(0, 0, 82), Vector3.new(0, 0, 148), landingZone },
 	}
 end
 

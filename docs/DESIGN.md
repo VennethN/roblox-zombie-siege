@@ -1,14 +1,14 @@
 # Zombie Siege: game design
 
 A co-op horde defence game for 1–4 players. Pick a hero, defend the power core in the middle of a
-walled base through 10 waves of zombies, hire defenders on pads between waves, beat two boss waves,
-then run to the extraction chopper.
+base on one of three stages through 10 waves of zombies, hire defenders on pads between waves, beat
+two boss waves, then run to the extraction chopper.
 
 ## Flow
 
 | Phase | Place | What happens |
 | --- | --- | --- |
-| Lobby | Lobby | Pick a hero. Step on one of three squad pads (up to 4 per squad). The first player on a pad is the host and chooses whether bots fill the empty slots (on by default) and can start early. A 20 s countdown starts with the first player, dropping to 5 s when the squad is full; then the squad is teleported to its own match server. |
+| Lobby | Lobby | Pick a hero, then press QUICK DEPLOY: it puts you in the first squad that has players and room, or else an empty one, and if you're alone with bots on, starts at once. To play with friends, step on one of three squad pads (up to 4 per squad). The first player in a squad is the host: they pick the stage (Random, Outpost, Dockyard or Relay Station) and difficulty (Easy, Normal, Hard, Nightmare), choose whether bots fill the empty slots (on by default) and can start early. A player who isn't in a squad yet can set the stage and difficulty they'd like on the Quick Deploy card; a squad they start takes those. A 20 s countdown starts with the first player, dropping to 5 s when the squad is full; then the squad is teleported to its own match server. |
 | Waiting | Match | Squad members arrive (the match starts when all are in, or after 25 s). If the match place was joined directly (e.g. in Studio), the first player is host and starts the mission. |
 | Prep | Match | 35 s before wave 1, 25 s before the others. Hire defenders, swap heroes (H). Everyone pressing Ready skips the timer. |
 | Card pick | Match | After waves 2, 4, 6 and 8, the prep phase opens with an upgrade card pick (see below). |
@@ -16,6 +16,23 @@ then run to the extraction chopper.
 | Boss waves | Match | Waves 5 and 10 add the Behemoth (wave 10 has two). |
 | Extraction | Match | After wave 10 the south gate opens and a chopper flies in to the landing zone. Be standing on the pad, alive, when the 50 s timer ends. The core no longer matters. |
 | Results | Match | Victory if any player extracted; defeat if the core is destroyed during a wave or nobody reached the pad. Then everyone is teleported back to the lobby. |
+
+## Stages
+
+Every stage has the core in the middle of a base, three lanes in, eight defence pads (two at each
+entrance, two by the core), a player spawn, two ammo crates and an extraction gate leading to the
+landing zone. The match server builds the stage the host picked once the squad's first player arrives
+(it waits up to 20 s, then picks at random). Each stage lights itself from dusk to night as the waves go
+on.
+
+| Stage | Look | How it plays |
+| --- | --- | --- |
+| Outpost | A walled sci-fi outpost in an alien jungle. | Three open lanes of about the same length meet the north, east and west gates. |
+| Dockyard | A rainy cargo port at night, a floodlit container yard round the core. | North: a long, straight, open road (long sight lines). East: a tight maze of container stacks (blind corners, longest walk). West: the waterfront under the quay cranes. The chopper lands at the end of the pier. |
+| Relay Station | A snowbound mountain comms station on a walled plateau. | North: a winding canyon, then a steep ramp. East: over a long bridge across the frozen gorge (a choke point). West: a switchback climbing the plateau's flank. The chopper lands on the ridge to the south. |
+
+`tests/check_stage_paths.luau` walks every lane of every stage on a real server the way the zombies
+do and checks the pads, spawn, crates and landing zone are clear.
 
 ## Bots
 
@@ -94,7 +111,8 @@ Hire on the 8 glowing pads (2 inside each gate, 2 beside the core) with coins fr
 | `src/shared/Config/` | ReplicatedStorage.Shared.Config | All tuning: heroes, zombies, waves, defenders, match timings. |
 | `src/shared/AnimLibrary.luau` | ReplicatedStorage.Shared | Chooses uploaded animation or Blender keyframe data. |
 | `src/shared/Generated/` | ReplicatedStorage.Shared.Generated | `AssetIds` (written by the upload tool), `AnimationData` (written by the Blender exporter). |
-| `src/match/server/Systems/` | ServerScriptService.Server.Systems (match) | Map, assets, players, combat, bots, cards and stats, zombies, defenders, core, match loop. |
+| `src/match/server/Systems/` | ServerScriptService.Server.Systems (match) | Map (MapBuilder picks the stage), assets, players, combat, bots, cards and stats, zombies, defenders, core, match loop. |
+| `src/match/server/Stages/` | ServerScriptService.Server.Stages (match) | One module per stage (`Outpost`, `Dockyard`, `RelayStation`) and the shared building blocks (`Kit`). The list shown in the lobby is `src/shared/Config/Stages.luau`. |
 | `src/match/client/Controllers/` | StarterPlayerScripts.Client.Controllers (match) | Animation, effects, camera, input, HUD, hero menu, hire menu, card picker. |
 | `src/lobby/` | the lobby place | Lobby map, squads and teleport, hero statues, lobby UI. |
 | `src/shared/UI/` | ReplicatedStorage.Shared.UI | UI helpers and hero cards used by both places. |

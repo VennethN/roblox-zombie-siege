@@ -1,11 +1,15 @@
--- Dumps the built match map (parts, lights, lighting) for an offline render.
-local ctx = require(game.ServerScriptService.Server.Systems.Bootstrap).start({ StartLoop = false })
+-- Dumps the built match map (parts, lights, lighting) for an offline render with
+-- blender/scripts/render_map.py. STAGE picks the stage (an id from Config.Stages); to dump another
+-- stage, change it or substitute the line, e.g.
+--   sed 's/^local STAGE = .*/local STAGE = "Dockyard"/' tests/dump_map.luau > /tmp/dump.luau
+local STAGE = "Outpost"
+local ctx = require(game.ServerScriptService.Server.Systems.Bootstrap).start({ StartLoop = false, Stage = STAGE })
 local Lighting = game:GetService("Lighting")
 local function r(n) return math.floor(n * 100 + 0.5) / 100 end
 local parts = {}
 local lights = {}
 for _, inst in workspace:GetDescendants() do
-	if inst:IsA("BasePart") and inst.Transparency < 0.98 and inst.Name ~= "Boundary" then
+	if inst:IsA("BasePart") and not inst:IsA("Terrain") and inst.Transparency < 0.98 and inst.Name ~= "Boundary" then
 		local cf = inst.CFrame
 		local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
 		local shape = "Block"
@@ -38,4 +42,12 @@ local lighting = {
 	Atmosphere = atmosphere and { Density = atmosphere.Density, Color = { atmosphere.Color.R, atmosphere.Color.G, atmosphere.Color.B }, Decay = { atmosphere.Decay.R, atmosphere.Decay.G, atmosphere.Decay.B }, Haze = atmosphere.Haze, Glare = atmosphere.Glare } or nil,
 }
 local http = game:GetService("HttpService")
-return http:JSONEncode({ parts = parts, lights = lights, lighting = lighting, count = #parts })
+local lanes = {}
+for _, lane in ctx.Map.Lanes do
+	local points = {}
+	for _, point in lane.Points do
+		table.insert(points, { r(point.X), r(point.Y), r(point.Z) })
+	end
+	table.insert(lanes, { name = lane.Name, points = points })
+end
+return http:JSONEncode({ stage = ctx.Map.StageId, parts = parts, lights = lights, lighting = lighting, lanes = lanes, count = #parts })

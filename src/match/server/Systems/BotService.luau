@@ -729,6 +729,37 @@ local function fight(bot: Bot, target: any, t: number)
 	end
 end
 
+-- During extraction, bots walk the stage's route (base → gate → landing zone) instead of
+-- straight at the landing zone through walls. The next waypoint is the end of the route
+-- segment the bot is closest to, so a bot that was knocked aside or respawned rejoins it.
+local function extractionWaypoint(position: Vector3): Vector3
+	local landing: Vector3 = ctx.Map.LandingZone
+	local route = ctx.Map.ExtractionRoute
+	if typeof(route) ~= "table" or #route == 0 then
+		return landing
+	end
+	local points: { Vector3 } = { ctx.Map.CorePosition }
+	for _, point in route do
+		table.insert(points, point)
+	end
+	if Util.flat(points[#points] - landing).Magnitude > 1 then
+		table.insert(points, landing)
+	end
+	local here = Util.flat(position)
+	local best, bestDistance = #points, math.huge
+	for i = 1, #points - 1 do
+		local a, b = Util.flat(points[i]), Util.flat(points[i + 1])
+		local ab = b - a
+		local along = if ab.Magnitude > 0.01 then math.clamp((here - a):Dot(ab) / ab:Dot(ab), 0, 1) else 0
+		local distance = (a + ab * along - here).Magnitude
+		-- On a near-tie (standing on a waypoint) the later segment wins, so bots move on.
+		if distance <= bestDistance + 0.5 then
+			best, bestDistance = i + 1, math.min(distance, bestDistance)
+		end
+	end
+	return points[best]
+end
+
 local function think(bot: Bot, t: number)
 	if not BotService.isActive(bot) then
 		return
@@ -757,7 +788,9 @@ local function think(bot: Bot, t: number)
 			if target and (target.Root.Position - position).Magnitude < 10 then
 				fight(bot, target, t)
 			else
-				moveTo(bot, landing + Vector3.new(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6)))
+				local waypoint = extractionWaypoint(position)
+				local spread = if waypoint == landing then 6 else 1.5
+				moveTo(bot, waypoint + Vector3.new(rng:NextNumber(-spread, spread), 0, rng:NextNumber(-spread, spread)))
 			end
 			return
 		end
