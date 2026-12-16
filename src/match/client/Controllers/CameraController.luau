@@ -117,7 +117,11 @@ function CameraController.init()
 		local character, hero = playingHero()
 		local camera = workspace.CurrentCamera
 		-- Not deployed yet (or dead): slow orbit over the base behind the deploy screen.
-		local deployed = LocalPlayer:GetAttribute("Deployed") == true and character ~= nil
+		-- Downed players, and players whose hero is still being set up, keep the normal
+		-- camera so they can crawl and see what is hitting them.
+		local body = LocalPlayer.Character
+		local bodyHumanoid = body and body:FindFirstChildOfClass("Humanoid")
+		local deployed = LocalPlayer:GetAttribute("Deployed") == true and bodyHumanoid ~= nil and bodyHumanoid.Health > 0
 		if not deployed then
 			local center = ReplicatedStorage:FindFirstChild("GameState") and ReplicatedStorage.GameState:GetAttribute("CorePosition")
 			local focus = if typeof(center) == "Vector3" then center else Vector3.zero
@@ -131,13 +135,10 @@ function CameraController.init()
 			UserInputService.MouseIconEnabled = true
 			wasLocked = false
 			return
-		elseif orbiting then
+		elseif orbiting or camera.CameraSubject ~= bodyHumanoid then
 			orbiting = false
 			camera.CameraType = Enum.CameraType.Custom
-			local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-			if humanoid then
-				camera.CameraSubject = humanoid
-			end
+			camera.CameraSubject = bodyHumanoid
 		end
 		local locked = CameraController.isLocked()
 		local ads = ClientState.ADS and hero ~= nil

@@ -151,6 +151,31 @@ local function applyHero(player: Player, character: Model)
 	ctx.Combat.resetPlayer(player)
 end
 
+local function clearAnimState(character: Model?, name: string)
+	if character and character:GetAttribute("AnimState") == name then
+		character:SetAttribute("AnimState", nil)
+	end
+end
+
+-- Ends the downed state without reviving: on death, and when players are sent back to
+-- the deploy screen. Removes the revive prompt so nobody can revive a corpse.
+function PlayerService.clearDowned(player: Player, character: Model?)
+	local state = states[player]
+	if state then
+		state.DownedToken += 1
+	end
+	player:SetAttribute("Downed", false)
+	player:SetAttribute("DownedUntil", nil)
+	if character then
+		character:SetAttribute("Downed", nil)
+		clearAnimState(character, "Downed")
+		local prompt = character:FindFirstChild("RevivePrompt", true)
+		if prompt then
+			prompt:Destroy()
+		end
+	end
+end
+
 local function onCharacterAdded(player: Player, character: Model)
 	local state = states[player]
 	if state then
@@ -164,6 +189,11 @@ local function onCharacterAdded(player: Player, character: Model)
 		return
 	end
 	humanoid.BreakJointsOnDeath = false
+	humanoid.Died:Connect(function()
+		if player.Character == character then
+			PlayerService.clearDowned(player, character)
+		end
+	end)
 	-- Wait for the avatar to finish loading: packages replace the hands that weapons are welded to.
 	if not player:HasAppearanceLoaded() then
 		local loaded = false
@@ -183,6 +213,11 @@ end
 
 function PlayerService.selectHero(player: Player, heroName: string)
 	if not Heroes[heroName] then
+		return
+	end
+	-- Picking the hero you already are changes nothing (re-applying would refill health,
+	-- ammo and cooldowns for free).
+	if player:GetAttribute("Hero") == heroName then
 		return
 	end
 	player:SetAttribute("Hero", heroName)
@@ -226,18 +261,12 @@ function PlayerService.refreshStats(player: Player)
 	end
 end
 
-local function clearAnimState(character: Model?, name: string)
-	if character and character:GetAttribute("AnimState") == name then
-		character:SetAttribute("AnimState", nil)
-	end
-end
-
 -- `reviverName` names a bot that did the revive; `reviver` is a player who did.
 function PlayerService.revive(player: Player, reviver: Player?, reviverName: string?)
 	local state = states[player]
 	local character = player.Character
 	local humanoid = Util.getHumanoid(character)
-	if not (state and character and humanoid) or not PlayerService.isDowned(player) then
+	if not (state and character and humanoid) or not PlayerService.isDowned(player) or humanoid.Health <= 0 then
 		return
 	end
 	state.DownedToken += 1
@@ -254,7 +283,6 @@ function PlayerService.revive(player: Player, reviver: Player?, reviverName: str
 	humanoid.Health = humanoid.MaxHealth * Config.ReviveHealthFraction
 	ctx.Combat.setInvulnerable(player, 1.5)
 	if reviver then
-		clearAnimState(reviver.Character, "Revive")
 		GameState.notifyAll(string.format("%s revived %s", reviver.DisplayName, player.DisplayName), Color3.fromRGB(120, 255, 140), 2.5)
 		PlayerService.addCoins(reviver, 15)
 	elseif reviverName then
@@ -292,13 +320,24 @@ local function enterDowned(player: Player, character: Model, humanoid: Humanoid)
 		prompt.MaxActivationDistance = 10
 		prompt.RequiresLineOfSight = false
 		prompt:SetAttribute("RevivePlayer", player.UserId)
+		-- Everyone holding the prompt plays the revive animation; all of them stop when the
+		-- prompt goes away (revived by someone else, bled out, or the body was removed).
+		local holders: { [Player]: boolean } = {}
 		prompt.PromptButtonHoldBegan:Connect(function(reviver)
 			if reviver ~= player and PlayerService.isActive(reviver) and reviver.Character then
+				holders[reviver] = true
 				reviver.Character:SetAttribute("AnimState", "Revive")
 			end
 		end)
 		prompt.PromptButtonHoldEnded:Connect(function(reviver)
+			holders[reviver] = nil
 			clearAnimState(reviver.Character, "Revive")
+		end)
+		prompt.Destroying:Connect(function()
+			for reviver in holders do
+				clearAnimState(reviver.Character, "Revive")
+			end
+			table.clear(holders)
 		end)
 		prompt.Triggered:Connect(function(reviver)
 			if reviver ~= player and PlayerService.isActive(reviver) then
@@ -371,7 +410,7 @@ end
 function PlayerService.resetForMatch(heroes: { [string]: string }?)
 	for _, player in Players:GetPlayers() do
 		local fromLobby = heroes and heroes[tostring(player.UserId)]
-		if fromLobby and Heroes[fromLobby] then
+		if fromLobby and Heroes[fromLobby] and not PlayerService.heroOf(player) then
 			player:SetAttribute("Hero", fromLobby)
 		end
 		local state = states[player]

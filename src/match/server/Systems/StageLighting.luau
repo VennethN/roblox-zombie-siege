@@ -162,13 +162,21 @@ function StageLighting.tween(from: Preset, to: Preset, seconds: number)
 	tweenToken += 1
 	local token = tweenToken
 	local started = os.clock()
+	local lastStep = 0
 	local connection: RBXScriptConnection
 	connection = RunService.Heartbeat:Connect(function()
 		if token ~= tweenToken then
 			connection:Disconnect()
 			return
 		end
-		local t = math.clamp((os.clock() - started) / seconds, 0, 1)
+		-- Every property set here is sent to every client, so step about 10 times a second
+		-- rather than every frame; the changes are slow enough that it still looks smooth.
+		local clock = os.clock()
+		local t = math.clamp((clock - started) / seconds, 0, 1)
+		if t < 1 and clock - lastStep < 0.1 then
+			return
+		end
+		lastStep = clock
 		StageLighting.apply(StageLighting.blend(from, to, t))
 		if t >= 1 then
 			connection:Disconnect()

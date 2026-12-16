@@ -255,28 +255,41 @@ function AnimationController.adjustSpeed(model: Model, name: string, speed: numb
 end
 
 -- Freezes a model's animations for a moment (the "hit-stop" that makes melee hits feel heavy).
+-- One swing can hit several zombies in the same frame: later calls only extend the freeze,
+-- so the speeds saved by the first call are the ones restored.
+local hitStops: { [Model]: { Until: number, Tracks: { [AnimationTrack]: number }, Records: { [any]: number } } } = {}
+
 function AnimationController.hitStop(model: Model, duration: number)
 	local state = states[model]
 	if not state then
 		return
 	end
-	local frozen: { [AnimationTrack]: number } = {}
+	local active = hitStops[model]
+	if active then
+		active.Until = math.max(active.Until, os.clock() + duration)
+		return
+	end
+	local stop = { Until = os.clock() + duration, Tracks = {}, Records = {} }
+	hitStops[model] = stop
 	for _, track in state.Tracks do
 		if track.IsPlaying then
-			frozen[track] = track.Speed
+			stop.Tracks[track] = track.Speed
 			track:AdjustSpeed(0.03)
 		end
 	end
-	local records: { [any]: number } = {}
 	for _, record in state.Records do
-		records[record] = record.Speed
+		stop.Records[record] = record.Speed
 		record.Speed *= 0.03
 	end
-	task.delay(duration, function()
-		for track, speed in frozen do
+	task.spawn(function()
+		while os.clock() < stop.Until do
+			task.wait(stop.Until - os.clock())
+		end
+		hitStops[model] = nil
+		for track, speed in stop.Tracks do
 			track:AdjustSpeed(speed)
 		end
-		for record, speed in records do
+		for record, speed in stop.Records do
 			record.Speed = speed
 		end
 	end)

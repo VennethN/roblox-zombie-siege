@@ -20,7 +20,7 @@ end
 
 local Systems = ServerScriptService:WaitForChild("Server"):WaitForChild("Systems")
 local t0 = os.clock()
-local ctx = require(Systems.Bootstrap).start({ StartLoop = false })
+local ctx = require(Systems.Bootstrap).start({ StartLoop = false, Stage = "Outpost" })
 report.startSeconds = math.floor(os.clock() - t0)
 
 local AssetIds = require(ReplicatedStorage.Shared.Generated.AssetIds)

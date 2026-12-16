@@ -86,7 +86,12 @@ function BotService.activeTargets(): { Bot }
 	return list
 end
 
+-- Where bots stand guard between fights; each stage lists its own.
 local function posts(): { Vector3 }
+	local fromMap = ctx.Map and ctx.Map.BotPosts
+	if typeof(fromMap) == "table" and #fromMap > 0 then
+		return fromMap
+	end
 	return { Vector3.new(0, 0, -48), Vector3.new(48, 0, 0), Vector3.new(-48, 0, 0) }
 end
 
@@ -170,6 +175,14 @@ local function spawnBody(bot: Bot)
 	ctx.Combat.resetActor(bot.Actor)
 	humanoid.Died:Connect(function()
 		if bot.Model == model then
+			-- A dead bot is no longer downed, and its body can't be revived.
+			bot.DownedToken += 1
+			bot.Downed = false
+			model:SetAttribute("Downed", nil)
+			local prompt = model:FindFirstChild("RevivePrompt", true)
+			if prompt then
+				prompt:Destroy()
+			end
 			bot.Respawning = true
 			task.delay(1.5, function()
 				model:Destroy()
@@ -313,7 +326,7 @@ end
 
 function BotService.revive(bot: Bot, reviverName: string?)
 	local humanoid = bot.Humanoid
-	if not (bot.Downed and humanoid and bot.Model) then
+	if not (bot.Downed and humanoid and bot.Model) or humanoid.Health <= 0 then
 		return
 	end
 	bot.DownedToken += 1
@@ -342,6 +355,9 @@ local function enterDowned(bot: Bot)
 	end
 	bot.Downed = true
 	bot.DownedToken += 1
+	-- A bot that was mid-revive starts over once it is back up.
+	bot.ReviveTarget = nil
+	bot.ReviveStart = nil
 	local token = bot.DownedToken
 	humanoid.Health = 1
 	Util.setWalkSpeed(humanoid, 0)
@@ -358,21 +374,31 @@ local function enterDowned(bot: Bot)
 	prompt.GamepadKeyCode = Enum.KeyCode.DPadUp
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
+	-- Everyone holding the prompt plays the revive animation until the prompt goes away.
+	local holders: { [Player]: boolean } = {}
+	local function stopReviving(reviver: Player)
+		if reviver.Character and reviver.Character:GetAttribute("AnimState") == "Revive" then
+			reviver.Character:SetAttribute("AnimState", nil)
+		end
+	end
 	prompt.PromptButtonHoldBegan:Connect(function(reviver)
 		if ctx.Players.isActive(reviver) and reviver.Character then
+			holders[reviver] = true
 			reviver.Character:SetAttribute("AnimState", "Revive")
 		end
 	end)
 	prompt.PromptButtonHoldEnded:Connect(function(reviver)
-		if reviver.Character and reviver.Character:GetAttribute("AnimState") == "Revive" then
-			reviver.Character:SetAttribute("AnimState", nil)
+		holders[reviver] = nil
+		stopReviving(reviver)
+	end)
+	prompt.Destroying:Connect(function()
+		for reviver in holders do
+			stopReviving(reviver)
 		end
+		table.clear(holders)
 	end)
 	prompt.Triggered:Connect(function(reviver)
 		if ctx.Players.isActive(reviver) then
-			if reviver.Character and reviver.Character:GetAttribute("AnimState") == "Revive" then
-				reviver.Character:SetAttribute("AnimState", nil)
-			end
 			BotService.revive(bot, reviver.DisplayName)
 		end
 	end)

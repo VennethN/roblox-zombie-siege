@@ -32,14 +32,16 @@ local function canDeploy(player: Player): boolean
 end
 
 function DeployService.deploy(player: Player, heroName: string?)
+	-- Only players on the deploy screen can deploy, so this can't be used to swap class or
+	-- refill mid-fight.
+	if not canDeploy(player) then
+		return
+	end
 	if heroName and Heroes[heroName] and table.find(Heroes.Order, heroName) then
 		ctx.Players.selectHero(player, heroName)
 	end
 	if not ctx.Players.heroOf(player) then
 		ctx.Players.selectHero(player, Heroes.Order[1])
-	end
-	if not canDeploy(player) then
-		return
 	end
 	spawning[player] = true
 	task.spawn(function()
@@ -59,6 +61,7 @@ function DeployService.undeployAll()
 		player:SetAttribute("RespawnAt", 0)
 		player:SetAttribute("Deployed", false)
 		local character = player.Character
+		ctx.Players.clearDowned(player, character)
 		if character then
 			player.Character = nil
 			character:Destroy()

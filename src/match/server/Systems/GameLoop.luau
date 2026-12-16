@@ -211,6 +211,13 @@ local function waiting()
 	launch = MatchLaunch.decode(first:GetJoinData().TeleportData)
 	if launch then
 		local squad = launch :: MatchLaunch.Launch
+		-- Players who joined before the launch data was read get their lobby hero now.
+		for _, player in Players:GetPlayers() do
+			local heroName = squad.Heroes[tostring(player.UserId)]
+			if heroName and Heroes[heroName] and not ctx.Players.heroOf(player) then
+				ctx.Players.selectHero(player, heroName)
+			end
+		end
 		fillBots = squad.FillBots
 		setDifficulty((squad :: any).Difficulty)
 		GameState.set("Standalone", false)
@@ -441,13 +448,14 @@ local function extraction(token: number)
 	end)
 	local deadline = now() + Config.ExtractionDuration
 	local nextSpawn = 0
-	local multiplier = 1 + (Config.TotalWaves - 1) * Config.WaveHealthGrowth
+	-- Extraction zombies follow the difficulty too: tougher and more frequent on harder levels.
+	local multiplier = (1 + (Config.TotalWaves - 1) * Config.WaveHealthGrowth) * difficulty.ZombieHealth
 	while now() < deadline do
 		if token ~= matchToken then
 			return
 		end
 		if os.clock() >= nextSpawn and ctx.Zombies.count() < Config.MaxZombiesAlive then
-			nextSpawn = os.clock() + Config.ExtractionSpawnInterval / math.sqrt(playerCount())
+			nextSpawn = os.clock() + Config.ExtractionSpawnInterval / (math.sqrt(playerCount()) * difficulty.ZombieCount)
 			local typeName = Waves.Extraction[rng:NextInteger(1, #Waves.Extraction)]
 			ctx.Zombies.spawn(typeName, nextLane(), multiplier)
 		end

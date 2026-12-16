@@ -168,7 +168,7 @@ local function explosion(entry: Entry, position: Vector3, hurtsHeroes: boolean)
 				ctx.Bots.knockback(bot, Util.flatUnit(bot.Root.Position - position) * 50 + Vector3.new(0, 30, 0))
 			end
 		end
-		for _, defender in ctx.Defenders.all() do
+		for _, defender in table.clone((ctx.Defenders.all())) do
 			if (defender.Root.Position - position).Magnitude <= cfg.Radius then
 				ctx.Defenders.damage(defender, (cfg.Damage) * ZombieService.DamageMultiplier)
 			end
@@ -193,6 +193,12 @@ local function onDied(entry: Entry)
 	end
 	entry.Dead = true
 	remove(entry)
+	-- The body lingers while it fades; it must not soak up bullets or the aim ray.
+	for _, part in entry.Model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CanQuery = false
+		end
+	end
 	local position = entry.Root.Position
 	local killer = entry.LastAttacker
 	local killerPlayer: Player? = killer and killer.Player
@@ -282,7 +288,8 @@ function ZombieService.spawn(typeName: string, laneIndex: number, healthMultipli
 	nextId += 1
 	-- A point on a ring around the core, on the side the lane arrives from.
 	local arrival = lane.Points[#lane.Points]
-	local angle = math.atan2(arrival.Z, arrival.X) + rng:NextNumber(-0.9, 0.9)
+	local toArrival = arrival - ctx.Core.position()
+	local angle = math.atan2(toArrival.Z, toArrival.X) + rng:NextNumber(-0.9, 0.9)
 	local coreRadius = Config.CoreAttackRadius - 2.5
 	local entry: Entry = {
 		Id = nextId,
@@ -495,6 +502,10 @@ local function meleeAttack(entry: Entry, targetPosition: Vector3)
 		if not position or Util.flat(position - entry.Root.Position).Magnitude > cfg.AttackRange + radius + 2.5 then
 			return
 		end
+		-- Zombies can't claw someone standing on a wall or roof above them.
+		if math.abs(position.Y - entry.Root.Position.Y) > 7 * (cfg.Scale or 1) then
+			return
+		end
 		if kind == "Player" then
 			ctx.Players.damage(target, (cfg.Damage) * ZombieService.DamageMultiplier)
 			if cfg.Knockback then
@@ -540,7 +551,7 @@ local function bossSlam(entry: Entry)
 				ctx.Bots.knockback(bot, Util.flatUnit(offset) * slam.Knockback + Vector3.new(0, 45, 0))
 			end
 		end
-		for _, defender in ctx.Defenders.all() do
+		for _, defender in table.clone((ctx.Defenders.all())) do
 			if Util.flat(defender.Root.Position - center).Magnitude <= slam.Radius then
 				ctx.Defenders.damage(defender, (slam.Damage) * ZombieService.DamageMultiplier)
 			end
@@ -602,7 +613,7 @@ local function spit(entry: Entry, targetPosition: Vector3)
 						ctx.Bots.damage(bot, (ranged.Damage) * ZombieService.DamageMultiplier)
 					end
 				end
-				for _, defender in ctx.Defenders.all() do
+				for _, defender in table.clone((ctx.Defenders.all())) do
 					if (defender.Root.Position - position).Magnitude <= ranged.Splash + 1.5 then
 						ctx.Defenders.damage(defender, (ranged.Damage) * ZombieService.DamageMultiplier)
 					end

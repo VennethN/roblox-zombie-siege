@@ -24,6 +24,7 @@ local speedFactor = 0
 local sprintRequested = false
 local sprintAnimPlaying: string? = nil
 local dodgeUntil = 0
+local committedUntil = 0
 local dodgeDirection = Vector3.new(0, 0, -1)
 local flinchUntil = 0
 local slowUntil = 0
@@ -65,6 +66,11 @@ function MovementController.setSprintRequested(requested: boolean)
 	sprintRequested = requested
 end
 
+-- An attack or ability is about to land; like the server, refuse to roll until it does.
+function MovementController.commit(duration: number)
+	committedUntil = math.max(committedUntil, now() + duration)
+end
+
 -- Dodge roll in the direction you're moving (or forward). Returns true if it started.
 function MovementController.dodge(): boolean
 	local character, humanoid, root = heroState()
@@ -72,7 +78,7 @@ function MovementController.dodge(): boolean
 		return false
 	end
 	local t = now()
-	if t < dodgeUntil or (LocalPlayer:GetAttribute("Stamina") or 0) <= 0 then
+	if t < dodgeUntil or t < committedUntil or (LocalPlayer:GetAttribute("Stamina") or 0) <= 0 then
 		return false
 	end
 	local direction = flat(humanoid.MoveDirection)

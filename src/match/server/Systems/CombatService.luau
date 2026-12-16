@@ -33,7 +33,11 @@ type CState = {
 	LastShot: number,
 	FireRight: boolean,
 	BusyUntil: number,
+	CommitUntil: number,
 	SpinUntil: number,
+	ComboIndex: number,
+	LastSwing: number,
+	ShotCredit: number,
 	ReloadToken: number,
 	OverdriveUntil: number,
 	OverdriveMultiplier: number,
@@ -58,6 +62,12 @@ local function now(): number
 	return GameState.now()
 end
 
+-- Marks an attack or ability whose cost is paid and whose hit lands after `delay`; dodging
+-- can't cancel it before then.
+local function commitUntil(state: CState, delay: number)
+	state.CommitUntil = math.max(state.CommitUntil, now() + delay)
+end
+
 local function getState(key: any): CState
 	local state = states[key]
 	if not state then
@@ -67,7 +77,11 @@ local function getState(key: any): CState
 			LastShot = 0,
 			FireRight = false,
 			BusyUntil = 0,
+			CommitUntil = 0,
 			SpinUntil = 0,
+			ComboIndex = 0,
+			LastSwing = 0,
+			ShotCredit = 0,
 			ReloadToken = 0,
 			OverdriveUntil = 0,
 			OverdriveMultiplier = 1,
@@ -474,17 +488,23 @@ function CombatService.primary(actor: Actor, aimPoint: Vector3, comboIndex: numb
 		if t < state.NextPrimary - 0.12 then
 			return false
 		end
-		local index = 1
-		if typeof(comboIndex) == "number" and comboIndex == math.floor(comboIndex) and comboIndex >= 1 and comboIndex <= #primary.Combo then
-			index = comboIndex
+		-- The server keeps the combo: the next step only follows a swing inside the combo
+		-- window. The client's step is accepted only when it is that step or a fresh start.
+		local expected = if t - state.LastSwing <= primary.ComboReset + 0.3 then state.ComboIndex % #primary.Combo + 1 else 1
+		local index = expected
+		if comboIndex == 1 then
+			index = 1
 		end
 		local step = primary.Combo[index]
 		if not CombatService.spendStamina(actor, step.Stamina or Config.Stamina.LightAttackCost) then
 			return false
 		end
 		state.Sprinting = false
+		state.ComboIndex = index
+		state.LastSwing = t
 		state.NextPrimary = t + step.Recover / stat(actor, "AttackSpeed")
 		local token = state.Token
+		commitUntil(state, step.Impact)
 		if not actor.Player then
 			GameState.playAnim(character, step.Anim, 1)
 		end
@@ -505,7 +525,11 @@ function CombatService.primary(actor: Actor, aimPoint: Vector3, comboIndex: numb
 		end
 		local overdrive = t < state.OverdriveUntil
 		local rate = primary.FireRate * stat(actor, "AttackSpeed") * (if overdrive then state.OverdriveMultiplier else 1)
-		if t - state.LastShot < (1 / rate) * 0.7 then
+		-- Shot credit builds up with time and each shot spends one interval, so network
+		-- jitter can bunch two shots together but the average rate never beats the gun's.
+		local interval = 1 / rate
+		local credit = math.min(state.ShotCredit + (t - state.LastShot), interval * 2)
+		if credit < interval * 0.9 then
 			return false
 		end
 		if getAttr(actor, "Reloading") and not overdrive then
@@ -521,6 +545,7 @@ function CombatService.primary(actor: Actor, aimPoint: Vector3, comboIndex: numb
 			setAttr(actor, "Ammo", ammo)
 		end
 		state.LastShot = t
+		state.ShotCredit = credit - interval
 		state.FireRight = not state.FireRight
 		if not actor.Player then
 			GameState.playAnim(character, if state.FireRight then primary.FireAnims[1] else primary.FireAnims[2], 1)
@@ -530,8 +555,11 @@ function CombatService.primary(actor: Actor, aimPoint: Vector3, comboIndex: numb
 		if direction.Magnitude < 1 then
 			direction = root.CFrame.LookVector
 		end
-		local ads = options ~= nil and options.Ads == true
-		local moving = options ~= nil and options.Moving == true
+		-- Movement is checked on the server too: a fast-moving player is never steady, and
+		-- nobody sprints while aiming down sights.
+		local flatSpeed = Util.flat(root.AssemblyLinearVelocity).Magnitude
+		local ads = options ~= nil and options.Ads == true and flatSpeed <= (hero.WalkSpeed or 16) * 1.15
+		local moving = (options ~= nil and options.Moving == true) or flatSpeed > 4
 		local spreadDegrees = if ads then (primary.AdsSpread or primary.Spread or 0.5) else (primary.HipSpread or primary.Spread or 2)
 		if moving and not ads then
 			spreadDegrees += primary.MoveSpread or 0
@@ -576,6 +604,7 @@ local ABILITIES: { [string]: (Actor, CState, any, any, Vector3) -> () } = {}
 ABILITIES.Slam = function(actor, state, _hero, ability, _aim)
 	state.BusyUntil = now() + ability.Lock
 	local token = state.Token
+	commitUntil(state, ability.Impact)
 	task.delay(ability.Impact, function()
 		local root = Util.getRoot(actor.character())
 		if state.Token ~= token or not root or not actor.isActive() then
@@ -628,6 +657,7 @@ end
 ABILITIES.Grenade = function(actor, state, _hero, ability, aim)
 	state.BusyUntil = now() + ability.Lock
 	local token = state.Token
+	commitUntil(state, ability.Release)
 	task.delay(ability.Release, function()
 		local character = actor.character()
 		local root = Util.getRoot(character)
@@ -674,7 +704,9 @@ end
 ABILITIES.Stim = function(actor, state, _hero, ability, _aim)
 	state.BusyUntil = now() + (ability.Lock or 0.5)
 	local token = state.Token
-	task.delay(0.3, function()
+	local impact = ability.Impact or 0.3
+	commitUntil(state, impact)
+	task.delay(impact, function()
 		local humanoid = Util.getHumanoid(actor.character())
 		if state.Token ~= token or not humanoid or not actor.isActive() then
 			return
@@ -715,6 +747,7 @@ end
 ABILITIES.AxeThrow = function(actor, state, _hero, ability, aim)
 	state.BusyUntil = now() + ability.Lock
 	local token = state.Token
+	commitUntil(state, ability.Release)
 	task.delay(ability.Release, function()
 		local character = actor.character()
 		local root = Util.getRoot(character)
@@ -800,6 +833,7 @@ function CombatService.heavy(actor: Actor): boolean
 		GameState.playAnim(character, heavy.Anim, 1)
 	end
 	local token = state.Token
+	commitUntil(state, heavy.Impact)
 	task.delay(heavy.Impact, function()
 		if state.Token ~= token or not actor.isActive() then
 			return
@@ -822,8 +856,9 @@ function CombatService.dodge(actor: Actor): boolean
 	end
 	local state = stateOf(actor)
 	local t = now()
-	-- A roll may cancel the tail end of an attack, like in Dark Souls.
-	if t < state.BusyUntil - 0.25 or t < state.SpinUntil then
+	-- A roll may cancel the tail end of an attack, like in Dark Souls, but not an attack or
+	-- ability that is about to land: its cost is already paid.
+	if t < state.BusyUntil - 0.25 or t < state.SpinUntil or t < state.CommitUntil then
 		return false
 	end
 	if not CombatService.spendStamina(actor, Config.Stamina.DodgeCost) then

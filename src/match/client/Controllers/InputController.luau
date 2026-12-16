@@ -145,7 +145,9 @@ local function fireGun(hero: any)
 				lastShot = t
 			end
 			triggerReleased = false
-			Remotes.get("Reload"):FireServer()
+			if (LocalPlayer:GetAttribute("ReserveAmmo") or 1) > 0 then
+				Remotes.get("Reload"):FireServer()
+			end
 			return
 		end
 	end
@@ -199,6 +201,7 @@ local function swingMelee(hero: any)
 	MovementController.slowFor(recover * 0.85)
 	AnimationController.playOwn(step.Anim, { FadeTime = 0.05 })
 	Remotes.get("Primary"):FireServer(aim, comboIndex)
+	MovementController.commit(step.Impact)
 	task.delay(step.Impact * 0.8, function()
 		local character = LocalPlayer.Character
 		local hand = character and character:FindFirstChild("RightHand")
@@ -241,6 +244,7 @@ local function tryHeavy()
 	MovementController.slowFor(recover, 0.15)
 	AnimationController.playOwn(heavy.Anim, { FadeTime = 0.05 })
 	Remotes.get("Heavy"):FireServer()
+	MovementController.commit(heavy.Impact)
 	task.delay(heavy.Impact * 0.75, function()
 		-- The heavy swing uses the hero's swing sound, pitched down so it feels weightier.
 		local sound = EffectsController.playSound(hero.Primary.SwingSound or "Slash", nil, 1.1, 0)
@@ -266,6 +270,7 @@ local function tryAbility(slot: string)
 	local aim = CameraController.aimPoint()
 	CameraController.faceAim(aim)
 	Remotes.get("Ability"):FireServer(slot, aim)
+	MovementController.commit(ability.Impact or ability.Release or 0)
 	setAds(false)
 	local kind = ability.Kind
 	if kind == "Spin" then
@@ -349,8 +354,14 @@ function InputController.init()
 			triggerReleased = true
 		end
 	end)
+	-- Analog triggers send Change events while held, so only a real press or release counts.
+	local secondaryHeld = false
 	bindAction("ZSSecondary", { Enum.KeyCode.ButtonL2 }, "Aim", UDim2.new(1, -200, 1, -60), function(state)
-		secondary(state == Enum.UserInputState.Begin)
+		local held = state == Enum.UserInputState.Begin or state == Enum.UserInputState.Change
+		if held ~= secondaryHeld then
+			secondaryHeld = held
+			secondary(held)
+		end
 	end)
 	bindAction("ZSAbilityQ", { Enum.KeyCode.Q, Enum.KeyCode.ButtonL1 }, "Q", UDim2.new(1, -190, 1, -110), function(state)
 		if state == Enum.UserInputState.Begin then

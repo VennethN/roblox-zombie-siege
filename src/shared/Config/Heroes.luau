@@ -129,6 +129,7 @@ Heroes.Commando = {
 			Heal = 0.35,
 			SpeedBonus = 4,
 			Duration = 4,
+			Impact = 0.3,
 			Lock = 0.5,
 		},
 		F = {
