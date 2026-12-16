@@ -77,6 +77,7 @@ local function tryPrimary()
 			comboIndex = comboIndex % #primary.Combo + 1
 		end
 		local step = primary.Combo[comboIndex]
+		CameraController.faceAim(aim)
 		lastPrimary = t
 		nextPrimary = t + step.Recover / (LocalPlayer:GetAttribute("Stat_AttackSpeed") or 1)
 		AnimationController.playOwn(step.Anim, { FadeTime = 0.05 })
@@ -100,6 +101,7 @@ local function tryPrimary()
 			end
 		end
 		lastShot = t
+		CameraController.faceAim(aim)
 		fireRight = not fireRight
 		AnimationController.playOwn(if fireRight then primary.FireAnims[1] else primary.FireAnims[2], { FadeTime = 0.02 })
 		Remotes.get("Primary"):FireServer(aim, nil)
@@ -152,6 +154,7 @@ local function tryAbility(slot: string)
 		return
 	end
 	local aim = CameraController.aimPoint()
+	CameraController.faceAim(aim)
 	Remotes.get("Ability"):FireServer(slot, aim)
 	local kind = ability.Kind
 	if kind == "Spin" then
@@ -252,6 +255,7 @@ function InputController.init()
 	end)
 
 	RunService.RenderStepped:Connect(function()
+		ClientState.Attacking = firing and canAct()
 		if firing then
 			tryPrimary()
 		end

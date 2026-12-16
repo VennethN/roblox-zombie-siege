@@ -85,7 +85,7 @@ Hire on the 8 glowing pads (2 inside each gate, 2 beside the core) with coins fr
 | Reload | R | X | R button |
 | Hire defender / revive | G | D-pad up | tap the prompt |
 | Hero menu | H | — | HEROES button |
-| Free the mouse | Left Ctrl | — | — |
+| Shift lock on/off (on by default; off frees the mouse and you aim at the cursor) | Shift (or Ctrl) | — | — |
 
 ## Code layout
 

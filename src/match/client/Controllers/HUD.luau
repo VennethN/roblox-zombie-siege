@@ -157,7 +157,7 @@ local function buildCenter()
 		TextStrokeTransparency = 0.4,
 		Visible = false,
 	})
-	helpLabel = UIKit.label(gui, "LMB attack · Q E F abilities · R reload · G interact · H heroes · Ctrl free mouse", {
+	helpLabel = UIKit.label(gui, "LMB attack · Q E F abilities · R reload · G interact · H heroes · Shift shift lock", {
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -16, 1, -12),
 		Size = UDim2.fromOffset(330, 40),
@@ -373,6 +373,13 @@ function HUD.init()
 	buildPlayerPanel()
 	buildAbilities()
 	buildCenter()
+	local lastFree = ClientState.FreeMouse
+	ClientState.Changed.Event:Connect(function()
+		if ClientState.FreeMouse ~= lastFree then
+			lastFree = ClientState.FreeMouse
+			HUD.showBanner(if lastFree then "Shift lock off" else "Shift lock on", UIKit.Colors.Muted, 1.2)
+		end
+	end)
 	Remotes.get("Notify").OnClientEvent:Connect(function(text, color, duration)
 		if typeof(text) == "string" then
 			HUD.showBanner(text, if typeof(color) == "Color3" then color else nil, if typeof(duration) == "number" then duration else nil)

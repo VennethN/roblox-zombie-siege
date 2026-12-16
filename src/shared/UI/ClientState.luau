@@ -2,7 +2,8 @@
 local ClientState = {}
 
 ClientState.MenuOpen = false -- a menu that needs the mouse is open
-ClientState.FreeMouse = false -- the player toggled the mouse free (Left Ctrl)
+ClientState.FreeMouse = false -- the player turned shift lock off (Shift or Ctrl)
+ClientState.Attacking = false -- the attack button is held
 ClientState.Changed = Instance.new("BindableEvent")
 
 local openMenus: { [string]: boolean } = {}
