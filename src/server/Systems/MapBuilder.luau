@@ -580,7 +580,7 @@ function MapBuilder.build(): Map
 	playerSpawn.Neutral = true
 	playerSpawn.Duration = 2
 	playerSpawn.Size = Vector3.new(14, 1, 10)
-	playerSpawn.CFrame = CFrame.new(0, 0.5, 42) * CFrame.Angles(0, math.rad(180), 0)
+	playerSpawn.CFrame = CFrame.new(0, 0.5, 42)
 	playerSpawn.Color = Color3.fromRGB(45, 90, 160)
 	playerSpawn.Material = Enum.Material.SmoothPlastic
 	playerSpawn.TopSurface = Enum.SurfaceType.Smooth
