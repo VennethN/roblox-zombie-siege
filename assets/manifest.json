@@ -1,176 +1,353 @@
 {
-  "Animation": {
-    "Boss_Slam": {
-      "id": 81638575644505,
-      "sha256": "8245dab702a109689a0c288f1d890313f4ecff76e8c9e3a10587ea89c11e7009"
+  "Active": "Group:143713389",
+  "Creators": {
+    "Group:143713389": {
+      "Animation": {
+        "Boss_Slam": {
+          "id": 103666813048236,
+          "sha256": "8245dab702a109689a0c288f1d890313f4ecff76e8c9e3a10587ea89c11e7009"
+        },
+        "Defender_Knight_Hold": {
+          "id": 112492299294917,
+          "sha256": "445441f89f69d08d3c41fac5d40781e57c69226df9146048d5723ddceb83bd06"
+        },
+        "Defender_Knight_Strike": {
+          "id": 111794436022569,
+          "sha256": "cd543c154f3bae1ed1e60e3515c891ee6a3ca3dcaaa35eb0a47a98b35918a822"
+        },
+        "Defender_Medic_Heal": {
+          "id": 120901655148458,
+          "sha256": "404c9f6ee5b3525e1745e0b35e2d05cb585b72ee562c6212cd3b5d92cd44c521"
+        },
+        "Defender_Rifle_Fire": {
+          "id": 73700430604854,
+          "sha256": "dfaeda518b36b26f8d9f86e784770886c08402bb6a561f606521cba3f110f53e"
+        },
+        "Defender_Rifle_Hold": {
+          "id": 134947939930567,
+          "sha256": "e403cdc64f9cd03c6288a9af27275133cfa88ed62fc852f1fe85fd42826abf5a"
+        },
+        "Downed": {
+          "id": 119790327849091,
+          "sha256": "f29ae08f57eda4695be6bdc35b9475529889de71575c14af9baab6846f172ec0"
+        },
+        "Gunslinger_FireL": {
+          "id": 130473550034146,
+          "sha256": "b99fb7cbf35f5556fbc75737f72ce67d71c30f81a6f137ccc57999e681aeadf1"
+        },
+        "Gunslinger_FireR": {
+          "id": 75016399935944,
+          "sha256": "0a84a23fda4c059b194288b5d68803e64caeb93b9dc00c5b40c86999a797cd92"
+        },
+        "Gunslinger_Hold": {
+          "id": 116446500824806,
+          "sha256": "2d7b6a354f5a90f0f07095a1484d701f805c10e399b666ff13a73a8d25f6eab9"
+        },
+        "Gunslinger_Reload": {
+          "id": 104192954094744,
+          "sha256": "b43d1a2b712c76d57e6d2fedf5b02833ba6549e12ac9311895a742378ecac0e0"
+        },
+        "Gunslinger_Roll": {
+          "id": 122280891783347,
+          "sha256": "5c0b5a1dfe940052a10ff627bc4144c7626fe152ac22edc613b543209bde9a68"
+        },
+        "Gunslinger_Throw": {
+          "id": 113505945069317,
+          "sha256": "6cdcb101027c3427e29e9c2b0b4d9cb8e7fe66587949d0f997332f420dd70495"
+        },
+        "Ravager_Chop1": {
+          "id": 71038426337248,
+          "sha256": "9fd3c465d2963fdd5fada04780452c5bcb0eeb276031feeb9b84abcdcfd04708"
+        },
+        "Ravager_Chop2": {
+          "id": 94518375079949,
+          "sha256": "42284fab22565e2c215344521aff979272fcbf64d529550c2c273b618f4e5a23"
+        },
+        "Ravager_Hold": {
+          "id": 107095471991176,
+          "sha256": "98bb44a400af3185938d32bbc96451d0d8c3604d5d05f808b95257f5daa144da"
+        },
+        "Ravager_Rage": {
+          "id": 121847860302810,
+          "sha256": "28a37fac943c2aaa3d0a278614a59ed70fbb6633d0ce2e2ed4b9aa0e7e084ebd"
+        },
+        "Ravager_Throw": {
+          "id": 82926172335208,
+          "sha256": "058699f2fcf45109ae23a590e4e95a83fa772918eab2f88d33440eb272a38db2"
+        },
+        "Ravager_Whirlwind": {
+          "id": 121088925274123,
+          "sha256": "99deadfa6a7d73ee2703347ac9de14e291d80d679423e7cd6007e4a83acf9b5e"
+        },
+        "Revive": {
+          "id": 80403539584348,
+          "sha256": "39bc3d7877d6d1a8843e11763ac85f214bf5f33b075bfcda845c257b0b896ec3"
+        },
+        "Vanguard_Guard": {
+          "id": 119681318718111,
+          "sha256": "c01bf34d0bf22fc734f2696dd561ad914522111a57c61031d2eabbba82dd0ecf"
+        },
+        "Vanguard_Hold": {
+          "id": 76128594444728,
+          "sha256": "d98327520ddbf490fc05dcab5c3734b05cb8950895da15cfdb835f1d0ffeae4f"
+        },
+        "Vanguard_Slam": {
+          "id": 75436615370958,
+          "sha256": "d6bd5fefcbbb8840e9a1b844bdea653a5fb13e9c0efbd97c8c3d7046f2f48cca"
+        },
+        "Vanguard_Spin": {
+          "id": 135692915196938,
+          "sha256": "84a4d490e85ed423066aee2db7da016c850e91b6cbe133ee48005dc2fb8a12c6"
+        },
+        "Vanguard_Swing1": {
+          "id": 77045545097743,
+          "sha256": "53bce00be147a365fb5a16e4b04d6d31b0ef25224fd17ec4f8143ea574b12b5a"
+        },
+        "Vanguard_Swing2": {
+          "id": 102211667042996,
+          "sha256": "06297ab80b106e4d3b0604cbdb289c058425dc2ad113e46dd5a5e387250d7193"
+        },
+        "Vanguard_Swing3": {
+          "id": 127211773415621,
+          "sha256": "c50133d1226fba92982e73b27717d66a252593e81b0fe527c301d293d99b52d2"
+        },
+        "Victory": {
+          "id": 79355366015210,
+          "sha256": "c3f50fd6840c2346999c85559cfb8bc7e4b265ab69bf5e55f42627d21a6ecab8"
+        },
+        "Zombie_Attack": {
+          "id": 133422149587604,
+          "sha256": "d9619d1eef093fce26a435f94c24acb185900a446b6c641737126b311565e029"
+        },
+        "Zombie_Idle": {
+          "id": 86093696543176,
+          "sha256": "c71f7fcd52b20ee9a775c2445dda85f667138aa32de9bd5fea890a7d3c6c7fdd"
+        },
+        "Zombie_Spit": {
+          "id": 90668785583448,
+          "sha256": "4e917c9fec77f32562e1a0bd2c24f8aadb67723e720d45e1556d639d6bf6fc34"
+        },
+        "Zombie_Walk": {
+          "id": 77810252577954,
+          "sha256": "a8a7e8025489731bb9f4a79d90fb51697db015d39e379bec99629d610fae038c"
+        }
+      },
+      "Model": {
+        "BattleAxe": {
+          "id": 111005852053693,
+          "sha256": "66792373858d3a04ce20182d716b8ff5225c6b76b73b7a1c6994f2d3861b3604"
+        },
+        "BusterSword": {
+          "id": 94464469159564,
+          "sha256": "b07c6ab164313d8cc5c579ce21db3696d966336846d4b632a30112aea0ba4ad0"
+        },
+        "Chopper": {
+          "id": 109456175081080,
+          "sha256": "90942598450065d2a2493cf7fbf208e769db2d0095d83f5f9b9f8d9daf88891b"
+        },
+        "Grenade": {
+          "id": 125505601676215,
+          "sha256": "bbed54b6fc80189a687dd34e81a5596709fd4cd916beb14344c7c933e5cbbb1d"
+        },
+        "KnightShield": {
+          "id": 125744514572437,
+          "sha256": "2786a98ff3f79fa5786aadd447b9750715bd96a9fa8756d1c3deebfc2ed08282"
+        },
+        "KnightSword": {
+          "id": 101429298415989,
+          "sha256": "daa2a2b48e47a2fe74f6c286a021b141f4657006aaf7190b6aa1d80ca73c3759"
+        },
+        "Medkit": {
+          "id": 80034643726292,
+          "sha256": "26366d0acf3e5075ab0b4183a4b70d89f4fdf073a9f99b9373bd165061f987cb"
+        },
+        "Pistol": {
+          "id": 88357968403486,
+          "sha256": "3446338ac0a8ddae56fb31f619935e69d6f3fca68fc88acb8b2d688a18afb966"
+        },
+        "PowerCore": {
+          "id": 98020283945147,
+          "sha256": "79474309d02ed7005e3b462231e7481b81f2c4216743d39c57863b940f93a490"
+        },
+        "Rifle": {
+          "id": 105167588911615,
+          "sha256": "0a800694d40cc61604f273bbc1843de4eaa6052633d1a95a30e6396211141131"
+        }
+      }
     },
-    "Defender_Knight_Hold": {
-      "id": 106674522672791,
-      "sha256": "445441f89f69d08d3c41fac5d40781e57c69226df9146048d5723ddceb83bd06"
-    },
-    "Defender_Knight_Strike": {
-      "id": 130311489540939,
-      "sha256": "cd543c154f3bae1ed1e60e3515c891ee6a3ca3dcaaa35eb0a47a98b35918a822"
-    },
-    "Defender_Medic_Heal": {
-      "id": 113545110294285,
-      "sha256": "404c9f6ee5b3525e1745e0b35e2d05cb585b72ee562c6212cd3b5d92cd44c521"
-    },
-    "Defender_Rifle_Fire": {
-      "id": 77776968110260,
-      "sha256": "dfaeda518b36b26f8d9f86e784770886c08402bb6a561f606521cba3f110f53e"
-    },
-    "Defender_Rifle_Hold": {
-      "id": 89061465448157,
-      "sha256": "e403cdc64f9cd03c6288a9af27275133cfa88ed62fc852f1fe85fd42826abf5a"
-    },
-    "Downed": {
-      "id": 98169295341748,
-      "sha256": "f29ae08f57eda4695be6bdc35b9475529889de71575c14af9baab6846f172ec0"
-    },
-    "Gunslinger_FireL": {
-      "id": 113354752932608,
-      "sha256": "b99fb7cbf35f5556fbc75737f72ce67d71c30f81a6f137ccc57999e681aeadf1"
-    },
-    "Gunslinger_FireR": {
-      "id": 132043731401322,
-      "sha256": "0a84a23fda4c059b194288b5d68803e64caeb93b9dc00c5b40c86999a797cd92"
-    },
-    "Gunslinger_Hold": {
-      "id": 84051516343802,
-      "sha256": "2d7b6a354f5a90f0f07095a1484d701f805c10e399b666ff13a73a8d25f6eab9"
-    },
-    "Gunslinger_Reload": {
-      "id": 77547796304109,
-      "sha256": "b43d1a2b712c76d57e6d2fedf5b02833ba6549e12ac9311895a742378ecac0e0"
-    },
-    "Gunslinger_Roll": {
-      "id": 129934485591920,
-      "sha256": "5c0b5a1dfe940052a10ff627bc4144c7626fe152ac22edc613b543209bde9a68"
-    },
-    "Gunslinger_Throw": {
-      "id": 75969657347408,
-      "sha256": "6cdcb101027c3427e29e9c2b0b4d9cb8e7fe66587949d0f997332f420dd70495"
-    },
-    "Ravager_Chop1": {
-      "id": 117104703216340,
-      "sha256": "9fd3c465d2963fdd5fada04780452c5bcb0eeb276031feeb9b84abcdcfd04708"
-    },
-    "Ravager_Chop2": {
-      "id": 106811595267578,
-      "sha256": "42284fab22565e2c215344521aff979272fcbf64d529550c2c273b618f4e5a23"
-    },
-    "Ravager_Hold": {
-      "id": 93549331141322,
-      "sha256": "98bb44a400af3185938d32bbc96451d0d8c3604d5d05f808b95257f5daa144da"
-    },
-    "Ravager_Rage": {
-      "id": 110535111410606,
-      "sha256": "28a37fac943c2aaa3d0a278614a59ed70fbb6633d0ce2e2ed4b9aa0e7e084ebd"
-    },
-    "Ravager_Throw": {
-      "id": 88597403193510,
-      "sha256": "058699f2fcf45109ae23a590e4e95a83fa772918eab2f88d33440eb272a38db2"
-    },
-    "Ravager_Whirlwind": {
-      "id": 103833529537452,
-      "sha256": "99deadfa6a7d73ee2703347ac9de14e291d80d679423e7cd6007e4a83acf9b5e"
-    },
-    "Revive": {
-      "id": 109643074788707,
-      "sha256": "39bc3d7877d6d1a8843e11763ac85f214bf5f33b075bfcda845c257b0b896ec3"
-    },
-    "Vanguard_Guard": {
-      "id": 135442097845470,
-      "sha256": "c01bf34d0bf22fc734f2696dd561ad914522111a57c61031d2eabbba82dd0ecf"
-    },
-    "Vanguard_Hold": {
-      "id": 117983176652292,
-      "sha256": "d98327520ddbf490fc05dcab5c3734b05cb8950895da15cfdb835f1d0ffeae4f"
-    },
-    "Vanguard_Slam": {
-      "id": 140043288505137,
-      "sha256": "d6bd5fefcbbb8840e9a1b844bdea653a5fb13e9c0efbd97c8c3d7046f2f48cca"
-    },
-    "Vanguard_Spin": {
-      "id": 81710224380791,
-      "sha256": "84a4d490e85ed423066aee2db7da016c850e91b6cbe133ee48005dc2fb8a12c6"
-    },
-    "Vanguard_Swing1": {
-      "id": 100147839101897,
-      "sha256": "53bce00be147a365fb5a16e4b04d6d31b0ef25224fd17ec4f8143ea574b12b5a"
-    },
-    "Vanguard_Swing2": {
-      "id": 97806605890413,
-      "sha256": "06297ab80b106e4d3b0604cbdb289c058425dc2ad113e46dd5a5e387250d7193"
-    },
-    "Vanguard_Swing3": {
-      "id": 100081313494864,
-      "sha256": "c50133d1226fba92982e73b27717d66a252593e81b0fe527c301d293d99b52d2"
-    },
-    "Victory": {
-      "id": 124689032732301,
-      "sha256": "c3f50fd6840c2346999c85559cfb8bc7e4b265ab69bf5e55f42627d21a6ecab8"
-    },
-    "Zombie_Attack": {
-      "id": 81780892018603,
-      "sha256": "d9619d1eef093fce26a435f94c24acb185900a446b6c641737126b311565e029"
-    },
-    "Zombie_Idle": {
-      "id": 126768211921100,
-      "sha256": "c71f7fcd52b20ee9a775c2445dda85f667138aa32de9bd5fea890a7d3c6c7fdd"
-    },
-    "Zombie_Spit": {
-      "id": 77377120329362,
-      "sha256": "4e917c9fec77f32562e1a0bd2c24f8aadb67723e720d45e1556d639d6bf6fc34"
-    },
-    "Zombie_Walk": {
-      "id": 86030918497891,
-      "sha256": "a8a7e8025489731bb9f4a79d90fb51697db015d39e379bec99629d610fae038c"
-    }
-  },
-  "CreatorId": 12183798920,
-  "CreatorType": "User",
-  "Model": {
-    "BattleAxe": {
-      "id": 133190190398523,
-      "sha256": "66792373858d3a04ce20182d716b8ff5225c6b76b73b7a1c6994f2d3861b3604"
-    },
-    "BusterSword": {
-      "id": 111576194476741,
-      "sha256": "b07c6ab164313d8cc5c579ce21db3696d966336846d4b632a30112aea0ba4ad0"
-    },
-    "Chopper": {
-      "id": 71090594436478,
-      "sha256": "90942598450065d2a2493cf7fbf208e769db2d0095d83f5f9b9f8d9daf88891b"
-    },
-    "Grenade": {
-      "id": 132135976159909,
-      "sha256": "bbed54b6fc80189a687dd34e81a5596709fd4cd916beb14344c7c933e5cbbb1d"
-    },
-    "KnightShield": {
-      "id": 93143784504364,
-      "sha256": "2786a98ff3f79fa5786aadd447b9750715bd96a9fa8756d1c3deebfc2ed08282"
-    },
-    "KnightSword": {
-      "id": 70410021543381,
-      "sha256": "daa2a2b48e47a2fe74f6c286a021b141f4657006aaf7190b6aa1d80ca73c3759"
-    },
-    "Medkit": {
-      "id": 104683005667943,
-      "sha256": "26366d0acf3e5075ab0b4183a4b70d89f4fdf073a9f99b9373bd165061f987cb"
-    },
-    "Pistol": {
-      "id": 124782899694507,
-      "sha256": "3446338ac0a8ddae56fb31f619935e69d6f3fca68fc88acb8b2d688a18afb966"
-    },
-    "PowerCore": {
-      "id": 115203092640072,
-      "sha256": "79474309d02ed7005e3b462231e7481b81f2c4216743d39c57863b940f93a490"
-    },
-    "Rifle": {
-      "id": 108369432210752,
-      "sha256": "0a800694d40cc61604f273bbc1843de4eaa6052633d1a95a30e6396211141131"
+    "User:12183798920": {
+      "Animation": {
+        "Boss_Slam": {
+          "id": 81638575644505,
+          "sha256": "8245dab702a109689a0c288f1d890313f4ecff76e8c9e3a10587ea89c11e7009"
+        },
+        "Defender_Knight_Hold": {
+          "id": 106674522672791,
+          "sha256": "445441f89f69d08d3c41fac5d40781e57c69226df9146048d5723ddceb83bd06"
+        },
+        "Defender_Knight_Strike": {
+          "id": 130311489540939,
+          "sha256": "cd543c154f3bae1ed1e60e3515c891ee6a3ca3dcaaa35eb0a47a98b35918a822"
+        },
+        "Defender_Medic_Heal": {
+          "id": 113545110294285,
+          "sha256": "404c9f6ee5b3525e1745e0b35e2d05cb585b72ee562c6212cd3b5d92cd44c521"
+        },
+        "Defender_Rifle_Fire": {
+          "id": 77776968110260,
+          "sha256": "dfaeda518b36b26f8d9f86e784770886c08402bb6a561f606521cba3f110f53e"
+        },
+        "Defender_Rifle_Hold": {
+          "id": 89061465448157,
+          "sha256": "e403cdc64f9cd03c6288a9af27275133cfa88ed62fc852f1fe85fd42826abf5a"
+        },
+        "Downed": {
+          "id": 98169295341748,
+          "sha256": "f29ae08f57eda4695be6bdc35b9475529889de71575c14af9baab6846f172ec0"
+        },
+        "Gunslinger_FireL": {
+          "id": 113354752932608,
+          "sha256": "b99fb7cbf35f5556fbc75737f72ce67d71c30f81a6f137ccc57999e681aeadf1"
+        },
+        "Gunslinger_FireR": {
+          "id": 132043731401322,
+          "sha256": "0a84a23fda4c059b194288b5d68803e64caeb93b9dc00c5b40c86999a797cd92"
+        },
+        "Gunslinger_Hold": {
+          "id": 84051516343802,
+          "sha256": "2d7b6a354f5a90f0f07095a1484d701f805c10e399b666ff13a73a8d25f6eab9"
+        },
+        "Gunslinger_Reload": {
+          "id": 77547796304109,
+          "sha256": "b43d1a2b712c76d57e6d2fedf5b02833ba6549e12ac9311895a742378ecac0e0"
+        },
+        "Gunslinger_Roll": {
+          "id": 129934485591920,
+          "sha256": "5c0b5a1dfe940052a10ff627bc4144c7626fe152ac22edc613b543209bde9a68"
+        },
+        "Gunslinger_Throw": {
+          "id": 75969657347408,
+          "sha256": "6cdcb101027c3427e29e9c2b0b4d9cb8e7fe66587949d0f997332f420dd70495"
+        },
+        "Ravager_Chop1": {
+          "id": 117104703216340,
+          "sha256": "9fd3c465d2963fdd5fada04780452c5bcb0eeb276031feeb9b84abcdcfd04708"
+        },
+        "Ravager_Chop2": {
+          "id": 106811595267578,
+          "sha256": "42284fab22565e2c215344521aff979272fcbf64d529550c2c273b618f4e5a23"
+        },
+        "Ravager_Hold": {
+          "id": 93549331141322,
+          "sha256": "98bb44a400af3185938d32bbc96451d0d8c3604d5d05f808b95257f5daa144da"
+        },
+        "Ravager_Rage": {
+          "id": 110535111410606,
+          "sha256": "28a37fac943c2aaa3d0a278614a59ed70fbb6633d0ce2e2ed4b9aa0e7e084ebd"
+        },
+        "Ravager_Throw": {
+          "id": 88597403193510,
+          "sha256": "058699f2fcf45109ae23a590e4e95a83fa772918eab2f88d33440eb272a38db2"
+        },
+        "Ravager_Whirlwind": {
+          "id": 103833529537452,
+          "sha256": "99deadfa6a7d73ee2703347ac9de14e291d80d679423e7cd6007e4a83acf9b5e"
+        },
+        "Revive": {
+          "id": 109643074788707,
+          "sha256": "39bc3d7877d6d1a8843e11763ac85f214bf5f33b075bfcda845c257b0b896ec3"
+        },
+        "Vanguard_Guard": {
+          "id": 135442097845470,
+          "sha256": "c01bf34d0bf22fc734f2696dd561ad914522111a57c61031d2eabbba82dd0ecf"
+        },
+        "Vanguard_Hold": {
+          "id": 117983176652292,
+          "sha256": "d98327520ddbf490fc05dcab5c3734b05cb8950895da15cfdb835f1d0ffeae4f"
+        },
+        "Vanguard_Slam": {
+          "id": 140043288505137,
+          "sha256": "d6bd5fefcbbb8840e9a1b844bdea653a5fb13e9c0efbd97c8c3d7046f2f48cca"
+        },
+        "Vanguard_Spin": {
+          "id": 81710224380791,
+          "sha256": "84a4d490e85ed423066aee2db7da016c850e91b6cbe133ee48005dc2fb8a12c6"
+        },
+        "Vanguard_Swing1": {
+          "id": 100147839101897,
+          "sha256": "53bce00be147a365fb5a16e4b04d6d31b0ef25224fd17ec4f8143ea574b12b5a"
+        },
+        "Vanguard_Swing2": {
+          "id": 97806605890413,
+          "sha256": "06297ab80b106e4d3b0604cbdb289c058425dc2ad113e46dd5a5e387250d7193"
+        },
+        "Vanguard_Swing3": {
+          "id": 100081313494864,
+          "sha256": "c50133d1226fba92982e73b27717d66a252593e81b0fe527c301d293d99b52d2"
+        },
+        "Victory": {
+          "id": 124689032732301,
+          "sha256": "c3f50fd6840c2346999c85559cfb8bc7e4b265ab69bf5e55f42627d21a6ecab8"
+        },
+        "Zombie_Attack": {
+          "id": 81780892018603,
+          "sha256": "d9619d1eef093fce26a435f94c24acb185900a446b6c641737126b311565e029"
+        },
+        "Zombie_Idle": {
+          "id": 126768211921100,
+          "sha256": "c71f7fcd52b20ee9a775c2445dda85f667138aa32de9bd5fea890a7d3c6c7fdd"
+        },
+        "Zombie_Spit": {
+          "id": 77377120329362,
+          "sha256": "4e917c9fec77f32562e1a0bd2c24f8aadb67723e720d45e1556d639d6bf6fc34"
+        },
+        "Zombie_Walk": {
+          "id": 86030918497891,
+          "sha256": "a8a7e8025489731bb9f4a79d90fb51697db015d39e379bec99629d610fae038c"
+        }
+      },
+      "Model": {
+        "BattleAxe": {
+          "id": 133190190398523,
+          "sha256": "66792373858d3a04ce20182d716b8ff5225c6b76b73b7a1c6994f2d3861b3604"
+        },
+        "BusterSword": {
+          "id": 111576194476741,
+          "sha256": "b07c6ab164313d8cc5c579ce21db3696d966336846d4b632a30112aea0ba4ad0"
+        },
+        "Chopper": {
+          "id": 71090594436478,
+          "sha256": "90942598450065d2a2493cf7fbf208e769db2d0095d83f5f9b9f8d9daf88891b"
+        },
+        "Grenade": {
+          "id": 132135976159909,
+          "sha256": "bbed54b6fc80189a687dd34e81a5596709fd4cd916beb14344c7c933e5cbbb1d"
+        },
+        "KnightShield": {
+          "id": 93143784504364,
+          "sha256": "2786a98ff3f79fa5786aadd447b9750715bd96a9fa8756d1c3deebfc2ed08282"
+        },
+        "KnightSword": {
+          "id": 70410021543381,
+          "sha256": "daa2a2b48e47a2fe74f6c286a021b141f4657006aaf7190b6aa1d80ca73c3759"
+        },
+        "Medkit": {
+          "id": 104683005667943,
+          "sha256": "26366d0acf3e5075ab0b4183a4b70d89f4fdf073a9f99b9373bd165061f987cb"
+        },
+        "Pistol": {
+          "id": 124782899694507,
+          "sha256": "3446338ac0a8ddae56fb31f619935e69d6f3fca68fc88acb8b2d688a18afb966"
+        },
+        "PowerCore": {
+          "id": 115203092640072,
+          "sha256": "79474309d02ed7005e3b462231e7481b81f2c4216743d39c57863b940f93a490"
+        },
+        "Rifle": {
+          "id": 108369432210752,
+          "sha256": "0a800694d40cc61604f273bbc1843de4eaa6052633d1a95a30e6396211141131"
+        }
+      }
     }
   }
 }

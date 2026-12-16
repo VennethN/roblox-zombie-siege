@@ -8,7 +8,8 @@
 
 Look at the renders in assets/previews/ before uploading; --reviewed confirms you did. Uploaded ids
 and file hashes are kept in assets/manifest.json, so a re-run only uploads files that changed (a
-changed model is uploaded as a new version of the same asset). The ids end up in
+changed model is uploaded as a new version of the same asset). Ids are kept per creator, so switching
+between --group-id and your user does not lose the other set. The ids end up in
 src/shared/Generated/AssetIds.luau.
 
 The API key needs the "asset" read and write permissions. By default assets belong to the user who
@@ -178,6 +179,21 @@ def moderation_state(asset_id: int) -> str:
     return info.get("moderationResult", {}).get("moderationState", "unknown")
 
 
+def load_manifest() -> dict:
+    """Uploaded ids and file hashes per creator ("User:<id>" or "Group:<id>")."""
+    data = json.loads(MANIFEST_PATH.read_text()) if MANIFEST_PATH.exists() else {}
+    if "Creators" not in data:  # older single-creator format
+        creators = {}
+        if data.get("CreatorType") and data.get("CreatorId"):
+            creators[f"{data['CreatorType']}:{data['CreatorId']}"] = {kind: data.get(kind, {}) for kind in KINDS}
+        data = {"Creators": creators, "Active": next(iter(creators), None)}
+    return data
+
+
+def save_manifest(manifest: dict) -> None:
+    MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+
+
 def write_asset_ids(manifest: dict, owner_type: str, owner_id: int) -> None:
     def table(kind: str) -> str:
         entries = manifest.get(kind, {})
@@ -206,7 +222,13 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="list what would be uploaded")
     args = parser.parse_args()
 
-    manifest = json.loads(MANIFEST_PATH.read_text()) if MANIFEST_PATH.exists() else {}
+    owner_type = "Group" if args.group_id else "User"
+    owner_id = args.group_id or key_owner()
+    owner = creator(None if args.group_id else owner_id, args.group_id)
+    manifest = load_manifest()
+    owner_key = f"{owner_type}:{owner_id}"
+    records = manifest["Creators"].setdefault(owner_key, {})
+
     pending: list[tuple[str, str, str]] = []
     for kind, spec in KINDS.items():
         for path in sorted(spec["dir"].glob(f"*{spec['suffix']}")):
@@ -214,28 +236,21 @@ def main() -> int:
             if not NAME_PATTERN.fullmatch(name) or (args.only and name not in args.only):
                 continue
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
-            entry = manifest.get(kind, {}).get(name)
+            entry = records.get(kind, {}).get(name)
             if entry and entry.get("sha256") == digest:
                 continue
             pending.append((kind, name, digest))
 
+    print(f"Assets for {owner_key}")
     if not pending:
-        print("Nothing to upload: every export matches assets/manifest.json")
+        print("Nothing to upload: every export is already uploaded for this creator")
     for kind, name, _ in pending:
         print(f"{'would upload' if args.dry_run else 'upload'}: {kind} {name}")
-    if args.dry_run or not pending:
+    if args.dry_run:
         return 0
-    if not args.reviewed:
+    if pending and not args.reviewed:
         print("Check the renders in assets/previews/ first, then re-run with --reviewed.", file=sys.stderr)
         return 2
-
-    owner_type = "Group" if args.group_id else "User"
-    owner_id = args.group_id or key_owner()
-    owner = creator(None if args.group_id else owner_id, args.group_id)
-    if manifest.get("CreatorType") not in (None, owner_type) or manifest.get("CreatorId") not in (None, owner_id):
-        print("The manifest belongs to another creator; uploading everything again as new assets.")
-        manifest = {}
-    manifest["CreatorType"], manifest["CreatorId"] = owner_type, owner_id
 
     failures = 0
     for kind, name, digest in pending:
@@ -246,15 +261,18 @@ def main() -> int:
             failures += 1
             print(f"FAILED {kind} {name}: {error}", file=sys.stderr)
             continue
-        manifest.setdefault(kind, {})[name] = {"id": asset_id, "sha256": digest}
-        MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+        records.setdefault(kind, {})[name] = {"id": asset_id, "sha256": digest}
+        save_manifest(manifest)
         print(f"ok {kind} {name} -> {asset_id}")
         time.sleep(0.5)
 
-    write_asset_ids(manifest, owner_type, owner_id)
+    # The game uses this creator's assets from now on.
+    manifest["Active"] = owner_key
+    save_manifest(manifest)
+    write_asset_ids(records, owner_type, owner_id)
     print("\nModeration status:")
     for kind in KINDS:
-        for name, entry in sorted(manifest.get(kind, {}).items()):
+        for name, entry in sorted(records.get(kind, {}).items()):
             print(f"  {kind:9} {name:24} {entry['id']:>14}  {moderation_state(entry['id'])}")
     print(f"\nWrote {ASSET_IDS_PATH.relative_to(ROOT)}")
     return 1 if failures else 0
