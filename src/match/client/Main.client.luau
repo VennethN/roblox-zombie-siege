@@ -18,6 +18,7 @@ local order = {
 	"ClassPicker",
 	"Spectate",
 	"InfectedFx",
+	"WeatherFx",
 }
 
 local modules: { [string]: any } = {}

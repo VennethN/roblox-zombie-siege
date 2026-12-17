@@ -41,7 +41,7 @@ DataStores by `src/match/server/Systems/DataService.luau`, which the lobby uses 
 | `src/shared/Story/` | Each campaign's story data and the codex. |
 | `src/match/server/Systems/` | `Bootstrap` wires everything; `RunDirector` drives a run; `HealthService` (the body), `WeaponService` (shots, hits, melee), `AbilityService`, `PerkService`, `ScripService`, `BeaconService`, `SupplyService`, `StoryService`, `EvacService`, `InfectedService`, `BossService`, `BotService`, `PlayerService`, `DataService`, `AssetLoader`. |
 | `src/match/server/Maps/` | The three campaign maps and their building blocks. |
-| `src/match/client/Controllers/` | `FPSCamera`, `ViewModel` (arms and gun), `WeaponController`, `MovementController`, `HUD`, `Menus` (draft, supply, status, settings), `StoryUI` (radio, notes, results), `ClassPicker`, `Spectate`, `InfectedFx`, effects, audio, animation. |
+| `src/match/client/Controllers/` | `FPSCamera`, `ViewModel` (arms and gun), `WeaponController`, `MovementController`, `HUD`, `Menus` (draft, supply, status, settings), `StoryUI` (radio, notes, results), `ClassPicker`, `Spectate`, `InfectedFx`, `WeatherFx` (rain, snow or spores round the camera, thunder, gusts), effects, audio, animation. |
 
 ### Try it in Studio
 

@@ -240,10 +240,28 @@ function AudioController.init()
 	GameState:GetAttributeChangedSignal("EvacState"):Connect(function()
 		local state = GameState:GetAttribute("EvacState")
 		if state == "Arriving" and not evacLoop then
+			-- The engine sounds from the vehicle itself, so the squad hears it come in.
 			local campaign = GameState:GetAttribute("Campaign")
-			evacLoop = EffectsController.playSound(if campaign == "LowTide" then "Evac_Engine" else "Evac_Rotor", nil, 0.9)
+			local folder = workspace:FindFirstChild("Evac")
+			local vehicle = folder and folder:FindFirstChildWhichIsA("Model")
+			local body = vehicle and (vehicle.PrimaryPart or vehicle:FindFirstChildWhichIsA("BasePart", true))
+			evacLoop = EffectsController.playSound(if campaign == "LowTide" then "Evac_Engine" else "Evac_Rotor", body, 1)
 			if evacLoop then
 				evacLoop.Looped = true
+				if body then
+					evacLoop.RollOffMinDistance = 40
+					evacLoop.RollOffMaxDistance = 900
+				end
+			end
+		elseif state == "Boarding" and GameState:GetAttribute("Campaign") == "LowTide" then
+			-- The boat sounds its horn when it ties up at the pier.
+			local folder = workspace:FindFirstChild("Evac")
+			local vehicle = folder and folder:FindFirstChildWhichIsA("Model")
+			local body = vehicle and (vehicle.PrimaryPart or vehicle:FindFirstChildWhichIsA("BasePart", true))
+			local horn = EffectsController.playSound("Evac_Horn", body, 1)
+			if horn and body then
+				horn.RollOffMinDistance = 60
+				horn.RollOffMaxDistance = 1200
 			end
 		elseif (state == "Gone" or state == nil) and evacLoop then
 			local sound = evacLoop

@@ -38,13 +38,14 @@ local RELIABLE = {
 	"Flinch", -- strength
 	"Knockback", -- velocity
 	"AmmoSync", -- slot, mag, reserve
+	"Fx", -- kind, data: one-off effects (stingers, alarms, weather, toasts); reliable so on/off pairs and
+	-- the instances they name always arrive
 	-- both ways
 	"PlayAnim", -- C→S name, speed (fallback rebroadcast) / S→C model, name, speed, stop
 }
 
 local UNRELIABLE = {
-	"Fx", -- S→C kind, data
-	"InfectedFx", -- S→C kind, data
+	"InfectedFx", -- S→C kind, data (telegraphs are also on the infected's attributes)
 	"ShotFx", -- S→C shooter, weaponId, origin, direction, seed (other players' and bots' shots)
 	"Aim", -- C→S pitch (so other clients can tilt your character's aim)
 }

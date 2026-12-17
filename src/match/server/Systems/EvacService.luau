@@ -94,7 +94,6 @@ function EvacService.arrive(map: any, seconds: number)
 	if not evac then
 		return
 	end
-	GameState.set("EvacState", "Arriving")
 	local kind = if evac.Vehicle == "Boat" then "EvacBoat" else "Chopper"
 	local path = evac.Approach or {}
 	local final = path[#path] or CFrame.new(evac.LandingZone + Vector3.new(0, 0.5, 0))
@@ -108,6 +107,8 @@ function EvacService.arrive(map: any, seconds: number)
 	light.Brightness = 3
 	light.Color = Color3.fromRGB(255, 240, 210)
 	light.Parent = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart")
+	-- Announced after the vehicle exists, so clients find it to attach its engine sound.
+	GameState.set("EvacState", "Arriving")
 	ctx.Fx("EvacArrive", { Kind = kind, Model = model })
 	local value = Instance.new("CFrameValue")
 	value.Value = start

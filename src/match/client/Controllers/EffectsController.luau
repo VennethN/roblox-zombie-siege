@@ -72,12 +72,17 @@ local function fadeOut(part: BasePart, duration: number, grow: Vector3?)
 end
 
 -- Plays a cue: 2D (no position) or at a point/part. Returns the Sound.
+-- Plays a cue once (cleaned up when it ends), or starts a looping cue, which plays until the caller stops
+-- it; a stopped loop is cleaned up then.
 function EffectsController.playSound(name: string, at: (Vector3 | BasePart)?, volumeScale: number?): Sound?
 	local sound = Instance.new("Sound")
 	if not Sounds.apply(sound, name, (volumeScale or 1) * volumeSetting()) then
 		sound:Destroy()
 		return nil
 	end
+	local looped = sound.Looped
+	local lifetime = Sounds.duration(name) + 0.3
+	local cleanup: Instance = sound
 	if typeof(at) == "Vector3" then
 		local holder = Instance.new("Attachment")
 		holder.WorldPosition = at
@@ -86,16 +91,21 @@ function EffectsController.playSound(name: string, at: (Vector3 | BasePart)?, vo
 		sound.RollOffMinDistance = 12
 		sound.RollOffMaxDistance = 260
 		sound.Parent = holder
-		Debris:AddItem(holder, Sounds.duration(name) + 0.3)
+		cleanup = holder
 	elseif typeof(at) == "Instance" then
 		sound.RollOffMode = Enum.RollOffMode.InverseTapered
 		sound.RollOffMinDistance = 12
 		sound.RollOffMaxDistance = 260
 		sound.Parent = at
-		Debris:AddItem(sound, Sounds.duration(name) + 0.3)
 	else
 		sound.Parent = soundHolder
-		Debris:AddItem(sound, Sounds.duration(name) + 0.3)
+	end
+	if looped then
+		sound.Stopped:Once(function()
+			cleanup:Destroy()
+		end)
+	else
+		Debris:AddItem(cleanup, lifetime)
 	end
 	sound:Play()
 	return sound
@@ -408,6 +418,63 @@ end
 
 local alarmSound: Sound? = nil
 
+-- Snow blind during the Cold Iron storm: a pale, washed-out picture on top of the server's thick air.
+local whiteoutEffect: ColorCorrectionEffect? = nil
+local function whiteout(on: boolean)
+	if on and not whiteoutEffect then
+		local effect = Instance.new("ColorCorrectionEffect")
+		effect.Name = "Whiteout"
+		effect.Parent = Lighting
+		whiteoutEffect = effect
+		TweenService:Create(effect, TweenInfo.new(6), {
+			Brightness = 0.06,
+			Contrast = -0.12,
+			Saturation = -0.35,
+			TintColor = Color3.fromRGB(232, 240, 255),
+		}):Play()
+	elseif not on and whiteoutEffect then
+		local effect = whiteoutEffect
+		whiteoutEffect = nil
+		TweenService:Create(effect, TweenInfo.new(6), {
+			Brightness = 0,
+			Contrast = 0,
+			Saturation = 0,
+			TintColor = Color3.new(1, 1, 1),
+		}):Play()
+		task.delay(6.2, function()
+			effect:Destroy()
+		end)
+	end
+end
+
+-- The trauma station's healing area, drawn on the ground while it runs.
+local function stationZone(model: Instance, radius: number, duration: number)
+	local base = if model:IsA("Model") then model:GetPivot().Position elseif model:IsA("BasePart") then model.Position else nil
+	if not base then
+		return
+	end
+	local ring = Instance.new("Part")
+	ring.Name = "StationZone"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.CastShadow = false
+	ring.Material = Enum.Material.ForceField
+	ring.Color = Color3.fromRGB(150, 230, 170)
+	ring.Transparency = 0.2
+	ring.Size = Vector3.new(0.2, radius * 2, radius * 2)
+	ring.CFrame = CFrame.new(base + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Parent = workspace.CurrentCamera
+	task.delay(math.max(0, duration - 1), function()
+		if ring.Parent then
+			TweenService:Create(ring, TweenInfo.new(1), { Transparency = 1 }):Play()
+		end
+	end)
+	Debris:AddItem(ring, duration + 0.2)
+end
+
 function EffectsController.init()
 	Remotes.get("ShotFx").OnClientEvent:Connect(function(shooter, weaponId, origin, direction, seed)
 		if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" and typeof(seed) == "number" and typeof(weaponId) == "string" then
@@ -451,6 +518,14 @@ function EffectsController.init()
 			ring(data.Position, data.Radius or 50, Color3.fromRGB(255, 226, 178), 1.6)
 		elseif kind == "BeaconOff" and typeof(data.Position) == "Vector3" then
 			EffectsController.playSound("Beacon_Off", data.Position, 1)
+		elseif kind == "Whiteout" then
+			whiteout(data.On == true)
+		elseif kind == "Station" and typeof(data.Model) == "Instance" and typeof(data.Radius) == "number" then
+			stationZone(data.Model, data.Radius, if typeof(data.Duration) == "number" then data.Duration else 20)
+		elseif kind == "WaveStart" then
+			-- The ground rumbles as the next wave comes.
+			EffectsController.playSound("Tremor", nil, 0.55)
+			EffectsController.shake(0.12)
 		elseif kind == "PowerFail" then
 			EffectsController.playSound("Power_Fail", nil, 1)
 		elseif kind == "SupplyArrive" and typeof(data.Position) == "Vector3" then

@@ -177,5 +177,6 @@ Reliable C→S: `Ready`, `SelectClass`, `Equip` (slot), `Reload`, `FireMode`, `F
 `SkipSupply`, `ReadNote` (note id), `Settings` (table), `Retry`, `SquadAction`.
 Reliable S→C: `Notify`, `Radio` (lines), `Banner`, `DraftOffer`, `Results`, `NoteText`, `CodexUnlock`,
 `Damaged` (amount, direction, limb), `Hitmarker`, `Flinch`, `Knockback`.
-Unreliable S→C: `Fx` (kind, data), `InfectedFx` (kind, data), `ShotFx` (other players' and bots' shots).
+Unreliable S→C: `InfectedFx` (kind, data), `ShotFx` (other players' and bots' shots). `Fx` (kind, data) is
+reliable: it carries one-off events and on/off pairs (alarm, whiteout) that must not be dropped.
 `PlayAnim` (both ways) stays for animation relaying.
