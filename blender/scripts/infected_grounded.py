@@ -1481,3 +1481,7 @@ INFECTED_KIND = {
 
 props.BUILDERS.update(INFECTED_BUILDERS)
 props.HAS_MARKERS.update(INFECTED_BUILDERS)
+
+# The fantasy turn (docs/FANTASY.md): the Hollow's gear sets replace these (same names, plus Inf_Shambler,
+# Inf_Runner and the dragon Boss_Dragon). Imported last so its builders win.
+import hollow_grounded  # noqa: E402,F401

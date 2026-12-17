@@ -719,3 +719,5 @@ def check_contract():
 
 # The grounded rebuild (docs/ASSETS.md) adds its animations to SPECS and EXPECTED.
 import anim_grounded  # noqa: E402,F401
+# The fantasy turn (docs/FANTASY.md): the hero animations.
+import anim_fantasy  # noqa: E402,F401

@@ -29,6 +29,8 @@ fi
 echo "== 2/6 export FBX, ModelStyles.luau, KeyframeSequence .rbxmx and AnimationData.luau"
 "$BLENDER" -b "$BLEND" -P "$HERE/scripts/export_assets.py" 2>&1 | grep -E 'EXPORT_OK|ROUND_TRIP|ANIMS|Error|Traceback' || true
 
+python3 "$HERE/tools/check_fantasy_anims.py" | tail -1
+
 echo "== 3/6 build binary .rbxm animations with Rojo"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -56,6 +58,9 @@ if [[ "${SKIP_RENDER:-0}" != "1" ]]; then
   echo "== 5/6 render the grounded previews (Cycles, CPU)"
   "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_grounded.py" 2>&1 | grep -E 'MARKERS|HAND_CHECK|RENDER_OK|Error|Traceback' || true
   python3 "$HERE/scripts/compose_grounded.py"
+  echo "== 5b/6 render the fantasy previews (hero weapons, kits, world props, hero animations)"
+  "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_fantasy.py" 2>&1 | grep -E 'MARKERS|HAND_CHECK|RENDER_OK|Error|Traceback' || true
+  python3 "$HERE/scripts/compose_fantasy.py"
   echo "== 6/6 render the grounded UI images"
   "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_ui_grounded.py" 2>&1 | grep -E 'UI_OK|Error|Traceback' || true
   python3 "$HERE/scripts/ui_post.py" grounded

@@ -447,6 +447,13 @@ step("damage", function()
 	InfectedService.slow(marked, 0.75, 2)
 	check(near(entryM.Humanoid.WalkSpeed, entryM.Speed * 0.75), "the latest slow did not win")
 
+	-- A taunt turns it on someone and holds it there (the Breaker's Unbreakable).
+	local other = dummy(Vector3.new(-400, 0, 30))
+	InfectedService.taunt(marked, other, 3)
+	check(entryM.Target == other and entryM.NextRetarget >= I.now() + 2.9, "taunt did not turn the infected on its target and hold it")
+	InfectedService.taunt(marked, d, 1)
+	check(entryM.Target == d and entryM.NextRetarget >= I.now() + 2.5, "a shorter taunt should keep the longer hold")
+
 	-- A stagger in the damage info staggers.
 	local staggered = spawnAt("Shambler", Vector3.new(-400, 0, 40))
 	InfectedService.damage(staggered, 5, { Stagger = 0.6, Zone = "Torso", Kind = "Melee" })

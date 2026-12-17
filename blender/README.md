@@ -65,6 +65,20 @@ its `Enemies.luau` scale and colours), `lineup` (silhouettes of the roster at ga
 boat sheet also draws `assets/models/EvacBoat.fbx` from its own vertices in Roblox axes);
 `render_ui_grounded.py` takes image names.
 
+The fantasy turn (`docs/FANTASY.md`; contract in `docs/ASSETS.md`, "Fantasy turn") adds
+`scripts/heroes_fantasy.py` (the nine hero weapons `Hero_*` and `Hero_Arrow`, the fantasy finishes, the new material keys
+stone/iron/fur/planks, and modelling helpers: lofted blades with honed edges, helical grip wraps, carved runes),
+`scripts/kits_fantasy.py` (the six hero kits `Kit_Breaker` ... `Kit_Gunslinger`, built like the grounded kits from
+`kits_grounded.py`'s garments and `infected_grounded.py`'s cloth and plate shells) and `scripts/props_fantasy.py`
+(`Wardfire`, `WayfarerCache`, `SpeakingStone`, `Airship`), all registered into `props.py`; and
+`scripts/anim_fantasy.py` (24 hero animations) registered into `anim_defs.py`. Its contact poses (both hands on the
+greatsword and the staff, the bow drawn to the cheek, the shield in guard and block, the crossbow's string and bolt,
+twin flintlocks, overhead chops and the banner with the soles flat) come from `tools/ik_fantasy.py` (numpy + scipy,
+about 4 minutes; weapons in either hand, the other hand to a marker in that weapon's frame, the waist free within
+limits), which writes `scripts/ik_poses_fantasy.py`; `tools/check_fantasy_anims.py` checks the feet.
+`render_fantasy.py` takes `weapons[:Name,...]`, `kits[:Kit_X,...]`, `props`, `anims[:Name,...]` and `holds`
+(prints `MARKERS` and `HAND_CHECK` lines) and `compose_fantasy.py` writes `assets/previews/sheet_fantasy_*.png`.
+
 `render_previews.py` takes optional arguments to render only part of the previews: `props`, `scifi`,
 `classes` (or `newprops` / `newclasses`: the Medic, Marksman and Juggernaut sheets, with a `HAND_CHECK`
 line per pose), `anims` or `anims:<preview kind>`; `render_ui.py` takes image names.

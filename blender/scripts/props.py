@@ -459,3 +459,7 @@ import gadgets_grounded  # noqa: E402,F401
 # The second grounded batch: the infected and boss accessories (Inf_*, Boss_*) and the evac boat.
 import infected_grounded  # noqa: E402,F401
 import boat_grounded  # noqa: E402,F401
+# The fantasy turn (docs/FANTASY.md): hero weapons, hero kits and the world props that replace the modern ones.
+import heroes_fantasy  # noqa: E402,F401
+import kits_fantasy  # noqa: E402,F401
+import props_fantasy  # noqa: E402,F401

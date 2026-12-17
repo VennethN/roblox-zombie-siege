@@ -11,6 +11,8 @@ local GameState = require(script.Parent.GameState)
 
 local EvacService = {}
 
+local AIRSHIP_HOVER = 9
+
 local ctx: any
 local folder: Folder? = nil
 local radio: Model? = nil
@@ -95,8 +97,15 @@ function EvacService.arrive(map: any, seconds: number)
 		return
 	end
 	local kind = if evac.Vehicle == "Boat" then "EvacBoat" elseif AssetLoader.has("Airship") then "Airship" else "Chopper"
-	local path = evac.Approach or {}
-	local final = path[#path] or CFrame.new(evac.LandingZone + Vector3.new(0, 0.5, 0))
+	-- The airship's pivot is its gondola deck (docs/ASSETS.md), so it hangs AIRSHIP_HOVER studs over the
+	-- landing field: the squad gathers under the gondola rather than inside it (and the hull stays out of
+	-- the ground).
+	local lift = if kind == "Airship" then Vector3.new(0, AIRSHIP_HOVER, 0) else Vector3.zero
+	local path: { CFrame } = {}
+	for i, cf in evac.Approach or {} do
+		path[i] = cf + lift
+	end
+	local final = path[#path] or CFrame.new(evac.LandingZone + Vector3.new(0, 0.5, 0) + lift)
 	local start = path[1] or (final + Vector3.new(0, 120, 300))
 	local model = AssetLoader.placeProp(kind, start, ensureFolder(), false)
 	vehicle = model

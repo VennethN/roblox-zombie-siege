@@ -178,27 +178,41 @@ without coloured glow).
   Leech, Stalker, and the three bosses `Codex_Matriarch`, `Codex_Warden`, `Codex_Bloom` (silhouette-heavy,
   menacing, no gore). Render them from the infected rigs below.
 
-## Infected look (R15 rigs built by the game, plus Blender accessories)
+## The Hollow's look (R15 rigs built by the game, plus Blender gear) and the dragon
 
-The game builds every infected as an R15 rig with body colours and a face (`NpcFactory`). Blender adds
-accessories, one FBX per enemy, built like the kits (parts named after the R15 part they sit on, rest
-pose, `Grip`/`Fwd`/`Up` markers at the feet). Organic shapes (lumpy spheres, sinew tubes, plates) in
-the `organic` key with dull greys, bruise purples and sickly yellows; small `Glow` spots allowed for
-weak points. No blood or open wounds.
+The game builds every kind of the Hollow (docs/FANTASY.md; the code calls them the infected) as an R15 rig with
+its Enemies.luau body colours, materials and a face of sunken sockets with an ember in each (`NpcFactory`, then
+`InfectedService`). Blender adds a gear set per kind, one FBX each, built like the kits (pieces named after the R15
+part they sit on, rest pose, `Grip`/`Fwd`/`Up` markers at the feet). Weathered dark fantasy, not horror: torn
+cloth and hoods, rusted armour scraps, leather, stone plates and horns, spectral chains, pale steel; small `Glow`
+pieces for eyes, embers and weak points. No blood or open wounds.
 
-| Model | Enemy | Look |
+| Model | Kind (shown as) | Look |
 | --- | --- | --- |
-| `Inf_Bloater` | Bloater | Huge swollen belly sac on the torso (`UpperTorso_Sac`, `LowerTorso_Sac`) with glowing acid veins. |
-| `Inf_Howler` | Howler | Elongated jaw and a throat sac (`Head_Jaw`, `UpperTorso_Throat`), thin arms. |
-| `Inf_Spitter` | Spitter | Gas sacs on the neck and shoulders, cracked lips. |
-| `Inf_Binder` | Binder | Sinew tendrils coiled round both forearms (`LeftLowerArm_Coil`, `RightLowerArm_Coil`), a hunched back ridge. |
-| `Inf_Ripper` | Ripper | Long bony claws on both hands (`LeftHand_Claw`, `RightHand_Claw`), spine spikes. |
-| `Inf_Brute` | Brute | Bone and callus plates on shoulders, forearms and back; the game scales the rig 1.5x. |
-| `Inf_Leech` | Leech | Translucent tendrils from the back (`UpperTorso_Tendrils`) with glowing tips (`Glow`). |
-| `Inf_Stalker` | Stalker | Tall, thin, a tattered shroud over head and shoulders, long fingers. The game scales it 1.3x. |
-| `Boss_Matriarch` | Low Tide boss | Barnacle crust, kelp and a rusted anchor chain wrapped round the torso; bloated. Scaled 2.8x. |
-| `Boss_Warden` | Cold Iron boss | Ice-crusted plates and two glowing heat cores (`Glow`) in the chest. Scaled 2.8x. |
-| `Boss_Bloom` | Green Silence boss | Fungal shelves, roots and a flowering crown of spore pods (`Glow`). Scaled 2.8x. |
+| `Inf_Shambler` | Shambler (Husk) | A hollowed villager or soldier: tattered hood, torn tabard, a rusted pauldron on a strap, a scrap of breastplate, rag wraps, a rope belt. |
+| `Inf_Runner` | Runner (Ghoul) | Lean and fast: a ragged mane, a knobbled spine, rag wraps, dark claws, shin wraps. |
+| `Inf_Bloater` | Bloater (Rotbelly) | The swollen bile sac with glowing veins (`UpperTorso_Sac`), cinched by leather bands with iron buckles; a sackcloth hood. |
+| `Inf_Howler` | Howler (Banshee) | Gaunt: the long dropped jaw and cold-lit throat, a grave veil from the crown to the waist, lank hair. |
+| `Inf_Spitter` | Spitter (Wretch) | Hunched under a sackcloth cowl and mantle, bile sacs at the throat and shoulders, cracked lips. |
+| `Inf_Binder` | Binder (Wight) | Half-spectral (the rig's skin is ForceField): a deep torn hood and cloak, chains round the chest and forearms, a length hanging from the right hand, spectral light in the links. |
+| `Inf_Ripper` | Ripper (Ravager) | Bone claws and a spined back, a hide mantle with fur, a bony brow. |
+| `Inf_Brute` | Brute (Troll) | Stone plates (shoulders, forearms, back), horns, tusks, moss; scaled 1.5x. |
+| `Inf_Leech` | Leech (Soulleech) | Glowing tendrils from the back, a hood and a robe. |
+| `Inf_Stalker` | Stalker (the Pale Knight) | Pale tarnished plate: a closed great helm with a cold eye slit (`Glow_Head`), a torn plume, cuirass, gorget, layered pauldrons, vambraces, faulds, greaves, a long tattered cape; scaled 1.3x. |
+| `Boss_Matriarch` | Matriarch (the Drowned Queen) | Bloated and barnacled with kelp hair and an anchor chain, crowned in tarnished gold and coral with sea-pearls (`Glow_Head`), a waterlogged mantle. Scaled 2.8x. |
+| `Boss_Warden` | Warden (the Frost Giant) | Rime-crusted iron plates and frost cores (`Glow_UpperTorso`) over furs, a horned iron helm, a frosted beard hung with icicles. Scaled 2.8x. |
+| `Boss_Dragon` | Dragon (Cindermaw) | Not gear: the whole dragon (below). |
+
+**`Boss_Dragon` (Cindermaw).** A wyvern of rigid parts for the game's procedural rig
+(`src/match/client/Controllers/DragonRig.luau`), about 48 studs from snout to tail and 52 across the wings, in the
+rest pose round DragonRig's joints: wings spread flat, neck rising forward at 40°, tail straight back, hind legs
+standing. One mesh per segment, named exactly `Torso`, `Hips`, `Neck1`-`Neck3`, `Head`, `Jaw`, `Tail1`-`Tail5`,
+`WingL1`-`WingL3`, `WingR1`-`WingR3`, `LegL1`, `LegL2`, `LegR1`, `LegR2`; extra pieces `<Segment>_<Piece>`
+(`WingL1_Membrane`, `Torso_Belly`, `Neck2_Spines`, `Head_Horns`, `Head_Teeth`, `Jaw_Teeth`, `WingR2_Claw`,
+`LegL2_Claws`, `Tail5_Blade`, ...) and glow pieces `Glow_Head` (eyes), `Glow_Jaw` (the ember in its throat),
+`Glow_Torso` (cracks in the chest). A 0.12-stud marker `J_<Segment>` at each joint (where the game puts the
+segment's Motor6D) and `Grip`/`Fwd`/`Up` on the ground under the body. Dark basalt scales (Slate), a warm bone
+belly (Sandstone), smoke-dark membranes (Leather), bone horns (Limestone), ember glow.
 
 ## Priorities
 
@@ -317,3 +331,183 @@ whole roster at game scale) and `sheet_grounded_evacboat.png` (`render_grounded.
   its accessory (`gear true`) and that lookup fails. **Handled since:** the test now loads the uploads first and
   looks pieces up recursively; on a real server all 8 sets load and the uploaded Bloater sac sits 0.98 studs
   from the torso, welded, with its glow pieces lit.
+
+### Third batch: the Hollow (fantasy gear) and the dragon Cindermaw
+
+Built by `blender/scripts/hollow_grounded.py` (the gear sets) and `dragon_grounded.py` (`Boss_Dragon`), registered
+over the second batch's sets of the same names (`infected_grounded.py` imports `hollow_grounded.py` last, so the
+full build, `blender/build_all.sh`, includes them). Where an earlier set already had the right shape it is rebuilt
+by the old builder, recoloured and dressed with new pieces (the Rotbelly's sac, the Banshee's jaw, the Wretch's
+sacs, the Ravager's claws and spines, the Troll's plates, the Soulleech's tendrils, the Drowned Queen's bloat,
+barnacles, kelp and chain, the Frost Giant's plates, cores and ice). Review sheets: `assets/previews/sheet_hollow_gear.png`
+(every set on the rig in five views, then silhouettes) and `sheet_hollow_dragon.png` (the dragon in the game's own
+procedural poses, three views each, a Husk beside it for scale). Only these sets, without rebuilding everything:
+
+```bash
+blender -b --factory-startup -P blender/scripts/build_hollow.py           # -> blender/build/hollow_assets.blend
+blender -b blender/build/hollow_assets.blend -P blender/scripts/export_hollow.py   # FBX + build/hollow_styles.json
+lune run blender/tools/dragon_poses.luau > blender/build/dragon_poses.json        # DragonRig's poses for the renders
+blender -b blender/build/hollow_assets.blend -P blender/scripts/render_hollow.py  # [-- gear lineup dragon]
+python3 blender/scripts/compose_hollow.py
+```
+
+`export_hollow.py` writes the FBX files but not `src/shared/Generated/ModelStyles.luau` (the full export does, for
+every set: run `SKIP_RENDER=1 blender/build_all.sh` (or `build_scene.py` then `export_assets.py`) before uploading,
+or the new pieces are coloured by AssetLoader's guess).
+
+| Set | Tris | Pieces |
+| --- | --- | --- |
+| `Inf_Shambler` | 2827 | `Head_Hood`, `UpperTorso_Tabard` (front and back panels torn into strips), `LeftUpperArm_Pauldron` (rusted, riveted), `UpperTorso_Strap`, `UpperTorso_Plate` (a scrap of breastplate), `RightLowerArm_Wraps`, `LowerTorso_Belt` (rope, a knot and hanging ends) |
+| `Inf_Runner` | 2396 | `Head_Mane`, `UpperTorso_Spine` (vertebrae with spurs), `UpperTorso_Rags`, `<Side>Hand_Claws`, `<Side>LowerLeg_Wraps` |
+| `Inf_Bloater` | 5326 | the second batch's nine pieces recoloured, plus `UpperTorso_Bands`, `UpperTorso_Buckles`, `Head_Hood` |
+| `Inf_Howler` | 2154 | `Head_Jaw`, `Head_Maw`, `Glow_Head` kept; `Head_Veil`, `UpperTorso_Shroud`, `Head_Hair` (the swollen skull and throat sac are gone) |
+| `Inf_Spitter` | 4635 | the sacs, lips and glows kept; `Head_Cowl`, `UpperTorso_Mantle`, `UpperTorso_Rope` |
+| `Inf_Binder` | 8144 | `Head_Hood`, `UpperTorso_Cloak`, `UpperTorso_Chains` (chest and waist), `<Side>LowerArm_Chains` (the right one with a hanging length), `Glow_UpperTorso`, `Glow_<Side>LowerArm` |
+| `Inf_Ripper` | 2492 | the claws, spines, spurs and spikes kept (bone); `UpperTorso_Mantle` (hide), `UpperTorso_Fur`, `Head_Brow` |
+| `Inf_Brute` | 5004 | the plates, calluses and mass kept (stone); `Head_Horns`, `Head_Tusks`, `UpperTorso_Moss` |
+| `Inf_Leech` | 4912 | the tendrils, pad and glow kept; `Head_Hood`, `UpperTorso_Robe` |
+| `Inf_Stalker` | 6814 | `Head_Helm`, `Glow_Head` (the eye slit), `Head_Plume`, `UpperTorso_Cuirass`, `UpperTorso_Gorget`, `<Side>UpperArm_Pauldron`, `<Side>LowerArm_Vambrace`, `LowerTorso_Faulds`, `<Side>LowerLeg_Greave`, `UpperTorso_Cape` |
+| `Boss_Matriarch` | 7096 | the second batch's thirteen pieces, plus `Head_Crown`, `Head_Coral`, `Glow_Head` (pearls), `UpperTorso_Mantle` |
+| `Boss_Warden` | 8486 | the plates, cores, ice, gauntlets and greaves kept (`Head_Plate` and `Head_Ice` dropped); `Head_Helm`, `Head_Horns`, `Head_Beard`, `Head_Icicles`, `UpperTorso_Furs` |
+| `Boss_Dragon` | 13844 | 22 segments, 32 extra pieces (6 membranes, belly scutes, spines, horns, teeth, claws, the tail blade, 3 glows), 22 `J_` markers and the frame markers |
+
+- **Materials.** New finishes `hl_*` and `dr_*` with Roblox materials set in `props_grounded.FINISH_MATERIAL` from the
+  scripts: rust and chains CorrodedMetal, the Pale Knight's plate and the Frost Giant's iron Metal, bone, tusk and
+  coral Limestone, stone Slate and Rock, moss LeafyGrass, cloth, hair, rope and fur Fabric, hide and membranes
+  Leather; the dragon's scales Slate and belly Sandstone. Glow pieces use the game's glow colours.
+- **Loading.** AssetLoader's list of models predates `Inf_Shambler`, `Inf_Runner` and `Boss_Dragon`, so
+  `src/match/server/Systems/HollowAssets.luau` loads those three once they are uploaded (after AssetLoader's own
+  uploads, the same framing and colouring, kept in `ReplicatedStorage.Assets` so `AssetLoader.has`/`mountKit` see
+  them; it turns each `J_<Segment>` marker into an Attachment `Joint` on its segment). Adding the three names to
+  AssetLoader's list would make HollowAssets a no-op.
+- **The dragon in game.** `DragonRig.rig` joins the uploaded parts (or the part-built stand-in, `DragonRig.buildStandIn`,
+  until the upload exists) with a Motor6D per segment at its `Joint` and welds the extra pieces to their segment.
+  Hit zones follow the segment: `Head`/`Jaw` Head, `Torso`/`Hips`/`Neck*` Torso, the rest Limb (wing pieces carry
+  `Wing = true` and take Enemies.Dragon.WingDamage on top).
+- **The folded wings.** Rigid membranes can't fold flat from a four-legged stance, so on the ground it stands on its
+  hind legs with the wing elbows raised behind the shoulders and the membranes hanging down its flanks like a cape
+  (`DragonRig.Poses.Ground`, solved so the folded fingers and membranes stay a few studs clear of the ground).
+
+## Fantasy turn: hero weapons, hero kits, world props and hero animations
+
+The heroes of `docs/FANTASY.md` get their own Blender assets, all generated by `blender/build_all.sh` like the rest:
+`blender/scripts/heroes_fantasy.py` (weapons), `kits_fantasy.py` (kits), `props_fantasy.py` (world props), all
+registered into `props.py`, and `anim_fantasy.py` (animations, registered into `anim_defs.py`; contact poses from
+`blender/tools/ik_fantasy.py` via `ik_poses_fantasy.py`, feet checked by `blender/tools/check_fantasy_anims.py`).
+Review sheets: `assets/previews/sheet_fantasy_weapons.png`, `sheet_fantasy_kits.png`, `sheet_fantasy_props.png`
+(with a dusk shot, glow lit), `sheet_fantasy_anims.png` and `sheet_fantasy_holds.png` (`render_fantasy.py`, then
+`compose_fantasy.py`). Weathered heroic fantasy: worn steel, blackened iron, leather, wood, cord and cloth, a little
+gold, runes that glow on the staff, the arcanist and the world props; no blood.
+
+**New material keys** (`ROBLOX_MATERIAL`, registered by `heroes_fantasy.py`): `stone` → Slate (standing stones),
+`iron` → CorrodedMetal (brazier, chest bands), `fur` → Carpet (the Breaker's mantle and boot cuffs), `planks` →
+WoodPlanks (the chest, the airship's gondola and cabin). Finish overrides (`FINISH_MATERIAL`): `fw_antler`,
+`fw_horn`, `kg_horn` → Limestone; `ka_parchment` → Plaster; `fp_plinth` → Cobblestone.
+
+### Hero weapons (weapon frame: `Grip` at the holding hand, `Fwd` +f, `Up` +u)
+
+| Model | Hero | Size (studs) | Tris | Parts | Markers |
+| --- | --- | --- | --- | --- | --- |
+| `Hero_BusterSword` | Breaker | 6.9 long; blade 5.2 × 1.06, 0.18 thick | 2830 | Blade, Edge, Fuller, Guard, Handle, Pommel, Inlay | `Grip` = the upper hand under the guard; `Support` (0, -0.62, 0) = the lower hand on the grip. Edge down (-u), spine up; two notches in the spine, nicks in the edge, a gold maker's mark |
+| `Hero_Longbow` | Ranger | 4.8 tall | 2244 | Riser, Limbs, Nocks, Handle, Bands, Wraps, String | Held in the **left** hand. `Grip` = the middle of the grip; `Fwd` = the arrow's direction; `Up` = the upper limb. `Support` (0, -0.5, 0.33) = the nocking point at brace (where the drawing hand starts); `Muzzle` (0, 0.1, 0.33) = the arrow rest; `Sight` (0, -2.1, 0.33) = the nock at full draw (the sight line runs down the arrow through `Muzzle`). Draw length 2.1 |
+| `Hero_Arrow` | Ranger | 2.42 long | 508 | Shaft, Head, Fletching, Nock | `Grip` = the nock (where the drawing hand holds it), `Fwd` along the shaft, `Up` = the cock feather, `Muzzle` = the broadhead's tip |
+| `Hero_RuneStaff` | Arcanist | 5.95 long | 3356 | Shaft, Handle, Bands, Prongs, Fittings, Glow | `Grip` = the right hand; `Support` (0, 1.0, 0) = the left hand above it; `Muzzle` (0, 3.62, 0) = the crystal. `Glow` = the crystal and the runes round the collar |
+| `Hero_ArmingSword` | Knight | 3.8 long | 1932 | Blade, Edge, Fuller, Guard, Handle, Wire, Pommel | `Grip` at the middle of the grip |
+| `Hero_KiteShield` | Knight | 2.0 wide × 3.3 tall | 2876 | Face, Rim, Emblem, Straps | Held on the **left** forearm. `Grip` = the handle (the fist); `Fwd` = along the forearm towards the hand; `Up` = the shield's top; the face points to -s (outward from the left arm, forward when the forearm lies across the chest). The back sits 0.58 out from the arm's axis |
+| `Hero_Mace` | Cleric | 3.2 long | 1848 | Shaft, Handle, Head, Fittings | `Grip` at the middle of the grip; seven flanges, a gold sun boss |
+| `Hero_HandCrossbow` | Cleric | 1.67 long, prod 1.52 across | 1866 | Stock, Prod, String, Bolt, Fittings, Sights | `Muzzle` (0, 1.33, 0.45) = the bolt's tip; `Sight` (0, -0.02, 0.585) = the rear notch (the line along +f passes the front post's tip); `Support` (0, 0.66, 0.10) = under the fore-stock. Modelled cocked and loaded |
+| `Hero_Flintlock` | Gunslinger (one in each hand) | 1.52 long | 2272 | Stock, Barrel, Lock, Hammer, Furniture, Ramrod, Sights | `Muzzle` (0, 1.30, 0.34); `Sight` (0, 0.06, 0.44) = the rear notch on the tang (the line passes the front blade's tip); `Support` (-0.13, -0.02, -0.06) = the palm wrapping the grip, like the P9; `Eject` (0.1, 0.33, 0.37) = the priming pan (where the flash and smoke come out) |
+| `Hero_HuntingKnife` | Ranger | 1.39 long | 782 | Blade, Edge, Fuller, Guard, Handle, Pommel | `Grip` at the antler handle |
+
+Moving parts, each with its origin at its own centre: the longbow's and the crossbow's `String`, the crossbow's
+`Bolt` and the flintlock's `Hammer` (the cock and its flint). `Edge` (the honed bevels), `Fuller`, `Inlay`, `Wire`,
+`Bands`, `Wraps`, `Fittings`, `Furniture` and so on only need their ModelStyles colour.
+
+### Hero kits (`Kit_<Hero>`, built like the grounded kits)
+
+| Kit | Tris | Reads as | Pieces besides the plain body-part sleeves and trousers |
+| --- | --- | --- | --- |
+| `Kit_Breaker` | 9774 | Heavy bruiser | `Head` (dark padded coif), `Head_Helm` (iron spectacle helm), `Head_Aventail` (mail), `UpperTorso_Plate`, `UpperTorso_Trim`, `UpperTorso_Mantle` (fur), `UpperTorso_Baldric`, `UpperTorso_Buckle`, `LowerTorso` (the big belt), `LowerTorso_Gear` (buckle frame, pouches), `LowerTorso_Sash`, `<Side>UpperArm_Pauldron` and `_Trim` (three lames), `<Side>LowerArm_Bracer` and `_Straps`, `<Side>UpperLeg_Tasset`, `<Side>LowerLeg_Greave`, `<Side>LowerLeg_Fur` |
+| `Kit_Ranger` | 4928 | Hooded archer | `Head` (dark wrap), `Head_Hood` (deep, pointed), `Head_Mask` (scarf), `UpperTorso_Mantle` (ragged hooded cape), `UpperTorso_Cloak`, `UpperTorso_Quiver`, `UpperTorso_Fletching`, `UpperTorso_Fittings`, `LowerTorso_Gear` (pouch, knife sheath), `<Side>LowerArm_Bracer` and `_Straps`, `<Side>LowerLeg_Wraps` |
+| `Kit_Knight` | 8380 | Plate and tabard | `Head` (padding), `Head_Helm` (closed helm with a visor slit), `Head_Vents`, `Head_Plume`, `UpperTorso_Plate` (breast, back, gorget), `UpperTorso_Trim`, `UpperTorso_Tabard`, `UpperTorso_Device` (the shield's star), `LowerTorso_Tabard`, `LowerTorso_Trim`, `LowerTorso_Belt`, `LowerTorso_Buckle`, `<Side>UpperArm_Pauldron` and `_Trim`, `<Side>LowerArm_Vambrace`, `<Side>UpperLeg_Cuisse`, `<Side>LowerLeg_Greave` |
+| `Kit_Arcanist` | 6546 | Robed rune-mage | `Head` (shadow), `Head_Cowl`, `Head_Trim`, `Head_Mask`, `Glow_Head` (rune circlet), `UpperTorso_Mantle`, `UpperTorso_Trim`, `UpperTorso_Stole`, `Glow_UpperTorso` (runes on the stole), `LowerTorso_Skirt`, `LowerTorso_Book`, `LowerTorso_Pages`, `LowerTorso_Clasp`, `<Side>LowerArm_Bracer`, `Glow_<Side>LowerArm` (rune bands), robe legs, `<Side>LowerLeg_Trim` |
+| `Kit_Cleric` | 5454 | Cream and gold healer | `Head` (shadow), `Head_Hood`, `Head_Trim` (gold circlet with a sun), `Head_Veil`, `Glow_Head`, `UpperTorso` (mail), `UpperTorso_Vestment`, `UpperTorso_Trim` (gold sun on the chest), `UpperTorso_Stole`, `UpperTorso_StoleTips`, `Glow_UpperTorso`, `LowerTorso_Gear` (satchel, tonic vials, prayer book), `LowerTorso_Vestment`, `LowerTorso_Trim`, `<Side>LowerArm_Cuff` |
+| `Kit_Gunslinger` | 4606 | Long coat and wide hat | `Head` (shadow), `Head_Hat`, `Head_Band`, `Head_Feather`, `Head_Mask` (bandana), `UpperTorso` (waistcoat), `UpperTorso_Buttons`, `UpperTorso_Coat`, `UpperTorso_Bandolier`, `UpperTorso_Cartridges`, `UpperTorso_Flask`, `LowerTorso_Coat` (tails), `LowerTorso_Holsters`, `LowerTorso_Brass`, `<Side>LowerArm_Buttons` |
+
+Every kit has the plain `RightUpperArm`, `RightLowerArm`, `LeftUpperArm`, `LeftLowerArm` sleeves for the first-person
+arms; hands and feet stay bare. Helmets and hoods are rounded boxes big enough that the 1.3-stud `Head` wrap's
+corners stay inside them (checked on the sheet: nothing pokes through).
+
+### World props (replacing the modern ones)
+
+| Model | Replaces | Size (x × front-back × height) | Tris | Parts | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `Wardfire` | `Beacon` | 3.6 × 3.2 × 10.9 | 2800 | Plinth, Stone, BrazierStem, Brazier, Glow | A rune-cut standing stone (8.55 tall) on a two-step plinth, an iron brazier clamped on top. `Glow` = the column of runes down the front and the coals in the bowl (rim at 10.45, under BeaconService's light anchor at 10.5) plus runes round the rim |
+| `WayfarerCache` | `SupplyCache` | 4.0 × 2.9 × 4.45 | 3848 | Chest, Lid, ChestBand, Goods, LanternPost, LanternArm, LanternCap, Glow | An iron-banded chest (lid open backwards on its goods) under a lantern hung from a post behind it; `Glow` = the lantern's flame |
+| `SpeakingStone` | `RadioSet` | 2.2 × 2.25 × 2.5 | 1624 | Base, Stone, Glow | A waist-high stone; `Glow` = the sigil on its face (two rings, a seven-point star, runes round it) |
+| `Airship` | `Chopper` | 10.8 × 30.1 × 19.7 | 7390 | Envelope, EnvelopeCap, Patches, Fin, Frame, Rope, Gondola, GondolaRail, Cabin, Lamps, Glow, PropellerStarboard, PropellerPort | A patched canvas envelope with leather caps and straps, four tail fins, a keel frame and rigging down to a boat-shaped gondola (railing, a stern cabin, a ship's wheel) and two propellers on outriggers. Origin and a `Pivot` marker on the gondola's deck; the hull hangs 2.1 below it, the envelope's top is 17.6 above. Bow towards Blender +Y |
+
+### Hero animations (R15)
+
+| Name | Length | Loop | Priority | Keys | Impact | Weapons (hand) and notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| Greatsword_Hold | 1.0 | yes | Action | Upper | | Hero_BusterSword (R): both hands on the grip in front of the chest, the blade flat over the right shoulder |
+| Greatsword_Swing1 | 0.6 | no | Action2 | Upper | 0.25 | Wide cleave right to left |
+| Greatsword_Swing2 | 0.6 | no | Action2 | Upper | 0.25 | Backhand cleave left to right |
+| Greatsword_Heavy | 1.0 | no | Action2 | Full | 0.55 | Overhead chop into the ground ahead (the tip touches down 6.6 ahead), knees bent, soles flat |
+| Bow_Hold | 1.0 | yes | Action | Upper | | Hero_Longbow (L): bow low and canted, the right hand on the string |
+| Bow_Draw | 0.6 | no | Action2 | Upper | | Ends at full draw: side-on, the right hand flat at the cheek, 2.1 behind the bow. The game holds the last key |
+| Bow_Release | 0.25 | no | Action3 | Upper | | The right hand snaps back past the ear, then settles |
+| Staff_Hold | 1.0 | yes | Action | Upper | | Hero_RuneStaff (R): diagonal two-handed hold, the crystal up by the left shoulder |
+| Staff_Cast | 0.5 | no | Action2 | Upper | 0.2 | The crystal swung to point at the target |
+| Staff_Heavy | 0.9 | no | Action2 | Upper | 0.55 | Gathered overhead, then thrust |
+| SwordShield_Hold | 1.0 | yes | Action | Upper | | Hero_ArmingSword (R), Hero_KiteShield (L): the shield in guard across the body, the sword ready |
+| Sword_Swing1 | 0.45 | no | Action2 | Upper | 0.18 | Forehand, high right to low left; the shield arm keeps its guard |
+| Sword_Swing2 | 0.45 | no | Action2 | Upper | 0.18 | Backhand, left to right |
+| Shield_Block | 0.3 | no | Action3 | Upper | | Keys the waist, head and left arm only: the shield square in front. The game holds the last key |
+| Shield_Bash | 0.5 | no | Action3 | Upper | 0.2 | Waist, head and left arm: a shield punch |
+| Crossbow_Hold | 1.0 | yes | Action | Upper | | Hero_HandCrossbow (R): two-handed aim, the left hand under the fore-stock |
+| Crossbow_Fire | 0.2 | no | Action3 | Arms | | Kick |
+| Crossbow_Reload | 1.6 | no | Action3 | Upper | | Muzzle down; the left hand on the string (0.25), spans it back to the nut (0.55), takes a bolt from the left hip (0.85), lays it in the groove (1.1), pushes it home (1.3) |
+| Flintlock_Hold | 1.0 | yes | Action | Upper | | Hero_Flintlock in each hand: both arms out, pistols level |
+| Flintlock_Fire | 0.2 | no | Action3 | Arms | | Both forearms kick, the right harder |
+| Flintlock_Reload | 1.4 | no | Action3 | Upper | | By the pair: muzzles up at the chest, a tap, up again, cocked muzzle-down, back out |
+| Spell_Throw | 0.6 | no | Action3 | Upper | 0.3 | Keys the waist, head and left arm only (the right hand keeps its weapon): an overhand cast or throw with the left hand, released at 0.3 |
+| Banner_Plant | 0.8 | no | Action3 | Full | 0.5 | Both hands on a pole raised overhead, driven down into the ground with a crouch (the game spawns the banner) |
+| Earth_Slam | 0.9 | no | Action3 | Full | 0.5 | Hero_BusterSword: raised overhead and driven point-first into the ground ahead (the blade sinks about 2 studs), deep crouch, soles flat |
+
+### Notes from building them
+
+- **Left-hand weapons.** `Hero_Longbow` and `Hero_KiteShield` are modelled to be mounted on the LEFT hand
+  (`AssetLoader.mountWeapon(character, name, "LeftHand")`); their `Support` (bow) is where the right hand goes. The
+  animations above and the review sheets mount them that way. The twin pistols are the same `Hero_Flintlock` model
+  mounted on both hands.
+- **Moving parts the loader doesn't know yet.** `AssetLoader`'s `MOVING` set (Magazine, Slide, Bolt, Pump, Cover) gives
+  moving parts a Motor6D; `String` and `Hammer` need adding there for the view model to animate them (`Bolt` is already
+  in). Point markers are only the contract's (`Muzzle`, `Sight`, `Support`, `Eject`, `Pivot`), so nothing else would
+  be left visible.
+- **The bow string** is one straight part at brace (the limb tips are its two ends along its long axis). To draw it,
+  hide it and stretch two copies from its ends to the drawing hand; the third-person animations draw the hand back to
+  `Sight` (2.1 behind the grip) without the string following. The arrow (`Hero_Arrow`) goes on the bow's arrow line:
+  its `Grip` on the nocking point, `Fwd` along the bow's `Fwd`.
+- **The shield's wrist stays straight.** With the hand's -Y along the forearm, the shield lies along the back of the
+  forearm only while the wrist is straight; the poses here keep `LeftHand` at identity for the shield. A bent wrist
+  pushes the forearm through the boards.
+- **Two hands on a greatsword with blocky shoulders 3 studs apart.** In `Greatsword_Hold` the left hand is 0.05 from
+  `Support`; in the fast swing frames and the overhead raises it drifts up to 0.25 (it still overlaps the grip). The
+  holds are within 0.13 (`HAND_CHECK` lines from `render_fantasy.py`): staff 0.09, crossbow 0.08, bow at full draw
+  0.005, bow at rest 0.13.
+- **Holding animations.** `Bow_Draw` and `Shield_Block` don't loop; they end on the held pose, which the game keeps
+  (pause the track on its last key) until the release or the end of the block.
+- **The Earth_Slam blade goes into the ground** at the impact (about 2 studs of the blade below y = 0): it is meant
+  to be driven in, the shockwave line starting from it.
+- **Prop sizes for AssetLoader.PROP_SIZE**: Wardfire 10.94 tall (11, TALL), WayfarerCache longest side 4.45 (the
+  lantern post's height; 4 is within the 35 % band), SpeakingStone 2.5 tall (2.6, TALL), Airship 30.1 long (30). The
+  airship's `Pivot` is on the deck, so placing the pivot at the landing zone puts the hull 2.1 into the ground: lift it
+  or let it hover.
+- **The airship's propellers** are two parts, `PropellerStarboard` and `PropellerPort` (not one `Propeller`), each with
+  its origin at its hub so the game can spin them about the ship's long axis.
+- **Triangle counts**: the Breaker (9774) and the Knight (8380) are heavier than the grounded kits (about 4k): they're
+  the plate heroes, every piece is its own MeshPart well under the 10k limit.
+- **Deterministic**: a fresh `build_scene.py` + `export_assets.py` re-exports all 20 models as `unchanged` and rewrites
+  no animation (checked twice in a row in a scratch copy).

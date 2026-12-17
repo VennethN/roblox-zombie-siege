@@ -3463,6 +3463,22 @@ function InfectedService.mark(model: Model, seconds: number)
 	end
 end
 
+-- Turns an infected on `target` (a character) for `seconds`: it drops its own choice of target and picks
+-- no other until then (the Breaker's Unbreakable). Calling it again extends the hold.
+function InfectedService.taunt(model: Model, target: Model, seconds: number)
+	local entry = byModel[model]
+	if not entry or entry.Dead or typeof(seconds) ~= "number" or typeof(target) ~= "Instance" or not target.Parent then
+		return
+	end
+	if entry.Target ~= target then
+		entry.Target = target
+		entry.Path = nil
+		entry.PathGoal = nil
+		entry.NextDirectCheck = 0
+	end
+	entry.NextRetarget = math.max(entry.NextRetarget, now() + math.max(0, seconds))
+end
+
 -- Scales an infected's walk speed (e.g. 0.75 for 2 s). The latest call wins; slows never stack.
 function InfectedService.slow(model: Model, multiplier: number, seconds: number)
 	local entry = byModel[model]

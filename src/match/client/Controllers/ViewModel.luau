@@ -626,30 +626,40 @@ end
 local function makeItem(kind: string): Model
 	local model = Instance.new("Model")
 	model.Name = "Item"
-	local function p(size: Vector3, color: Color3, cf: CFrame, shape: Enum.PartType?)
+	local function p(size: Vector3, color: Color3, cf: CFrame, shape: Enum.PartType?, material: Enum.Material?, transparency: number?)
 		local part = Instance.new("Part")
 		part.Size = size
 		part.Color = color
 		part.Shape = shape or Enum.PartType.Block
 		part.CFrame = cf
-		part.Material = Enum.Material.Plastic
+		part.Material = material or Enum.Material.Fabric
+		part.Transparency = transparency or 0
 		part.Anchored = true
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CastShadow = false
 		part.Parent = model
 	end
-	if kind == "Bandage" or kind == "TraumaPad" then
-		p(Vector3.new(0.5, 0.36, 0.36), Color3.fromRGB(235, 232, 220), CFrame.identity, Enum.PartType.Cylinder)
+	-- The remedies (docs/FANTASY.md): a linen roll, a herb poultice, splint sticks with a cord, a healing
+	-- draught in a round flask, a tonic in a slim vial.
+	local glass, cork = Enum.Material.Glass, Enum.Material.Wood
+	if kind == "Bandage" then
+		p(Vector3.new(0.5, 0.36, 0.36), Color3.fromRGB(226, 218, 196), CFrame.identity, Enum.PartType.Cylinder)
+	elseif kind == "TraumaPad" then
+		p(Vector3.new(0.55, 0.12, 0.42), Color3.fromRGB(214, 204, 172), CFrame.identity)
+		p(Vector3.new(0.4, 0.06, 0.3), Color3.fromRGB(96, 118, 64), CFrame.new(0, 0.07, 0), nil, Enum.Material.Grass)
+		p(Vector3.new(0.06, 0.14, 0.44), Color3.fromRGB(120, 92, 60), CFrame.new(0.12, 0, 0), nil, Enum.Material.Leather)
 	elseif kind == "Splint" then
-		p(Vector3.new(0.12, 0.12, 1.4), Color3.fromRGB(150, 110, 70), CFrame.new(-0.15, 0, 0))
-		p(Vector3.new(0.12, 0.12, 1.4), Color3.fromRGB(150, 110, 70), CFrame.new(0.15, 0, 0))
+		p(Vector3.new(0.12, 0.12, 1.4), Color3.fromRGB(150, 110, 70), CFrame.new(-0.15, 0, 0), nil, Enum.Material.Wood)
+		p(Vector3.new(0.12, 0.12, 1.4), Color3.fromRGB(150, 110, 70), CFrame.new(0.15, 0, 0), nil, Enum.Material.Wood)
+		p(Vector3.new(0.44, 0.16, 0.08), Color3.fromRGB(176, 150, 110), CFrame.new(0, 0, 0.3))
 	elseif kind == "Medkit" then
-		p(Vector3.new(1.0, 0.7, 0.45), Color3.fromRGB(70, 110, 70), CFrame.identity)
-		p(Vector3.new(0.4, 0.12, 0.47), Color3.fromRGB(235, 235, 230), CFrame.identity)
-		p(Vector3.new(0.12, 0.4, 0.47), Color3.fromRGB(235, 235, 230), CFrame.identity)
+		p(Vector3.new(0.62, 0.62, 0.62), Color3.fromRGB(170, 40, 46), CFrame.identity, Enum.PartType.Ball, glass, 0.25)
+		p(Vector3.new(0.3, 0.16, 0.16), Color3.fromRGB(200, 214, 210), CFrame.new(0, 0.38, 0) * CFrame.Angles(0, 0, math.pi / 2), Enum.PartType.Cylinder, glass, 0.4)
+		p(Vector3.new(0.12, 0.18, 0.18), Color3.fromRGB(130, 98, 62), CFrame.new(0, 0.54, 0) * CFrame.Angles(0, 0, math.pi / 2), Enum.PartType.Cylinder, cork)
 	elseif kind == "Adrenaline" then
-		p(Vector3.new(0.7, 0.1, 0.1), Color3.fromRGB(230, 200, 60), CFrame.identity, Enum.PartType.Cylinder)
+		p(Vector3.new(0.62, 0.14, 0.14), Color3.fromRGB(70, 150, 96), CFrame.identity, Enum.PartType.Cylinder, glass, 0.3)
+		p(Vector3.new(0.1, 0.12, 0.12), Color3.fromRGB(130, 98, 62), CFrame.new(0.35, 0, 0), Enum.PartType.Cylinder, cork)
 	else
 		local assets = ReplicatedStorage:FindFirstChild("Assets")
 		local template = assets and assets:FindFirstChild(kind)
