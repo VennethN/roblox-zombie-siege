@@ -1,5 +1,5 @@
 -- Real-server check that the uploaded fantasy assets load in the match place, not their part-built
--- stand-ins: hero weapons (with their markers and moving parts), hero kits, the world props, the Hollow's
+-- stand-ins: hero weapons (with their markers and moving parts), hero kits, the world props, the thrown items, the Hollow's
 -- newer sets and the dragon (HollowAssets), and every hero animation (a keyframe sequence per id).
 -- Run after tools/upload_assets.py and a saved place version:
 --   python3 tools/run_luau.py --universe-id 10788843794 --place-id 72664042853100 --timeout 300 tests/check_uploads.luau
@@ -21,7 +21,8 @@ local models = {}
 for _, name in {
 	"Hero_BusterSword", "Hero_Longbow", "Hero_Arrow", "Hero_RuneStaff", "Hero_ArmingSword", "Hero_KiteShield", "Hero_Mace",
 	"Hero_HandCrossbow", "Hero_Flintlock", "Hero_HuntingKnife", "Kit_Breaker", "Kit_Ranger", "Kit_Knight", "Kit_Arcanist",
-	"Kit_Cleric", "Kit_Gunslinger", "Wardfire", "WayfarerCache", "SpeakingStone", "Airship",
+	"Kit_Cleric", "Kit_Gunslinger", "Wardfire", "WayfarerCache", "SpeakingStone", "Airship", "Throw_FireFlask",
+	"Throw_BlastPowder", "Throw_FlashPowder", "Throw_OilFlask",
 } do
 	local source = AssetLoader.source(name)
 	local line = tostring(source)

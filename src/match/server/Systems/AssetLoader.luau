@@ -67,6 +67,11 @@ local PROP_SIZE: { [string]: number } = {
 	PipeBomb = 0.7,
 	Flashbang = 0.5,
 	Molotov = 0.8,
+	-- The fantasy throwables (Config.Items `Model`, blender/scripts/throwables_fantasy.py) that replace those four.
+	Throw_FireFlask = 0.45,
+	Throw_BlastPowder = 0.7,
+	Throw_FlashPowder = 0.5,
+	Throw_OilFlask = 0.8,
 	-- The heroes' skill props (docs/FANTASY.md; part-built here until made in Blender).
 	Snare = 1.4,
 	RallyBanner = 7.2,
@@ -75,7 +80,20 @@ local PROP_SIZE: { [string]: number } = {
 	Fireball = 1.2,
 }
 local TALL = { Beacon = true, Pustule = true, TraumaStation = true, Wardfire = true, SpeakingStone = true, RallyBanner = true, SanctuaryWard = true }
-local CENTRED = { MedPack = true, Flare = true, Frag = true, PipeBomb = true, Flashbang = true, Molotov = true, MendingLight = true, Fireball = true }
+local CENTRED = {
+	MedPack = true,
+	Flare = true,
+	Frag = true,
+	PipeBomb = true,
+	Flashbang = true,
+	Molotov = true,
+	Throw_FireFlask = true,
+	Throw_BlastPowder = true,
+	Throw_FlashPowder = true,
+	Throw_OilFlask = true,
+	MendingLight = true,
+	Fireball = true,
+}
 
 local GLOW: { [string]: Color3 } = {
 	Beacon = Color3.fromRGB(255, 236, 200),
@@ -131,6 +149,34 @@ local STANDIN_STYLES: { [string]: { [string]: { any } } } = {
 		Rope = { 120, 104, 78, "Fabric" },
 		Fin = { 122, 64, 48, "WoodPlanks" },
 		Propeller = { 70, 52, 36, "Wood" },
+	},
+	-- The fantasy throwables, as their Blender export colours them (these also colour the uploads until
+	-- ModelStyles lists them): glass and brass, wood and iron, linen and leather.
+	Throw_FireFlask = {
+		Flask = { 189, 204, 194, "Glass" },
+		Glow = { 255, 107, 28, "Neon" },
+		Cage = { 158, 120, 61, "Metal" },
+		Stopper = { 148, 112, 74, "Wood" },
+		Fuse = { 54, 43, 31, "Fabric" },
+	},
+	Throw_BlastPowder = {
+		Keg = { 110, 71, 38, "Wood" },
+		Heads = { 82, 54, 31, "Wood" },
+		Hoops = { 54, 51, 48, "CorrodedMetal" },
+		Bung = { 158, 120, 61, "Metal" },
+		Fuse = { 54, 43, 31, "Fabric" },
+	},
+	Throw_FlashPowder = {
+		Pouch = { 181, 166, 133, "Fabric" },
+		Cord = { 66, 41, 23, "Leather" },
+		Seal = { 117, 23, 18, "Plastic" },
+		Fuse = { 54, 43, 31, "Fabric" },
+	},
+	Throw_OilFlask = {
+		Bottle = { 163, 184, 148, "Glass" },
+		Oil = { 204, 133, 33, "Glass" },
+		Stopper = { 148, 112, 74, "Wood" },
+		Rag = { 143, 120, 87, "Fabric" },
 	},
 }
 
@@ -844,6 +890,39 @@ local function propBuilders(): { [string]: (Model) -> () }
 		Molotov = function(m)
 			piece(m, "Bottle", Vector3.new(0.6, 0.3, 0.3), CFrame.Angles(0, 0, math.pi / 2), Enum.PartType.Cylinder)
 			box(m, "Rag", Vector3.new(0.12, 0.25, 0.12), Vector3.new(0, 0.42, 0))
+		end,
+		-- The fantasy throwables, centred like the grenades. A round glass flask of alchemist's fire, corked, with
+		-- a fuse.
+		Throw_FireFlask = function(m)
+			piece(m, "Flask", Vector3.new(0.29, 0.29, 0.29), CFrame.new(0, -0.08, 0), Enum.PartType.Ball)
+			piece(m, "Glow", Vector3.new(0.22, 0.22, 0.22), CFrame.new(0, -0.1, 0), Enum.PartType.Ball)
+			box(m, "Stopper", Vector3.new(0.09, 0.1, 0.09), Vector3.new(0, 0.12, 0))
+			box(m, "Fuse", Vector3.new(0.02, 0.06, 0.02), Vector3.new(0.01, 0.2, 0))
+		end,
+		-- A small banded powder keg lying along Z, the fuse out of its front (-Z) head.
+		Throw_BlastPowder = function(m)
+			piece(m, "Keg", Vector3.new(0.57, 0.29, 0.29), CFrame.new(0, 0, 0.06) * CFrame.Angles(0, math.pi / 2, 0), Enum.PartType.Cylinder)
+			for _, z in { 0.28, -0.16 } do
+				piece(m, "Hoops", Vector3.new(0.08, 0.31, 0.31), CFrame.new(0, 0, z) * CFrame.Angles(0, math.pi / 2, 0), Enum.PartType.Cylinder)
+			end
+			box(m, "Bung", Vector3.new(0.06, 0.06, 0.04), Vector3.new(0, 0, -0.23))
+			box(m, "Fuse", Vector3.new(0.02, 0.02, 0.1), Vector3.new(0, 0.01, -0.29))
+		end,
+		-- A linen pouch of flash powder tied at the neck, a wax seal on its front.
+		Throw_FlashPowder = function(m)
+			piece(m, "Pouch", Vector3.new(0.3, 0.3, 0.3), CFrame.new(0, -0.1, 0), Enum.PartType.Ball)
+			box(m, "Pouch", Vector3.new(0.1, 0.12, 0.1), Vector3.new(0, 0.11, 0))
+			box(m, "Cord", Vector3.new(0.12, 0.03, 0.12), Vector3.new(0, 0.09, 0))
+			piece(m, "Seal", Vector3.new(0.014, 0.07, 0.07), CFrame.new(0.04, -0.1, 0.15) * CFrame.Angles(0, math.pi / 2, 0), Enum.PartType.Cylinder)
+			box(m, "Fuse", Vector3.new(0.02, 0.07, 0.02), Vector3.new(0.01, 0.2, 0))
+		end,
+		-- A tall green-glass flask of lamp oil, corked, a rag knotted round its neck.
+		Throw_OilFlask = function(m)
+			piece(m, "Bottle", Vector3.new(0.5, 0.27, 0.27), CFrame.new(0, -0.15, 0) * CFrame.Angles(0, 0, math.pi / 2), Enum.PartType.Cylinder)
+			piece(m, "Bottle", Vector3.new(0.26, 0.08, 0.08), CFrame.new(0, 0.18, 0) * CFrame.Angles(0, 0, math.pi / 2), Enum.PartType.Cylinder)
+			piece(m, "Oil", Vector3.new(0.32, 0.23, 0.23), CFrame.new(0, -0.22, 0) * CFrame.Angles(0, 0, math.pi / 2), Enum.PartType.Cylinder)
+			box(m, "Stopper", Vector3.new(0.07, 0.1, 0.07), Vector3.new(0, 0.34, 0))
+			box(m, "Rag", Vector3.new(0.13, 0.09, 0.13), Vector3.new(0, 0.17, 0))
 		end,
 	}
 end

@@ -407,17 +407,9 @@ ICONS = [
     ("Item_L308", weapon_icon("L308", 12)), ("Item_D10", weapon_icon("D10", 13)), ("Item_Anvil", weapon_icon("Anvil", 14)),
     ("Item_FireAxe", weapon_icon("FireAxe", 50)), ("Item_Machete", weapon_icon("Machete", 45)),
     ("Item_Knife", weapon_icon("Knife", 40)),
-    ("Item_Frag", throwable_icon("Frag", Matrix.Rotation(math.radians(200), 4, "Z"))),
-    ("Item_PipeBomb", throwable_icon("PipeBomb", Matrix.Rotation(math.radians(30), 4, "Y") @
-                                     Matrix.Rotation(math.radians(90), 4, "Z"))),
-    ("Item_Flashbang", throwable_icon("Flashbang", Matrix.Rotation(math.radians(200), 4, "Z"))),
-    ("Item_Molotov", throwable_icon("Molotov", Matrix.Rotation(math.radians(-12), 4, "Y"))),
-    ("Item_Bandage", model_icon(m_bandage)), ("Item_TraumaPad", model_icon(m_trauma_pad)),
-    ("Item_Splint", model_icon(m_splint)), ("Item_Medkit", model_icon(m_medkit)),
-    ("Item_Adrenaline", model_icon(m_injector, -40)), ("Item_Lifeline", model_icon(m_lifeline)),
-    ("Item_LightVest", model_icon(m_vest, False)), ("Item_HeavyVest", model_icon(m_vest, True)),
-    ("Item_Helmet", model_icon(m_helmet)), ("Item_GasMask", model_icon(m_gasmask)),
-    ("Item_AmmoBox", model_icon(m_ammo_box)),
+    # The fantasy turn redid the other item icons (the throwables, remedies, armour, mask and ammo) under the same
+    # names: render_ui_fantasy.py renders them, so they are left out here (the builders above stay for reference).
+    ("Item_Bandage", model_icon(m_bandage)), ("Item_Splint", model_icon(m_splint)),
     ("Ability_FragGrenade", ability_frag), ("Ability_AdrenalShot", ability_adrenal), ("Ability_MedPack", ability_medpack),
     ("Ability_TraumaStation", ability_station), ("Ability_Tripwire", ability_tripwire), ("Ability_Flare", ability_flare),
     ("Ability_PipeBomb", ability_pipebomb), ("Ability_Flashbang", ability_flashbang), ("Ability_AmmoCrate", ability_crate),

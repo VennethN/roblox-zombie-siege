@@ -463,3 +463,5 @@ import boat_grounded  # noqa: E402,F401
 import heroes_fantasy  # noqa: E402,F401
 import kits_fantasy  # noqa: E402,F401
 import props_fantasy  # noqa: E402,F401
+# The fantasy throwables (Throw_*) that replace the modern grenades.
+import throwables_fantasy  # noqa: E402,F401

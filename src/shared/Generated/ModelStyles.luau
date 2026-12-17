@@ -1059,6 +1059,32 @@ local ModelStyles: { [string]: { [string]: PartStyle } } = {
 		Lid = { 84, 89, 56, "Wood" },
 		Straps = { 140, 120, 76, "Fabric" },
 	},
+	["Throw_BlastPowder"] = {
+		Bung = { 158, 120, 61, "Metal" },
+		Fuse = { 54, 43, 31, "Fabric" },
+		Heads = { 82, 54, 31, "Wood" },
+		Hoops = { 54, 51, 48, "CorrodedMetal" },
+		Keg = { 110, 71, 38, "Wood" },
+	},
+	["Throw_FireFlask"] = {
+		Cage = { 158, 120, 61, "Metal" },
+		Flask = { 189, 204, 194, "Glass" },
+		Fuse = { 54, 43, 31, "Fabric" },
+		Glow = { 255, 107, 28, "Neon" },
+		Stopper = { 148, 112, 74, "Wood" },
+	},
+	["Throw_FlashPowder"] = {
+		Cord = { 66, 41, 23, "Leather" },
+		Fuse = { 54, 43, 31, "Fabric" },
+		Pouch = { 181, 166, 133, "Fabric" },
+		Seal = { 117, 23, 18, "Plastic" },
+	},
+	["Throw_OilFlask"] = {
+		Bottle = { 163, 184, 148, "Glass" },
+		Oil = { 204, 133, 33, "Glass" },
+		Rag = { 143, 120, 87, "Fabric" },
+		Stopper = { 148, 112, 74, "Wood" },
+	},
 	["TraumaStation"] = {
 		Case = { 69, 76, 56, "Plastic" },
 		Glow = { 102, 242, 122, "Neon" },

@@ -61,9 +61,12 @@ if [[ "${SKIP_RENDER:-0}" != "1" ]]; then
   echo "== 5b/6 render the fantasy previews (hero weapons, kits, world props, hero animations)"
   "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_fantasy.py" 2>&1 | grep -E 'MARKERS|HAND_CHECK|RENDER_OK|Error|Traceback' || true
   python3 "$HERE/scripts/compose_fantasy.py"
-  echo "== 6/6 render the grounded UI images"
+  echo "== 6/6 render the grounded UI images, then the fantasy ones (hero portraits, skill icons, item icons)"
   "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_ui_grounded.py" 2>&1 | grep -E 'UI_OK|Error|Traceback' || true
+  "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_ui_fantasy.py" 2>&1 | grep -E 'UI_OK|Error|Traceback' || true
+  "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_ui_fantasy.py" -- throwables 2>&1 | grep -E 'THROW|UI_OK|Error|Traceback' || true
   python3 "$HERE/scripts/ui_post.py" grounded
+  python3 "$HERE/scripts/compose_ui_fantasy.py"
   if [[ "${LEGACY:-0}" == "1" ]]; then
     echo "== legacy: sci-fi previews and UI images"
     "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_previews.py" 2>&1 | grep -E 'RENDER_OK|Error|Traceback' || true
