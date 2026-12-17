@@ -2,7 +2,8 @@
 
     blender -b blender/build/zombie_siege_assets.blend -P blender/scripts/render_grounded.py [-- what ...]
 
-what: weapons[:Name,...], kits[:Kit_X,...], props, anims[:Name,...], holds. Nothing = everything.
+what: weapons[:Name,...], kits[:Kit_X,...], props, anims[:Name,...], holds, infected[:Inf_X,...], lineup,
+boat. Nothing = everything.
 Raw renders and blender/build/previews_grounded/layout.json go to blender/build/previews_grounded/;
 compose_grounded.py turns them into the labelled sheets in assets/previews/ (marker crosses and the sight
 line are drawn there from the projected marker positions recorded here).
@@ -285,6 +286,278 @@ def render_kits(cam, layout, only=()):
 
 
 # ---------------------------------------------------------------------------
+# Infected and boss accessories on the blocky rig at the enemy's scale and colours
+# ---------------------------------------------------------------------------
+
+INFECTED = ["Inf_Bloater", "Inf_Howler", "Inf_Spitter", "Inf_Binder", "Inf_Ripper", "Inf_Brute", "Inf_Leech",
+            "Inf_Stalker", "Boss_Matriarch", "Boss_Warden", "Boss_Bloom"]
+INFECTED_VIEWS = [("front", 0), ("three-quarter", 35), ("right side", 90), ("back three-quarter", 215),
+                  ("back", 180)]
+
+
+def enemy_config():
+    """Scale and colours of every kind, read from src/shared/Config/Enemies.luau (the game's own values)."""
+    import re
+    with open(os.path.join(C.REPO_DIR, "src", "shared", "Config", "Enemies.luau"), encoding="utf-8") as fh:
+        text = fh.read()
+    out = {}
+    for m in re.finditer(r"^Enemies\.(\w+) = \{\n(.*?)^\}", text, re.S | re.M):
+        kind, body = m.group(1), m.group(2)
+
+        def rgb(field):
+            mm = re.search(r"\b%s = rgb\((\d+), (\d+), (\d+)\)" % field, body)
+            return tuple(int(v) / 255.0 for v in mm.groups()) if mm else None
+        scale = re.search(r"^\tScale = ([\d.]+)", body, re.M)
+        acc = re.search(r'^\tAccessory = "(\w+)"', body, re.M)
+        glow = re.search(r"^\tGlow = rgb\((\d+), (\d+), (\d+)\)", body, re.M)
+        out[kind] = {
+            "Scale": float(scale.group(1)) if scale else 1.0, "Skin": rgb("Skin"), "Shirt": rgb("Shirt"),
+            "Pants": rgb("Pants"), "Eyes": rgb("Eyes"),
+            "Glow": tuple(int(v) / 255.0 for v in glow.groups()) if glow else None,
+            "Accessory": acc.group(1) if acc else None,
+        }
+    return out
+
+
+def enemy_palette(cfg):
+    """NpcFactory's description rig: head and arms in Skin, torso in Shirt, legs and feet in Pants."""
+    return {"Head": cfg["Skin"], "Arms": cfg["Skin"], "Hands": cfg["Skin"], "Torso": cfg["Shirt"],
+            "Legs": cfg["Pants"], "Feet": cfg["Pants"], "Eyes": cfg["Eyes"], "Mouth": (0.14, 0.10, 0.10)}
+
+
+def glowing_eyes(arm, cfg):
+    mat = bpy.data.materials.get("%s_Eyes" % arm.name)
+    if mat is not None:
+        bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        lin = rig.srgb_to_linear(cfg["Eyes"])
+        bsdf.inputs["Emission Color"].default_value = (lin[0], lin[1], lin[2], 1.0)
+        bsdf.inputs["Emission Strength"].default_value = 2.5
+
+
+def infected_figure(name, gear, cfg, coll, location, yaw, palette=None):
+    """A blocky R15 rig in the kind's colours with its accessory pieces bone-parented, scaled as in game."""
+    arm = rig.build_rig(name, palette or enemy_palette(cfg), location=location, collection=coll)
+    glowing_eyes(arm, cfg)
+    bpy.context.view_layer.update()
+    objs = mount_kit(gear, arm, coll) if gear else []
+    arm.rotation_euler = (0, 0, math.radians(yaw))
+    arm.scale = (cfg["Scale"],) * 3
+    return arm, objs
+
+
+def gear_extent(gear):
+    objs = [o for o in props.prop_objects(gear) if part_of(o) not in props.MARKER_NAMES]
+    lo, hi = bbox(objs)
+    return lo, hi
+
+
+def render_infected(cam, layout, only=()):
+    import infected_grounded as IG
+    scene = bpy.context.scene
+    old = (scene.render.resolution_x, scene.render.resolution_y)
+    scene.render.resolution_x, scene.render.resolution_y = 1500, 600
+    cfgs = enemy_config()
+    for gear in INFECTED:
+        if gear not in props.BUILDERS or (only and gear not in only):
+            continue
+        kind = IG.INFECTED_KIND[gear]
+        cfg = cfgs[kind]
+        scale = cfg["Scale"]
+        lo, hi = gear_extent(gear)
+        reach = max(abs(lo.x), abs(hi.x), abs(lo.y), abs(hi.y), 2.0)       # widest half-extent of the gear
+        spacing = (2 * reach + 0.7) * scale
+        coll = new_collection("GI_" + gear)
+        for i, (_label, yaw) in enumerate(INFECTED_VIEWS):
+            infected_figure("GI_%s_%d" % (gear, i), gear, cfg, coll, (-i * spacing, 0, 0), yaw)
+        bpy.context.view_layer.update()
+        coll.hide_render = False
+        n = len(INFECTED_VIEWS)
+        height = max(hi.z, 5.3) * scale
+        aspect = scene.render.resolution_x / scene.render.resolution_y
+        width = max(n * spacing, (height + 0.8 * scale) * aspect)
+        mid = -(n - 1) / 2 * spacing
+        aim(cam, (mid, 0, height / 2 + 0.1 * scale), (0.0, -1.0, -0.1), width)
+        path = os.path.join(RAW_DIR, "infected_%s.png" % gear)
+        render_to(path)
+        tris = PG.tri_count([o for o in props.prop_objects(gear) if part_of(o) not in props.MARKER_NAMES])
+        parts = sorted(part_of(o) for o in props.prop_objects(gear) if part_of(o) not in props.MARKER_NAMES)
+        labels = [(label, screen(cam, (-i * spacing, 0, 0))[0]) for i, (label, _y) in enumerate(INFECTED_VIEWS)]
+        layout["infected"] = [e for e in layout["infected"] if e["name"] != gear]
+        layout["infected"].append({
+            "name": gear, "file": path, "labels": labels, "tris": tris, "parts": parts,
+            "title": "%s   (%s, scale %.2f)   %d tris   %d pieces" % (gear, kind, scale, tris, len(parts)),
+        })
+        coll.hide_render = True
+        print("RENDERED infected", gear, tris, "tris")
+    layout["infected"].sort(key=lambda e: INFECTED.index(e["name"]))
+    scene.render.resolution_x, scene.render.resolution_y = old
+
+
+LINEUPS = [
+    ("Regular infected, front", ["Shambler"] + INFECTED[:8], 0),
+    ("Regular infected, side", ["Shambler"] + INFECTED[:8], 90),
+    ("Bosses, front and side", ["Shambler", "Boss_Matriarch", "Boss_Warden", "Boss_Bloom",
+                                "Boss_Matriarch", "Boss_Warden", "Boss_Bloom"], None),
+]
+
+
+def render_lineup(cam, layout):
+    """Silhouettes at game scale (alpha only; compose_grounded.py fills them), the plain Shambler for reference."""
+    import infected_grounded as IG
+    scene = bpy.context.scene
+    old = (scene.render.resolution_x, scene.render.resolution_y, scene.render.film_transparent)
+    scene.render.resolution_x, scene.render.resolution_y = 1500, 420
+    scene.render.film_transparent = True
+    scene.render.image_settings.color_mode = "RGBA"
+    cfgs = enemy_config()
+    layout["lineup"] = []
+    for r, (title, names, yaw) in enumerate(LINEUPS):
+        coll = new_collection("GL_%d" % r)
+        x = 0.0
+        placed = []
+        for i, gear in enumerate(names):
+            kind = "Shambler" if gear == "Shambler" else IG.INFECTED_KIND[gear]
+            cfg = cfgs[kind]
+            view = yaw if yaw is not None else (0 if i <= 3 else 90)
+            scale = cfg["Scale"]
+            w = 4.0 if view == 0 else 1.4                    # the rig: arms out to +-2, 1 deep
+            if gear != "Shambler":
+                lo, hi = gear_extent(gear)
+                w = max(w, (hi.x - lo.x) if view == 0 else (hi.y - lo.y))
+            x -= w * scale / 2
+            infected_figure("GL_%d_%d" % (r, i), None if gear == "Shambler" else gear, cfg, coll, (x, 0, 0), view)
+            placed.append(("%s%s" % (kind, "" if yaw is not None or i == 0 else (" front" if view == 0 else " side")),
+                           x))
+            x -= w * scale / 2 + 0.8
+        bpy.context.view_layer.update()
+        coll.hide_render = False
+        height = max(6.6 * cfgs["Matriarch"]["Scale"] if yaw is None else 7.6 * 1.5, 5.5)
+        aspect = scene.render.resolution_x / scene.render.resolution_y
+        width = max(-x + 0.8, height * aspect)
+        aim(cam, (x / 2, 0, height / 2), (0.0, -1.0, 0.0), width)
+        path = os.path.join(RAW_DIR, "lineup_%d.png" % r)
+        render_to(path)
+        labels = [(name, screen(cam, (px, 0, 0))[0]) for name, px in placed]
+        layout["lineup"].append({"file": path, "title": title, "labels": labels})
+        coll.hide_render = True
+        print("RENDERED lineup", r)
+    scene.render.resolution_x, scene.render.resolution_y, scene.render.film_transparent = old
+    scene.render.image_settings.color_mode = "RGB"
+
+
+# ---------------------------------------------------------------------------
+# EvacBoat: waterline, draught and the bow direction in Roblox axes
+# ---------------------------------------------------------------------------
+
+def arrow(coll, name, start, direction, length, colour, radius=0.12):
+    """An emissive arrow (shaft and head) from start along direction (Blender axes); returns its tip."""
+    import bmesh
+    d = Vector(direction).normalized()
+    start = Vector(start)
+    end = start + d * length
+    mesh = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    head = min(0.9, length * 0.3)
+    props.bm_cylinder(bm, start, end - d * head, radius, segments=10)
+    props.bm_cylinder(bm, end - d * head, end, radius * 2.8, segments=10, radius2=0.0)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    obj.data.materials.append(rig.get_material(name + "_mat", colour, roughness=0.5, emission=colour))
+    coll.objects.link(obj)
+    return end
+
+
+def water_plane(coll, size=44.0):
+    import bmesh
+    mesh = bpy.data.meshes.new("GB_Water")
+    bm = bmesh.new()
+    props.bm_box(bm, Vector((0, 0, -0.01)), (size, size, 0.02))
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new("GB_Water", mesh)
+    mat = bpy.data.materials.new("GB_WaterMat")
+    mat.use_nodes = True
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Base Color"].default_value = (0.03, 0.09, 0.12, 1.0)
+    bsdf.inputs["Alpha"].default_value = 0.62
+    bsdf.inputs["Roughness"].default_value = 0.65
+    obj.data.materials.append(mat)
+    coll.objects.link(obj)
+    return obj
+
+
+def render_boat(cam, layout):
+    """The boat as the game places it: pivot (origin) on the waterline, bow along Roblox -Z (Blender +Y)."""
+    name = "EvacBoat"
+    if name not in props.BUILDERS:
+        return
+    scene = bpy.context.scene
+    old = (scene.render.resolution_x, scene.render.resolution_y)
+    coll = new_collection("GB_" + name)
+    objs = copies(name, coll, Matrix.Identity(4), "GB_")
+    pivot = marker_points(name).get("Pivot", Vector((0, 0, 0)))
+    lo, hi = bbox(objs)
+    water = water_plane(coll)
+    # a blocky R15 figure on the aft deck for scale
+    import boat_grounded as BG
+    rig.build_rig("GB_ref", KIT_PALETTE, location=(1.2, -7.6, BG.deck_z(-7.6) + 0.06), collection=coll)
+    tips = {
+        "R15 figure (5.2 studs)": Vector((1.2, -7.6, BG.deck_z(-7.6) + 5.4)),
+        "Roblox -Z (LookVector): bow": arrow(coll, "GB_ArrowZ", (0, hi.y + 0.4, 1.0), (0, 1, 0), 5.0, (0.15, 0.45, 1.0)),
+        "Roblox +X": arrow(coll, "GB_ArrowX", (0, 0, 0), (1, 0, 0), 7.5, (1.0, 0.2, 0.15), radius=0.1),
+        "Roblox +Y": arrow(coll, "GB_ArrowY", (0, 0, 0), (0, 0, 1), 15.5, (0.2, 0.9, 0.3), radius=0.1),
+    }
+    bpy.context.view_layer.update()
+    coll.hide_render = False
+    views = [
+        ("starboard side (bow right)", (-1.0, 0.0, 0.0), (1500, 600), None),
+        ("plan from above (bow right, starboard down)", None, (1500, 600), None),
+        ("three-quarter from the starboard bow", (-0.62, -0.62, -0.42), (1000, 640), None),
+        ("bow-on (looking aft)", (0.0, -1.0, -0.04), (760, 640), None),
+    ]
+    layout["boat"] = []
+    for i, (label, d, res, _x) in enumerate(views):
+        scene.render.resolution_x, scene.render.resolution_y = res
+        aspect = res[0] / res[1]
+        water.hide_render = d is None                         # plan view: no water so the hull shows
+        if d is None:
+            cam.data.type = "ORTHO"
+            cam.location = Vector((0, 0, 60))
+            cam.rotation_euler = (0, 0, math.radians(90))
+            cam.data.ortho_scale = max(hi.y - lo.y + 6.0, (hi.x - lo.x + 6.0) * aspect)
+            cam.data.clip_start, cam.data.clip_end = 0.01, 500
+        else:
+            dv = Vector(d).normalized()
+            up = Vector((0, 0, 1))
+            right = dv.cross(up).normalized()
+            up2 = right.cross(dv).normalized()
+            pts = [Vector((x, y, z)) for x in (lo.x, hi.x) for y in (lo.y - 0.5, hi.y + 6.0) for z in (lo.z, hi.z + 3.5)]
+            w = max(p.dot(right) for p in pts) - min(p.dot(right) for p in pts)
+            h = max(p.dot(up2) for p in pts) - min(p.dot(up2) for p in pts)
+            centre = sum(pts, Vector()) / len(pts)
+            aim(cam, centre, dv, max(w * 1.08, h * 1.12 * aspect), distance=80.0)
+        bpy.context.view_layer.update()
+        path = os.path.join(RAW_DIR, "boat_%d.png" % i)
+        render_to(path)
+        marks = {k: screen(cam, v) for k, v in tips.items()}
+        marks["pivot (waterline)"] = screen(cam, pivot)
+        lines = {"waterline": [screen(cam, (0, lo.y - 2.0, 0)), screen(cam, (0, hi.y + 2.0, 0))],
+                 "keel": [screen(cam, (0, lo.y, lo.z)), screen(cam, (0, hi.y, lo.z))]}
+        layout["boat"].append({"file": path, "label": label, "marks": marks, "lines": lines if i == 0 else {},
+                               "size": list(res)})
+        print("RENDERED boat", label)
+    tris = PG.tri_count([o for o in props.prop_objects(name) if part_of(o) not in props.MARKER_NAMES])
+    layout["boat_info"] = {
+        "tris": tris, "length": round(hi.y - lo.y, 2), "beam": round(hi.x - lo.x, 2), "height": round(hi.z - lo.z, 2),
+        "draught": round(-lo.z, 2), "pivot": [round(v, 3) for v in pivot],
+        "parts": [part_of(o) for o in props.prop_objects(name) if part_of(o) not in props.MARKER_NAMES],
+    }
+    coll.hide_render = True
+    scene.render.resolution_x, scene.render.resolution_y = old
+
+
+# ---------------------------------------------------------------------------
 # Gadgets and run props, with a figure for scale
 # ---------------------------------------------------------------------------
 
@@ -532,13 +805,14 @@ def main():
     os.makedirs(RAW_DIR, exist_ok=True)
     args = C.script_args()
     path = os.path.join(RAW_DIR, "layout.json")
-    layout = {"weapons": [], "kits": [], "props": [], "anims": [], "holds": []}
+    layout = {"weapons": [], "kits": [], "props": [], "anims": [], "holds": [], "infected": [], "lineup": [],
+              "boat": [], "boat_info": {}}
     if os.path.exists(path):
         with open(path) as fh:
             old = json.load(fh)
         layout.update({k: v for k, v in old.items() if k in layout})
     what = {}
-    for a in args or ["weapons", "kits", "props", "anims", "holds"]:
+    for a in args or ["weapons", "kits", "props", "anims", "holds", "infected", "lineup", "boat"]:
         key, _, names = a.partition(":")
         what[key] = tuple(n for n in names.split(",") if n)
     cam = setup()
@@ -559,6 +833,12 @@ def main():
         render_anims(cam, layout, what["anims"])
     if "holds" in what:
         render_holds(cam, layout)
+    if "infected" in what:
+        render_infected(cam, layout, what["infected"])
+    if "lineup" in what:
+        render_lineup(cam, layout)
+    if "boat" in what:
+        render_boat(cam, layout)
     with open(path, "w") as fh:
         json.dump(layout, fh, indent=1)
     print("RENDER_OK")

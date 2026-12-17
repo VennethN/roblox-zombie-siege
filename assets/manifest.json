@@ -754,6 +754,18 @@
           "id": 79345140089884,
           "sha256": "6b958b70804ecaa3a4eb54c0f802da135f42aca453173cde1e6611ff92d8765b"
         },
+        "Boss_Bloom": {
+          "id": 132049251382432,
+          "sha256": "4d812f472ccade265f6263d0b786d28ac46c11363a7ae83bd0bfe18b00e93858"
+        },
+        "Boss_Matriarch": {
+          "id": 97110381987680,
+          "sha256": "43a6be93c0567f69dc7f8850deb9eeebd05d1cf3a96e96c5236b584df8a67df7"
+        },
+        "Boss_Warden": {
+          "id": 112698068115992,
+          "sha256": "597632b24db897cd02dc43716145f3ca0a31e00f35c0a6fd68e0166f054d40d6"
+        },
         "BusterSword": {
           "id": 94464469159564,
           "sha256": "b07c6ab164313d8cc5c579ce21db3696d966336846d4b632a30112aea0ba4ad0"
@@ -769,6 +781,10 @@
         "D10": {
           "id": 108904923554879,
           "sha256": "034f7de3bd3a0994750b969625ed4c98ac8193147ff74f64a97303862dae1b21"
+        },
+        "EvacBoat": {
+          "id": 128356509373012,
+          "sha256": "63af2b299a064eff48bb3b0c6976d1889216f56b93bdbcfd739a21e0a26afef0"
         },
         "FireAxe": {
           "id": 83628372219433,
@@ -789,6 +805,38 @@
         "Grenade": {
           "id": 125505601676215,
           "sha256": "bbed54b6fc80189a687dd34e81a5596709fd4cd916beb14344c7c933e5cbbb1d"
+        },
+        "Inf_Binder": {
+          "id": 137272555828027,
+          "sha256": "b332355432ee0999f4f3b3213a2ef49b1e32026c4f3c202f56d98fb4428bc0f4"
+        },
+        "Inf_Bloater": {
+          "id": 128689144728424,
+          "sha256": "6478db158e31b843a3e1bd8f69dedc235cac64e54144fbb839fa0967bb37ee5d"
+        },
+        "Inf_Brute": {
+          "id": 79143720476139,
+          "sha256": "d0f35061d13cab93ef05ca1ef56709ce48e19a9094ec8fb750a664aa9cf92f56"
+        },
+        "Inf_Howler": {
+          "id": 117934110912957,
+          "sha256": "ca8743c089a15423607f4729e6f25106a84911fc95a451c437cced290515355b"
+        },
+        "Inf_Leech": {
+          "id": 115105208527687,
+          "sha256": "3aa82f2e129b80c7aee143596c6627763e0e8fd3c07546d4139bae5f1522489c"
+        },
+        "Inf_Ripper": {
+          "id": 77149347345338,
+          "sha256": "de5226292b7310b1391e53099b4fbf44dbfa1e8bb7f802095c585c2829772b74"
+        },
+        "Inf_Spitter": {
+          "id": 114090748568837,
+          "sha256": "0fe2a676e68ec972cd86191380eadb544d9916360bfea66e6c48cbf9c92d5952"
+        },
+        "Inf_Stalker": {
+          "id": 116403014456417,
+          "sha256": "4ff91888d3c3834ecb5b924b07a6f739759d16e6116b9065cb7a3ae6cb9d397d"
         },
         "JournalNote": {
           "id": 99123846297123,

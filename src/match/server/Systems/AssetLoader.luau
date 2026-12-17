@@ -306,6 +306,11 @@ end
 
 local function normaliseProp(model: Model, modelName: string)
 	convertPointMarkers(model)
+	-- The importer turns a model without Grip/Fwd/Up markers half a turn about Y (measured on real
+	-- servers: the boat's wheelhouse, the radio's dial and the supply cache's lamp all came in facing +Z
+	-- while the exports face -Z). Turn it back so the front faces the placement CFrame's LookVector.
+	model.WorldPivot = CFrame.identity
+	model:PivotTo(CFrame.Angles(0, math.pi, 0))
 	model.WorldPivot = CFrame.identity
 	local _, size = model:GetBoundingBox()
 	local expected = PROP_SIZE[modelName]
@@ -316,7 +321,11 @@ local function normaliseProp(model: Model, modelName: string)
 		end
 	end
 	local cf, newSize = model:GetBoundingBox()
-	if CENTRED[modelName] then
+	-- A Pivot marker (the evac boat's waterline) overrides the usual bottom centre.
+	local pivotMarker = model:FindFirstChild("Pivot", true)
+	if pivotMarker and pivotMarker:IsA("Attachment") then
+		model.WorldPivot = CFrame.new(pivotMarker.WorldPosition)
+	elseif CENTRED[modelName] then
 		model.WorldPivot = CFrame.new(cf.Position)
 	else
 		model.WorldPivot = CFrame.new(cf.Position - Vector3.new(0, newSize.Y / 2, 0))
@@ -625,7 +634,15 @@ end
 
 ---------------------------------------------------------------------------------------------------
 
+local initialised = false
+
+-- Builds the stand-ins and starts loading the uploads. Safe to call more than once (the match, the lobby
+-- statues and the tests all call it); only the first call does anything.
 function AssetLoader.init()
+	if initialised then
+		return
+	end
+	initialised = true
 	for _, name in MODEL_NAMES do
 		if not isCharacterPiece(name) then
 			store(name, buildFallback(name), "fallback")

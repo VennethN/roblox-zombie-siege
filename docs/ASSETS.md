@@ -231,3 +231,73 @@ Built by `blender/scripts/props_grounded.py` (weapons, melee, throwables), `kits
   (`blender/tools/check_grounded_anims.py`).
 - UI: `Portrait_Medic` and `Portrait_Vanguard` now hold the grounded class portraits; the sci-fi images stay
   uploaded, their ids kept in `assets/manifest.json` under `previous_ids`.
+
+### Second batch: infected accessories and the evac boat
+
+Built by `blender/scripts/infected_grounded.py` (the eleven `Inf_*`/`Boss_*` sets) and `boat_grounded.py`
+(`EvacBoat`), both registered into `props.py`; review sheets are `assets/previews/sheet_grounded_infected_gear.png`
+(every set on the blocky rig at its `Enemies.luau` scale, colours and glow, five views, then silhouettes of the
+whole roster at game scale) and `sheet_grounded_evacboat.png` (`render_grounded.py -- infected lineup boat`, then
+`compose_grounded.py gear boat`).
+
+- **Piece names.** Every piece starts with the R15 part it sits on (hands included: `RightHand_Claw`,
+  `LeftHand_Fingers`); `AssetLoader.mountKit` drops anything else. A glow piece must be named exactly
+  `Glow_<Part>` (`Glow_UpperTorso`, `Glow_Head`): `Glow_UpperTorso_Veins` would be dropped, so each body part has at
+  most one glow piece. No piece is named plain `Head`, so mounting never hides the head's decals or hats.
+  InfectedService recolours every `Glow` piece with the kind's `Glow` (bosses) or `Eyes` colour; the Blender
+  finishes use the same colours. The pieces named in the table above are all there; the extras are:
+
+  | Set | Tris | Pieces |
+  | --- | --- | --- |
+  | `Inf_Bloater` | 3684 | `UpperTorso_Sac` (belly, swollen chest and back), `LowerTorso_Sac`, `Glow_UpperTorso` and `Glow_LowerTorso` (acid veins and blisters), `UpperTorso_Neck` (fat roll), `<Side>UpperArm_Swell`, `<Side>LowerArm_Swell` |
+  | `Inf_Howler` | 1774 | `Head_Jaw` (the lower jaw dropped to mid-chest, with teeth), `Head_Maw` (the dark open mouth), `Glow_Head` (glowing throat), `Head_Skull` (a swollen, lumpy cranium), `UpperTorso_Throat` |
+  | `Inf_Spitter` | 3200 | `UpperTorso_Sacs` (sacs round the neck, a big one behind it), `<Side>UpperArm_Sacs` (shoulders, the left bigger), `Head_Lips` (a cracked, pursed spout of lips), `Glow_Head` (glowing throat), `Glow_UpperTorso`, `Glow_<Side>UpperArm` (gas pores) |
+  | `Inf_Binder` | 3274 | `<Side>LowerArm_Coil` (three sinew strands and five hanging tendrils each), `Glow_<Side>LowerArm` (knots), `UpperTorso_Hump`, `UpperTorso_Ridge` (vertebrae) |
+  | `Inf_Ripper` | 1720 | `<Side>Hand_Claw` (three bone blades each), `UpperTorso_Spines`, `LowerTorso_Spines`, `<Side>LowerArm_Spur` (elbows), `<Side>UpperArm_Spikes` (shoulders) |
+  | `Inf_Brute` | 3988 | `<Side>UpperArm_Plate`, `<Side>UpperArm_Callus` (horned knobs), `<Side>LowerArm_Plate` (plated forearm clubs with knuckle studs), `UpperTorso_Plates` (back), `UpperTorso_Mass` (hunched muscle behind the head), `Head_Brow` |
+  | `Inf_Leech` | 3272 | `UpperTorso_Tendrils` (eight), `UpperTorso_Pad` (the fleshy pad they grow from), `Glow_UpperTorso` (tips and nodes) |
+  | `Inf_Stalker` | 3568 | `Head_Hood` (open at the face, so the eyes show), `UpperTorso_Shroud`, `<Side>UpperArm_Shroud`, `<Side>Hand_Fingers` |
+  | `Boss_Matriarch` | 5652 | `UpperTorso_Bloat`, `LowerTorso_Bloat`, `UpperTorso_Barnacles`, `<Side>UpperArm_Barnacles`, `Head_Barnacles`, `Head_Kelp` (kelp hanging from the head like hair), `UpperTorso_Kelp`, `<Side>LowerArm_Kelp`, `UpperTorso_Chain` (shoulder to hip and round the back), `UpperTorso_Anchor` (on the back), `Glow_UpperTorso` |
+  | `Boss_Warden` | 5878 | `UpperTorso_Plates` (a ribcage round the cores, banded back), `Glow_UpperTorso` (the two heat cores, one above the other), `UpperTorso_Ice`, `<Side>UpperArm_Plate`/`_Ice`, `<Side>LowerArm_Plate`/`_Ice`, `<Side>LowerLeg_Plate`, `Head_Plate`, `Head_Ice` |
+  | `Boss_Bloom` | 5840 | `Head_Cap`, `Head_Stalks` (six pod husks on stalks round the head), `Head_Crown` (their peeled-back flaps), `Glow_Head` (the spores), `UpperTorso_Shelves`, `<Side>UpperArm_Shelves`, `<Side>LowerArm_Roots`, `<Side>LowerLeg_Roots` (spreading on the ground at the feet) |
+
+  (`<Side>` is `Right` and `Left`.)
+- **Materials.** Organic pieces use the `organic` key (Slate). Exceptions, where the look needs them: the Leech's
+  tendrils and the Warden's ice use `glass` (the game makes Glass parts 0.45 transparent, which gives the
+  "translucent" look), the Matriarch's chain and anchor use `steel` in a rust colour (Metal), and the Stalker's
+  shroud uses `cloth` (Fabric).
+- **What an accessory can't do.** The Howler's "thin arms" and the Stalker's "thin" body can't be made by adding
+  pieces to the game's R15 rig (the arms keep their size); the Howler reads by its head instead (swollen cranium,
+  dropped jaw, glowing maw, throat sac) and the Stalker by its height (Scale 1.3), hood and fingers.
+- **Hit zones.** Mounted pieces are hittable with the zone of their body part, so the Howler's skull and jaw and the
+  Bloom's crown count as `Head`, the big torso pieces (sacs, bloat, shelves) as `Torso` and claws, coils and
+  fingers as `Limb`.
+- **EvacBoat** (5508 tris) is a 30-stud trawler (beam 9.8, 14.2 tall): `Hull`, `Deck`, `Cabin`, `Glass`, `Mast`,
+  `Rail`, `Lamp`, `Glow`, plus `Fenders` (tyres and rubbing strakes), `Gear` (stern gantry, net drum, winch,
+  hatch, bollards) and the sidelights `NavPort` (red) and `NavStarboard` (green), which glow in their own colours
+  because their names don't contain `Glow` (every `Glow` part of the boat is lit warm white by AssetLoader).
+  Its origin is on the waterline amidships, not at the bottom centre like the other props: the hull draws 1.57
+  below it. A `Pivot` marker cube sits at the origin (AssetLoader turns it into an attachment named `Pivot` on the
+  hull). Like every prop, the bow points along Blender +Y, so the FBX has it at -Z (checked from the file's own
+  vertices on the review sheet).
+- **Measured on a real server (uploaded models, `AssetLoader.placeProp` with a CFrame looking along -Z):** the
+  importer turns every uploaded prop without markers 180 degrees about Y (a rotation, not a mirror). The boat's
+  cabin and mast come in 3.4-3.7 studs behind the pivot and its port light on the +X side, and the first batch's
+  `RadioSet` dial, `SupplyCache` lamp, `TraumaStation` lamp and `Tripwire` spool are turned round the same way. So
+  props face away from the CFrame's LookVector; weapons, kits and the infected sets are not affected, because
+  `normaliseFramed` re-orients them from their `Fwd` markers (the mounted gear checks out front and back). Also,
+  `AssetLoader.normaliseProp` moves an uploaded prop's pivot to its bounding-box bottom, so the uploaded boat's
+  keel sits on the water (it rides 1.57 high; the `Pivot` attachment is 1.57 above the model's pivot). The
+  part-built stand-in is right on both counts. **Handled in the loader since:** `AssetLoader.normaliseProp` turns
+  every uploaded prop half a turn about Y and uses a `Pivot` attachment, when a model has one, as its pivot. On a
+  real server the boat's cabin and mast now sit 3.4-3.7 studs ahead of the pivot with the hull 1.57 below it,
+  and the supply cache's lamp and the radio's dial face the LookVector.
+- **Uploaded models are nested:** after `InsertService:LoadAsset` the pieces sit in a child Model named after the
+  upload (`ZombieSiege_Inf_Bloater`), not directly in the model. The game's code finds them with `GetDescendants`,
+  but `tests/check_infected.luau`'s gear step looks them up with a non-recursive
+  `kit:FindFirstChild("UpperTorso_Sac")`. As run (`tools/run_luau.py`), the uploads aren't loaded yet when that step
+  runs (in a fresh server `Bootstrap.start` first waits up to 20 s for players before `AssetLoader.init`; the roster
+  reports `gear false`), so it mounts its own stand-in and passes. With the uploads loaded first, every kind mounts
+  its accessory (`gear true`) and that lookup fails. **Handled since:** the test now loads the uploads first and
+  looks pieces up recursively; on a real server all 8 sets load and the uploaded Bloater sac sits 0.98 studs
+  from the torso, welded, with its glow pieces lit.

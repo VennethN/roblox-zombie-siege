@@ -21,7 +21,7 @@ blender/build_all.sh
 | 2. Export | `scripts/export_assets.py` | `assets/models/<Model>.fbx`, `assets/animations/<Name>.rbxmx`, `src/shared/Generated/AnimationData.luau`, `blender/build/export_report.json` |
 | 3. Binary animations | Rojo, in `build_all.sh` | `assets/animations/build/<Name>.rbxm` (upload these as asset type Animation) |
 | 4. Parse check | `luau-lsp analyze` | — |
-| 5. Previews | `scripts/render_grounded.py` (Cycles, CPU) then `scripts/compose_grounded.py` | `assets/previews/sheet_grounded_*.png`, `sheet_kits.png` |
+| 5. Previews | `scripts/render_grounded.py` (Cycles, CPU) then `scripts/compose_grounded.py` | `assets/previews/sheet_grounded_*.png` (including `sheet_grounded_infected_gear.png` and `sheet_grounded_evacboat.png`), `sheet_kits.png` |
 | 6. UI images | `scripts/render_ui_grounded.py` then `scripts/ui_post.py grounded` (Pillow: desaturate, thin outline) | `assets/ui/*.png` (256 × 256, transparent) and `assets/previews/ui_sheet_grounded.png` |
 
 Step 2 also writes `src/shared/Generated/ModelStyles.luau` (each part's sRGB colour and Roblox material, from
@@ -51,12 +51,19 @@ The grounded rebuild (`docs/ASSETS.md`) lives in `scripts/props_grounded.py` (we
 materials and the modelling helpers), `scripts/kits_grounded.py` (the six `Kit_<Class>` sets, built like the
 armour: one part per R15 body part plus `<BodyPart>_<Anything>` extras) and `scripts/gadgets_grounded.py`
 (class gadgets and run props); all three register into `props.py`. Its animations are in
-`scripts/anim_grounded.py`. The contact poses (two-handed pistol grip, reload, crouch legs with flat feet,
+`scripts/anim_grounded.py`. The second batch adds `scripts/infected_grounded.py` (the eleven `Inf_*`/`Boss_*`
+accessory sets, built like the kits but from organic shapes: lumpy ellipsoids, swept tubes and curved plates
+with seeded, deterministic noise) and `scripts/boat_grounded.py` (`EvacBoat`, origin on the waterline with a
+`Pivot` marker), also registered into `props.py`. The contact poses (two-handed pistol grip, reload, crouch legs with flat feet,
 slide, bandage, syringe, medkit, shellback curl) come from `tools/ik_grounded.py` (numpy + scipy, about 3
 minutes), which writes `scripts/ik_poses_grounded.py`; `tools/check_grounded_anims.py` prints, key by key,
 how far the feet and body are from the ground. `render_grounded.py` takes `weapons[:Name,...]`,
-`kits[:Kit_X,...]`, `props`, `anims[:Name,...]` and `holds`, prints a `MARKERS` line per gun and `HAND_CHECK`
-lines (left hand against each gun's `Support` marker); `render_ui_grounded.py` takes image names.
+`kits[:Kit_X,...]`, `props`, `anims[:Name,...]`, `holds`, `infected[:Inf_X,...]` (each set on the blocky rig at
+its `Enemies.luau` scale and colours), `lineup` (silhouettes of the roster at game scale) and `boat`, prints a
+`MARKERS` line per gun and `HAND_CHECK` lines (left hand against each gun's `Support` marker);
+`compose_grounded.py` takes the sheets to write (`weapons kits props holds anims gear boat`, nothing = all; the
+boat sheet also draws `assets/models/EvacBoat.fbx` from its own vertices in Roblox axes);
+`render_ui_grounded.py` takes image names.
 
 `render_previews.py` takes optional arguments to render only part of the previews: `props`, `scifi`,
 `classes` (or `newprops` / `newclasses`: the Medic, Marksman and Juggernaut sheets, with a `HAND_CHECK`

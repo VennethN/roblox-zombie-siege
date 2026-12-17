@@ -456,3 +456,6 @@ LEGACY_MODELS = list(BUILDERS)
 import props_grounded  # noqa: E402,F401
 import kits_grounded  # noqa: E402,F401
 import gadgets_grounded  # noqa: E402,F401
+# The second grounded batch: the infected and boss accessories (Inf_*, Boss_*) and the evac boat.
+import infected_grounded  # noqa: E402,F401
+import boat_grounded  # noqa: E402,F401

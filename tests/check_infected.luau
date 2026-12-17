@@ -205,6 +205,27 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Rigs
 
+step("uploads", function()
+	-- Load the uploaded Blender gear first, so the roster and the gear step see the real sets.
+	local AssetLoader = require(Systems:WaitForChild("AssetLoader")) :: any
+	AssetLoader.init()
+	AssetLoader.waitForUploads(90)
+	local loaded, missing = 0, {}
+	for _, kind in Enemies.Order do
+		local cfg = Enemies[kind]
+		local name = cfg and cfg.Accessory
+		if name then
+			if AssetLoader.source(name) == "uploaded" or AssetLoader.has(name) then
+				loaded += 1
+			else
+				table.insert(missing, name)
+			end
+		end
+	end
+	report.gearSetsLoaded = loaded
+	report.gearSetsMissing = missing
+end)
+
 step("templates", function()
 	local ready = InfectedService.waitForTemplates(60)
 	check(ready, "not every infected rig was built within 60 s")
@@ -278,34 +299,38 @@ end)
 -- where AssetLoader keeps its models is fitted onto Bloaters through AssetLoader.mountKit.
 
 step("gear", function()
+	local AssetLoader = require(Systems:WaitForChild("AssetLoader")) :: any
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	if not assets then
-		require(Systems:WaitForChild("AssetLoader"))
-		assets = ReplicatedStorage:FindFirstChild("Assets")
-	end
 	check(assets ~= nil, "AssetLoader has no ReplicatedStorage.Assets folder")
 	if not assets then
 		return
 	end
-	local stand = Instance.new("Model")
-	stand.Name = "Inf_Bloater"
-	local sac = Instance.new("Part")
-	sac.Name = "UpperTorso_Sac"
-	sac.Shape = Enum.PartType.Ball
-	sac.Size = Vector3.new(2.4, 2.4, 2.4)
-	sac.CFrame = CFrame.new(0, 3, -0.8) -- in front of the rest-pose UpperTorso (centre 0, 3.2, 0)
-	sac.Parent = stand
-	local glow = Instance.new("Part")
-	glow.Name = "Glow_UpperTorso"
-	glow.Size = Vector3.new(0.4, 0.4, 0.2)
-	glow.CFrame = CFrame.new(0, 3.4, -1.9)
-	glow.Parent = stand
-	stand.Parent = assets
+	-- The uploaded Blender set when it loaded; otherwise a stand-in with the same piece names.
+	local uploaded = AssetLoader.source("Inf_Bloater") == "uploaded"
+	local stand: Model? = nil
+	if not uploaded then
+		local model = Instance.new("Model")
+		model.Name = "Inf_Bloater"
+		local sac = Instance.new("Part")
+		sac.Name = "UpperTorso_Sac"
+		sac.Shape = Enum.PartType.Ball
+		sac.Size = Vector3.new(2.4, 2.4, 2.4)
+		sac.CFrame = CFrame.new(0, 3, -0.8) -- in front of the rest-pose UpperTorso (centre 0, 3.2, 0)
+		sac.Parent = model
+		local glow = Instance.new("Part")
+		glow.Name = "Glow_UpperTorso"
+		glow.Size = Vector3.new(0.4, 0.4, 0.2)
+		glow.CFrame = CFrame.new(0, 3.4, -1.9)
+		glow.Parent = model
+		model.Parent = assets
+		stand = model
+	end
 	setWave(2)
 	local bloater = spawnAt("Bloater", Vector3.new(150, 0, 220))
 	local kit = bloater:FindFirstChild("Kit") or bloater:FindFirstChild("InfectedGear")
 	check(kit ~= nil and bloater:GetAttribute("Gear") == true, "the Bloater did not get its accessory")
-	local piece = kit and kit:FindFirstChild("UpperTorso_Sac")
+	-- Uploaded models keep a nested sub-model, so look pieces up anywhere in the kit.
+	local piece = kit and kit:FindFirstChild("UpperTorso_Sac", true)
 	local torso = bloater:FindFirstChild("UpperTorso") :: BasePart
 	if piece and piece:IsA("BasePart") then
 		local weld = piece:FindFirstChildOfClass("WeldConstraint")
@@ -313,13 +338,29 @@ step("gear", function()
 		check((piece.Position - torso.Position).Magnitude < 3 * bloater:GetScale(), "the sac is not on the torso")
 		check(piece.CanQuery and piece:GetAttribute("Zone") == "Torso" and not piece.CanCollide, "the sac should be hittable, zoned Torso and not collide")
 		check(InfectedService.isInfected(piece) == bloater, "a hit on the sac does not resolve to the Bloater")
-		local glowPiece = kit:FindFirstChild("Glow_UpperTorso")
-		check(glowPiece and (glowPiece :: BasePart).Material == Enum.Material.Neon, "the Glow piece does not glow")
-		report.gear = string.format("sac %.2f studs from the torso, %s", (piece.Position - torso.Position).Magnitude, kit.Name)
+		local glows, lit = 0, 0
+		for _, d in (kit :: Instance):GetDescendants() do
+			if d:IsA("BasePart") and string.sub(d.Name, 1, 5) == "Glow_" then
+				glows += 1
+				if d.Material == Enum.Material.Neon then
+					lit += 1
+				end
+			end
+		end
+		check(glows > 0 and lit == glows, string.format("glow pieces should glow (%d of %d do)", lit, glows))
+		report.gear = string.format(
+			"sac %.2f studs from the torso, %s, %s, %d glow pieces",
+			(piece.Position - torso.Position).Magnitude,
+			(kit :: Instance).Name,
+			if uploaded then "uploaded set" else "stand-in",
+			glows
+		)
 	else
 		check(false, "the sac piece is missing from the Bloater's accessory")
 	end
-	stand:Destroy()
+	if stand then
+		stand:Destroy()
+	end
 	InfectedService.clearAll()
 end)
 
