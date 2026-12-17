@@ -27,10 +27,12 @@
 --     Items = { [id]: count }, Abilities = { Q, F = { Kind, Item?, Prop?, Ready, Params } }, Using,
 --     Rooted, Concussed, Mask, Fractured = { Leg, Arm }, CanSee: ((Enemy) -> boolean)? }
 --     Weapon = { Slot, Id, Kind ("Gun" | "Melee"), Type, Auto, Mag, MagSize, Reserve, ReserveFull,
---       Reloading, Range, Velocity, Pellets, MeleeRange }
+--       Reloading, Range, Velocity, Pellets, MeleeRange, HealAllies }   (a bow is a "Gun" whose Mag is its
+--       quiver and Reserve 0; a staff a "Gun" whose Mag is the bolts its mana pays for and Reserve its refill)
 --   Intent = { Mode, Goal: Vector3?, Arrive, Speed ("Still" | "Walk" | "Sprint" | "Crawl"), Face: Vector3?,
---     Target: Enemy?, Aim: Vector3?, Fire, Burst, Blocked, Reload, Equip: number?, Melee,
---     Revive: Member?, UseItem: string?, Ability: { Slot, Point?, Direction? }?, Restock, Jump }
+--     Target: Enemy?, Aim: Vector3?, Fire, Burst, Blocked, Reload, Equip: number?, Melee, Heavy,
+--     Revive: Member?, UseItem: string?, Ability: { Slot, Point?, Direction? }?, Restock, Jump,
+--     HealShot: Member? (the Cleric's healing bolt at a hurt squadmate) }
 local BotBrain = {}
 
 local TAU = math.pi * 2
@@ -90,19 +92,20 @@ local MELEE_KINDS = {
 }
 -- Never hit with a blade: it bursts into acid on whoever killed it.
 local NO_MELEE = { Bloater = true }
--- The Vanguard (an axe for a primary) takes the pistol to these rather than walking up to them.
+-- Melee heroes (the Breaker's buster sword, the Knight's sword) take the flintlock to these rather than
+-- walking up to them.
 local PISTOL_FOR = { Bloater = true, Spitter = true, Howler = true, Leech = true }
 -- Worth a grenade or a flare on their own.
 local ELITE = { Ripper = true, Brute = true, Leech = true, Binder = true }
 
--- Chance of going for the head, by class (the rest aim at the chest).
-local HEAD_CHANCE = { Scout = 0.6, Rifleman = 0.35, Medic = 0.25, Gunner = 0.2, Breacher = 0.15, Vanguard = 0.25 }
+-- Chance of going for the head, by hero (the rest aim at the chest).
+local HEAD_CHANCE = { Ranger = 0.6, Gunslinger = 0.4, Cleric = 0.3, Arcanist = 0.2, Knight = 0.25, Breaker = 0.25 }
 
 -- Throws: launch speed and lift of each ability kind (AbilityService), gravity of thrown things.
 local THROW = { Throw = { 80, 18 }, ThrowHeal = { 60, 16 }, ThrowMark = { 75, 15 } }
 local THROW_GRAVITY = 120
 
-local MELEE_LEASH = 10 -- the Vanguard walks up to infected this close to it, no further
+local MELEE_LEASH = 10 -- a melee hero walks up to infected this close to it, no further
 local SECTORS = 36 -- the circle round a site, in 10 degree sectors, for the defence layout
 
 ---------------------------------------------------------------------------------------------------
@@ -1057,7 +1060,7 @@ local function reviveAssignments(world: any, plan: any, bots: { any })
 		for i, bot in free do
 			if bot.Key ~= member.Key then
 				local d = flatDist(bot.Member.Position, member.Position)
-				local cost = d - (if bot.Class == "Medic" then 8 else 0) - (if member.Reviver == bot.Key then 100 else 0)
+				local cost = d - (if bot.Class == "Cleric" then 8 else 0) - (if member.Reviver == bot.Key then 100 else 0)
 				if d <= reach and cost < bestCost then
 					best, bestCost, bestIndex = bot, cost, i
 				end
@@ -1159,7 +1162,7 @@ local function weaponFor(bot: any, enemy: any?, distance: number): any
 	local slots = bot.Slots or {}
 	local primary, sidearm, melee = slots[1], slots[2], slots[3]
 	if primary and primary.Kind == "Melee" then
-		-- The Vanguard: the axe for what comes close, the pistol for what must die at a distance.
+		-- A melee hero: the blade for what comes close, the flintlock for what must die at a distance.
 		if enemy and (PISTOL_FOR[enemy.Kind] or enemy.Tether or enemy.Boss or (enemy.Kind == "Stalker" and distance > 6)) and hasAmmo(sidearm) then
 			return sidearm
 		end
@@ -1506,7 +1509,28 @@ local function hurtTeammates(world: any, point: Vector3, radius: number, below: 
 	return out
 end
 
--- A class ability worth using now: { Slot, Point?, Direction? } or nil.
+-- Enemies (not bosses or pustules) in a strip `width` wide running `length` ahead of `from` along `look`,
+-- and one of them winding up, if any.
+local function enemiesAlong(world: any, from: Vector3, look: Vector3, length: number, width: number): (number, any?)
+	local count, windup = 0, nil
+	for _, enemy in world.Enemies do
+		if enemy.Boss or enemy.Pustule then
+			continue
+		end
+		local offset = flat(enemy.Position - from)
+		local along = offset:Dot(look)
+		local side = (offset - look * along).Magnitude
+		if along >= -1 and along <= length and side <= width / 2 + 1 then
+			count += 1
+			if enemy.Telegraph and enemy.Telegraph ~= "Scream" then
+				windup = enemy
+			end
+		end
+	end
+	return count, windup
+end
+
+-- A hero skill worth using now: { Slot, Point?, Direction?, Face? } or nil.
 local function abilityFor(world: any, bot: any, view: any, target: any?, post: any?): any?
 	local t = world.Time
 	local memory = bot.Memory
@@ -1551,6 +1575,21 @@ local function abilityFor(world: any, bot: any, view: any, target: any?, post: a
 			elseif elite and flatDist(position, elite.Position) >= 10 then
 				use = throwAt(bot, "Throw", elite.Position)
 			end
+		elseif kind == "SelfBuff" and ability.Id == "Unbreakable" then
+			-- Wade in: when the crowd is on the bot (it pulls them off the others) or it is hurt in a fight.
+			if view.Within10 >= 3 or (hp < 0.5 and fighting) or bot.Concussed then
+				use = {}
+			end
+		elseif kind == "SelfBuff" and ability.Id == "Quickdraw" then
+			local busy = 0
+			for _, enemy in world.Enemies do
+				if not enemy.Pustule and flatDist(position, enemy.Position) < 32 then
+					busy += 1
+				end
+			end
+			if busy >= 3 or eliteNear(world, bot, 30) then
+				use = {}
+			end
 		elseif kind == "SelfBuff" then
 			if (hp < 0.5 and fighting) or bot.Concussed then
 				use = {}
@@ -1563,9 +1602,28 @@ local function abilityFor(world: any, bot: any, view: any, target: any?, post: a
 				end)
 				use = throwAt(bot, "ThrowHeal", hurt[1].Position - Vector3.new(0, 2.5, 0))
 			end
-		elseif kind == "Deploy" and ability.Prop == "TraumaStation" then
+		elseif kind == "Deploy" and (ability.Prop == "TraumaStation" or ability.Prop == "SanctuaryWard") then
 			local hurt = hurtTeammates(world, position, (params.Radius or 14) - 2, 0.7)
-			if #hurt >= 2 or (hp < 0.45 and #hurt >= 1) then
+			local downedNear = false
+			for _, member in world.Members do
+				if member.Downed and flatDist(member.Position, position) < (params.Radius or 14) - 3 then
+					downedNear = true
+				end
+			end
+			if #hurt >= 2 or (hp < 0.45 and #hurt >= 1) or (downedNear and ability.Prop == "SanctuaryWard") then
+				use = {}
+			end
+		elseif kind == "Deploy" and ability.Prop == "RallyBanner" then
+			-- At the post when a pack comes, or with the squad hurt round the bot.
+			local coming = 0
+			for _, enemy in world.Enemies do
+				local d = flatDist(position, enemy.Position)
+				if not enemy.Pustule and d < 35 then
+					coming += 1
+				end
+			end
+			local hurt = hurtTeammates(world, position, (params.Radius or 18) - 3, 0.6)
+			if (holding and coming >= 4) or #hurt >= 2 then
 				use = {}
 			end
 		elseif kind == "Deploy" and ability.Prop == "AmmoCrate" then
@@ -1606,6 +1664,50 @@ local function abilityFor(world: any, bot: any, view: any, target: any?, post: a
 				use = throwAt(bot, "ThrowMark", point)
 			elseif elite then
 				use = throwAt(bot, "ThrowMark", elite.Position)
+			end
+		elseif kind == "Cone" and params.Width then
+			-- A shockwave line (Earthsplitter): along a file of Hollow, or at one winding up.
+			local look = if target then unitFlat(target.Position - position) else unitFlat(me.Look or Vector3.new(0, 0, -1))
+			local count, windup = enemiesAlong(world, position, look, (params.Range or 20) - 2, params.Width)
+			if count >= 3 or (windup and count >= 1) then
+				use = { Face = look }
+			end
+		elseif kind == "Dash" then
+			-- Shield charge: through a knot of Hollow ahead, or into one winding up at the squad.
+			local look = if target then unitFlat(target.Position - position) else unitFlat(me.Look or Vector3.new(0, 0, -1))
+			local count, windup = enemiesAlong(world, position, look, (params.Distance or 16) - 1, params.Width or 5)
+			if count >= 2 or windup then
+				use = { Face = look }
+			end
+		elseif kind == "Barrage" then
+			-- Volley: rain on the thickest knot in reach.
+			local point, weight, seed = clusterPoint(world, bot, 10, (params.Range or 90) * 0.85, params.Radius or 10)
+			if point and weight >= 4 and seen(bot, seed) then
+				local eye = position + Vector3.new(0, 1.5, 0)
+				use = { Point = point, Direction = (point - eye).Unit }
+			end
+		elseif kind == "Nova" then
+			-- Frost nova: a crowd close round the bot, or something winding up next to it.
+			local radius = (params.Radius or 16) - 2
+			local count = 0
+			for _, enemy in world.Enemies do
+				if not enemy.Pustule and not enemy.Boss and flatDist(position, enemy.Position) < radius then
+					count += 1
+				end
+			end
+			local windup = windupNear(world, position, radius)
+			if count >= 3 or (windup and count >= 1) then
+				use = {}
+			end
+		elseif kind == "Bolt" then
+			-- Fireball: at a pack, or at an elite at a safe distance.
+			local point, weight, seed = clusterPoint(world, bot, 14, 60, math.max(6, (params.Radius or 12) * 0.6))
+			local elite = eliteNear(world, bot, 50)
+			local eye = position + Vector3.new(0, 1.5, 0)
+			if point and weight >= 3.5 and seen(bot, seed) then
+				use = { Point = point, Direction = (point - eye).Unit }
+			elseif elite and flatDist(position, elite.Position) >= 14 then
+				use = { Point = elite.Position, Direction = (elite.Position - eye).Unit }
 			end
 		elseif kind == "Cone" then
 			-- Kick what is in front: a crowd, or an elite winding up.
@@ -1701,13 +1803,18 @@ local function downedIntent(world: any, bot: any, view: any, intent: any, circle
 			intent.Goal = nearest.Position + unitFlat(position - nearest.Position) * 3
 		end
 	end
-	-- Fight back with the sidearm, as downed players do.
+	-- Fight back with the downed weapon, as downed players do: the sidearm, or a primary that works lying
+	-- down (the Cleric's crossbow, the Gunslinger's pistols).
 	local sidearm = bot.Slots and bot.Slots[2]
 	if not sidearm or sidearm.Kind ~= "Gun" then
+		local primary = bot.Slots and bot.Slots[1]
+		sidearm = if primary and primary.Kind == "Gun" and primary.Type ~= "Bow" and primary.Type ~= "Staff" then primary else nil
+	end
+	if not sidearm then
 		return intent
 	end
-	if bot.Weapon.Slot ~= 2 then
-		intent.Equip = 2
+	if bot.Weapon.Slot ~= sidearm.Slot then
+		intent.Equip = sidearm.Slot
 		return intent
 	end
 	if sidearm.Mag <= 0 then
@@ -1980,6 +2087,17 @@ local function combat(world: any, bot: any, view: any, target: any?, intent: any
 			end
 		end
 	end
+	if weapon.HealAllies and weapon.Mag > 0 and not weapon.Reloading and (not target or distance > 14) then
+		-- The Cleric's crossbow: a bolt into a hurt squadmate heals them.
+		local ally = BotBrain.healTarget(world, bot)
+		if ally then
+			intent.HealShot = ally
+			intent.Target = nil
+			intent.Aim = ally.Position + Vector3.new(0, 0.6, 0)
+			intent.Face = ally.Position
+			return
+		end
+	end
 	if not target then
 		return
 	end
@@ -1990,6 +2108,10 @@ local function combat(world: any, bot: any, view: any, target: any?, intent: any
 	if weapon.Kind == "Melee" then
 		if distance <= (weapon.MeleeRange or 6) - 0.4 and not NO_MELEE[target.Kind] then
 			intent.Melee = true
+			-- The heavy staggers: worth it on a wind-up, and now and then on an elite.
+			local telegraph = target.Telegraph
+			intent.Heavy = (telegraph == "Lunge" or telegraph == "Slam" or telegraph == "Grab")
+				or (ELITE[target.Kind] == true and random(memory) < 0.3)
 		end
 		return
 	end
@@ -2003,6 +2125,32 @@ local function combat(world: any, bot: any, view: any, target: any?, intent: any
 	end
 	intent.Fire = true
 	intent.Burst = burstFor(bot, weapon, distance)
+end
+
+-- A squadmate on their feet, hurt (under 65 %) and 6-40 studs off with a clear line (no teammate in the
+-- way), for a healing bolt; the most hurt first.
+function BotBrain.healTarget(world: any, bot: any): any?
+	local me = bot.Member
+	local best, bestShare = nil, 0.65
+	for _, member in world.Members do
+		if member.Key ~= me.Key and not member.Downed then
+			local d = flatDist(member.Position, me.Position)
+			local share = healthShare(member)
+			if d >= 6 and d <= 40 and share < bestShare then
+				-- Nobody else in the way.
+				local others = { Members = {} }
+				for _, other in world.Members do
+					if other.Key ~= member.Key then
+						table.insert(others.Members, other)
+					end
+				end
+				if not BotBrain.lineBlocked(others, bot, member.Position + Vector3.new(0, 0.6, 0)) then
+					best, bestShare = member, share
+				end
+			end
+		end
+	end
+	return best
 end
 
 -- What one bot does now. `claims` are the goals bots before it took this think (spacing).
@@ -2039,10 +2187,23 @@ function BotBrain.decide(world: any, bot: any, plan: any, claims: { Vector3 }?):
 		if not intent.UseItem then
 			intent.Ability = abilityFor(world, bot, view, target, plan.Posts and plan.Posts[bot.Key])
 		end
+	else
+		-- Going to revive someone: a sanctuary by them speeds it up.
+		local revivee = intent.Revive or (plan.Revives and plan.Revives[bot.Key])
+		for _, slot in { "Q", "F" } do
+			local ability = bot.Abilities and bot.Abilities[slot]
+			if revivee and ability and ability.Ready and ability.Prop == "SanctuaryWard" and not bot.Using then
+				local radius = (ability.Params and ability.Params.Radius) or 14
+				if flatDist(revivee.Position, bot.Member.Position) < radius - 3 then
+					intent.Ability = { Slot = slot, Face = unitFlat(revivee.Position - bot.Member.Position) }
+				end
+			end
+		end
 	end
 	if intent.UseItem then
 		intent.Fire = false
 		intent.Melee = false
+		intent.HealShot = nil
 	end
 	return intent
 end

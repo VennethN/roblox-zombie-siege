@@ -52,7 +52,7 @@ local function buy(player: Player, id: any)
 		return
 	end
 	if (root.Position - position).Magnitude > BUY_RANGE then
-		deny(player, "Get closer to the supply cache")
+		deny(player, "Get closer to the wayfarer's cache")
 		return
 	end
 	local price = SupplyService.price(id)
@@ -60,7 +60,7 @@ local function buy(player: Player, id: any)
 		return
 	end
 	if ctx.Scrip.get(player) < price then
-		deny(player, "Not enough scrip")
+		deny(player, "Not enough embers")
 		return
 	end
 	local weaponId = string.match(id, "^Weapon_(.+)$")
@@ -97,7 +97,7 @@ local function buy(player: Player, id: any)
 			end
 		elseif item.Kind == "Perk" then
 			if character:GetAttribute("Lifeline") then
-				deny(player, "You already have a Lifeline")
+				deny(player, "You already have a Second Wind")
 				return
 			end
 			ok = ctx.Scrip.spend(player, price)
@@ -132,7 +132,7 @@ function SupplyService.open(map: any, duration: number, allSkipped: () -> ())
 	local folder = workspace:FindFirstChild("Supply") or Instance.new("Folder")
 	folder.Name = "Supply"
 	folder.Parent = workspace
-	cache = AssetLoader.placeProp("SupplyCache", cf, folder, true)
+	cache = AssetLoader.placeProp(if AssetLoader.has("WayfarerCache") then "WayfarerCache" else "SupplyCache", cf, folder, true)
 	local glow = Instance.new("PointLight")
 	glow.Color = Color3.fromRGB(255, 205, 150)
 	glow.Range = 18
@@ -141,8 +141,8 @@ function SupplyService.open(map: any, duration: number, allSkipped: () -> ())
 	local part = (cache :: Model).PrimaryPart or (cache :: Model):FindFirstChildWhichIsA("BasePart")
 	if part then
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Open supply"
-		prompt.ObjectText = "Supply cache"
+		prompt.ActionText = "Open the cache"
+		prompt.ObjectText = "Wayfarer's cache"
 		prompt.HoldDuration = 0
 		prompt.MaxActivationDistance = 12
 		prompt.RequiresLineOfSight = false

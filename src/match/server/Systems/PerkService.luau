@@ -221,7 +221,7 @@ local function onDraft(player: Player, choice: any)
 			end
 			send(player)
 		else
-			Remotes.get("Notify"):FireClient(player, "Not enough scrip", Color3.fromRGB(255, 110, 90), 1.5)
+			Remotes.get("Notify"):FireClient(player, "Not enough embers", Color3.fromRGB(255, 110, 90), 1.5)
 		end
 	elseif typeof(choice) == "number" then
 		local id = offer.Options[choice]

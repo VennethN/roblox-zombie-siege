@@ -181,7 +181,7 @@ local function showResults(data: any)
 	resultsFrame.Visible = true
 	ClientState.setMenu("Results", true)
 	local victory = data.Victory == true
-	resultsTitle.Text = if data.Extracted then "EXTRACTED" elseif victory then "THE SQUAD GOT OUT" else "LOST TO THE NIGHT"
+	resultsTitle.Text = if data.Extracted then "ESCAPED" elseif victory then "THE SQUAD GOT AWAY" else "LOST TO THE DARK"
 	resultsTitle.TextColor3 = if victory then C.Good else C.Bad
 	resultsSub.Text = string.format("%s  ·  %s  ·  reached act %s, round %d", tostring(data.Title or data.Campaign or ""), tostring(data.Difficulty or ""), tostring(data.Act or 0), data.Round or 0)
 	resultsEpilogue.Text = tostring(data.Epilogue or "")
@@ -231,7 +231,7 @@ function StoryUI.init()
 	Remotes.get("CodexUnlock").OnClientEvent:Connect(function(kind)
 		local codex = codexModule()
 		local entry = codex[kind]
-		showToast(string.format("Codex: %s added", if entry and entry.Name then entry.Name else tostring(kind)))
+		showToast(string.format("Bestiary: %s added", if entry and entry.Name then entry.Name else tostring(kind)))
 		EffectsController.playSound("Codex_Unlock", nil, 1)
 	end)
 	Remotes.get("Results").OnClientEvent:Connect(function(data)

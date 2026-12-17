@@ -28,7 +28,7 @@ Nobody edits a file they don't own; ask the core owner for a new remote, attribu
 | `ColdIron` | Cold Iron | Stellhorn Pass (from the Relay Station stage) | Snow | `Depot`: Plough Depot · `Chapel`: Hillside Chapel · `Bridge`: Gorge Bridge · `Mast`: Signal Mast · `Sanatorium`: The Sanatorium · `Gallery`: Avalanche Gallery | Chopper on the ridge |
 | `GreenSilence` | Green Silence | Tamarind Ridge (from the Outpost stage, re-themed from sci-fi to a jungle mining concession) | Spores | `Landing`: River Landing · `Village`: Stilt Village · `Crash`: Crash Site · `Gatehouse`: Security Gatehouse · `Camp`: Research Camp · `Mine`: Mine Mouth | Chopper at the helipad |
 
-Bosses: `Matriarch` (LowTide), `Warden` (ColdIron), `Bloom` (GreenSilence).
+Bosses: `Matriarch` (LowTide), `Warden` (ColdIron), `Dragon` (GreenSilence; Cindermaw, built from rigid parts by DragonBoss/DragonRig, not an R15 rig).
 Journal note ids: `<Campaign short>01` .. `10`: `LT01`.., `CI01`.., `GS01`...
 
 ## Map module shape (maps → core)
@@ -172,8 +172,8 @@ for every infected kind and boss (threat: Low, Moderate, High, Severe, Extreme, 
 
 ## Remotes (`src/shared/Remotes.luau`)
 
-Reliable C→S: `Ready`, `SelectClass`, `Equip` (slot), `Reload`, `FireMode`, `Fire` (shot batch),
-`Hit` (hit reports), `Melee` (kind), `Block` (on/off), `Ability` (slot, aim), `UseItem` (item), `Throw`,
+Reliable C→S: `Ready`, `SelectClass` (a hero id), `Equip` (slot), `Reload`, `FireMode`, `Fire` (shot batch),
+`Hit` (hit reports), `Melee` (kind), `Block` (on/off), `Draw` (on/off), `Ability` (slot, aim), `UseItem` (item), `Throw`,
 `Stance` (sprint/crouch state), `Draft` (choice index | "Burn" | "Reroll"), `Buy` (item id),
 `SkipSupply`, `ReadNote` (note id), `Settings` (table), `Retry`, `SquadAction`.
 Reliable S→C: `Notify`, `Radio` (lines), `Banner`, `DraftOffer`, `Results`, `NoteText`, `CodexUnlock`,
@@ -181,3 +181,63 @@ Reliable S→C: `Notify`, `Radio` (lines), `Banner`, `DraftOffer`, `Results`, `N
 Unreliable S→C: `InfectedFx` (kind, data), `ShotFx` (other players' and bots' shots). `Fx` (kind, data) is
 reliable: it carries one-off events and on/off pairs (alarm, whiteout) that must not be dropped.
 `PlayAnim` (both ways) stays for animation relaying.
+
+## Heroes and weapon kinds (core)
+
+Heroes (`Config.Classes`, docs/DESIGN.md "Heroes"): `Order = { "Breaker", "Ranger", "Knight", "Arcanist", "Cleric",
+"Gunslinger" }`, each with Primary, AltPrimary (level 3), Signature (act III), Sidearm and Melee (both optional),
+Abilities Q/F, Innate, SignaturePerk, StartItems, `Kit = "Kit_<Hero>"`, Portrait. `Classes.Legacy` maps the old
+class ids to heroes; `Classes.get(id)` and `Classes.resolve(id)` accept both, so store `Classes.resolve(id)` (or
+`hero.Id`). DataService migrates profiles saved under the old ids (version 3) and also writes the XP under the old
+ids for servers still running the old code. `Weapons.downedSlot(slots)` is the slot a downed member fights from (the
+sidearm, or a primary gun: the Cleric's crossbow, the Gunslinger's pistols).
+
+Weapon kinds (`Config.Weapons`):
+
+| Kind | What | Fields beyond the shared ones |
+| --- | --- | --- |
+| `Gun` | Magazine and reserve: the flintlock (`Type` "Pistol"), the twin flintlocks ("Twin": `OffHand` is the second pistol; shots alternate right/left by the rounds left, reloads by the pair), the hand crossbow ("Crossbow": `HealAllies`), the old guns | `Reload.Style` "Powder", "Pair", "Crossbow" (no round stays chambered), `AutoReload` (reloads itself after the shot), `Projectile` |
+| `Melee` | Light (LMB), heavy (RMB), block (V) | `Light/Heavy.Targets` (most hit by one swing; a heavy with `Cleave` or the HeavyCleave stat hits everything in its arc), `Heavy.Knockback`, `Shield` { Resist, Arc, Parry } with `OffHand` the shield model |
+| `Bow` | Hold to draw, release to loose | `Quiver` (arrows; kept in Mag, no reserve or reloads), `Draw` { Time, Min, MinDamage, MinSpeed, Overhold, Nock }, `Hand = "LeftHand"`, `Arrow` (model), `Drop`, `Pierce` |
+| `Staff` | Bolts from a mana pool | `Mana` { Max, Cost, Regen, IdleRegen, Delay }, `Charge` { Time, Cost, Damage, Radius, Blast, Speed, Stagger } |
+
+`Projectile` ("Arrow", "Bolt", "Arcane", "Ball") is what everyone's effects draw in flight. Models are
+`Hero_BusterSword`, `Hero_Longbow` (+ `Hero_Arrow`), `Hero_RuneStaff`, `Hero_ArmingSword`, `Hero_KiteShield`,
+`Hero_Mace`, `Hero_HandCrossbow`, `Hero_Flintlock`, `Hero_HuntingKnife`; AssetLoader builds part stand-ins with the
+same markers and moving parts (`String`, `Bolt`, `Hammer` get Motor6Ds) until they are uploaded, and
+`AssetLoader.mountWeaponSet(character, weapon)` puts a weapon's model in its hand and its `OffHand` in the left.
+
+Remotes and attributes:
+
+- `Draw` (C→S, on: boolean): a bow's draw or a staff's charge starts (true) or is let down (false). The server times
+  it: a `Fire` shot of a bow carries `Draw` (the client's 0-1) and counts as min(claim, server time + 0.08 s /
+  draw time); one arrow per draw, the next draw no sooner than the nock. A staff shot with `Heavy = true` is the
+  charged bolt (needs Charge.Time of charging and its mana; the server flies it and bursts it).
+- `ShotFx` gains a sixth argument `{ Speed, Hand, Heavy }` (an arrow's speed after its draw; "Left" for the left
+  pistol of a pair; a charged bolt).
+- Player attributes `Mana`, `ManaMax` (with a staff; refreshed while refilling). Character attributes `Drawing`
+  (a bow drawn), `Blocking`, `Buff_<SkillId>` (server time a self buff ends). Infected attributes `Snared`,
+  `Chilled` (server time).
+- `Fx` kinds: `Dash` (to the charging player: Direction, Distance, Time; MovementController carries them),
+  `Earthsplitter`, `ShieldCharge`, `Volley`, `FrostNova`, `Snare`, `Banner`, `SelfBuff`, `ArcaneBurst`, `Fireball`
+  (the cast), `ShieldBlock` (a blow taken on a shield), `BowDraw` (Character; the drawer hears their own at once);
+  `Station` takes an optional Color and `Sanctuary` (the sanctuary's gold and sound). `HealBurst` is Mending light
+  or a healing bolt.
+- `WeaponService.defense(character, source, kind)` returns "Parry", "Block" with the share let through (a shield's)
+  or nil; HealthService asks it for every blockable hit.
+
+Ability kinds (`AbilityService`): Throw, SelfBuff (Params.Buff stats for Duration × BuffTime; Taunt radius),
+ThrowHeal, Deploy (RallyBanner, SanctuaryWard, TraumaStation, AmmoCrate, SandbagWall), Mine (Prop; Params.Root makes
+it a snare), ThrowMark, Cone (Params.Width makes it a line), Aura, and new: **Dash** (Distance, Time, Width, Damage,
+Knockback, Stun), **Barrage** (Radius, Duration, Dps, Range, Delay), **Nova** (Radius, Damage, Slow, SlowTime, Stun),
+**Bolt** (Speed, Gravity, Damage, Radius, BurnTime, BurnDps, BurnRadius). New stats: DrawSpeed, DrawSteady,
+ManaRegen, ManaMax, HeavyCleave, ShieldResist, Unstoppable, AbilityRange, DeployTime, BuffTime, TrapDamage,
+RootTime, BurnDamage, SlowTime (Config.Perks lists the additive ones).
+
+Asked of the enemies owner: Unbreakable turns the Hollow near the Breaker on him through `InfectedService.taunt(model,
+target, seconds)` when that exists; until then AbilityService points the entry's target at him through
+`InfectedService.Internal.entryOf` and holds off its retarget.
+
+Animations: the hero clips (Greatsword_*, Bow_*, Staff_*, SwordShield_Hold, Sword_Swing1/2, Shield_Block,
+Shield_Bash, Crossbow_*, Flintlock_*, Spell_Throw, Banner_Plant, Earth_Slam) play an existing clip until they are
+uploaded or exported (`src/shared/AnimFallbacks.luau`; `AnimLibrary.resolve`, also used by `getClip`).

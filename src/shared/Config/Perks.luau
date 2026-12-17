@@ -1,11 +1,14 @@
--- Field upgrades: the draft between rounds (docs/DESIGN.md "Field upgrades").
+-- Power cards: the draft between rounds (docs/DESIGN.md "Power cards"; internally still "perks"). About
+-- thirty neutral cards, three or four per hero (Class = the hero id) and each hero's signature card.
 --
 -- Stats are applied by PlayerStats: names ending in nothing are multipliers (1 = no change), the ones
 -- listed in Perks.Additive add to a base. Hooks are effects that need code (PerkService):
 --   KillHeal(n), KillAmmo(n), KillSpeed(mult, seconds), KillExplode(chance, damage, radius),
 --   Momentum(per stack, seconds, max), SecondWind(seconds), Phoenix, Tourniquet(seconds),
 --   LastStand(threshold, damage, resist), ColdBlood(pause, bonus), CloseQuarters(range, bonus),
---   Executioner(threshold, bonus), Guardian(seconds, resist), Lifesteal(share), HeadshotReload(...)
+--   Executioner(threshold, bonus), Guardian(seconds, resist), Lifesteal(share), HeadshotReload(...),
+--   ParryHeal(heal, stamina), ParryStun(radius, seconds), VolleyMark(seconds), ReviveCleanse, HealCleanse,
+--   StationRevive(seconds), SemiBonus(mult), Suppress(mult, seconds), Crouched(damage, recoil)
 
 export type Perk = {
 	Id: string,
@@ -31,7 +34,10 @@ Perks.Additive = {
 	Pellets = true,
 	ExtraMines = true,
 	FlareTime = true,
-	FireWalk = true, -- 1 = aiming and firing don't slow you (the Gunner); 0 for everyone else
+	FireWalk = true, -- 1 = aiming and firing don't slow you; 0 for everyone else
+	Unstoppable = true, -- > 0: no knockback, no daze (Unbreakable)
+	HeavyCleave = true, -- > 0: heavy swings hit everything in their arc (the Breaker)
+	ManaMax = true, -- extra mana
 }
 
 Perks.Rarity = {
@@ -87,33 +93,45 @@ local list: { Perk } = {
 	{ Id = "ChainReaction", Name = "Chain Reaction", Stars = 4, Description = "25% of your kills burst, dealing 90 damage within 10 studs.", Hooks = { KillExplode = { 0.25, 90, 10 } } },
 	{ Id = "VampireRounds", Name = "Vampire Rounds", Stars = 4, Description = "Heal 2% of the damage you deal.", Hooks = { Lifesteal = 0.02 } },
 
-	-- Class upgrades
-	{ Id = "TacticalReload", Name = "Tactical Reload", Stars = 2, Class = "Rifleman", Description = "Reloads with rounds left are 25% faster.", Stats = { TacticalReload = 1.25 } },
-	{ Id = "HotFrag", Name = "Hot Frag", Stars = 2, Class = "Rifleman", Description = "Frag grenades: +30% radius, +20% damage.", Stats = { ExplosiveRadius = 1.3, ExplosiveDamage = 1.2 } },
-	{ Id = "CombatStims", Name = "Combat Stims", Stars = 3, Class = "Rifleman", Description = "Adrenal Shot also heals 15 at once and its cooldown is 30% shorter.", Stats = { CooldownF = 0.7 }, Hooks = { StimBurst = 15 } },
-	{ Id = "FieldSurgeon", Name = "Field Surgeon", Stars = 2, Class = "Medic", Description = "Your heals (items, pack, station) heal 50% more.", Stats = { MedHealing = 1.5, AbilityHealing = 1.5 } },
-	{ Id = "QuickTriage", Name = "Quick Triage", Stars = 2, Class = "Medic", Description = "Revive 25% faster still; revived teammates stop bleeding.", Stats = { ReviveSpeed = 1.25 } },
-	{ Id = "WidePack", Name = "Wide Pack", Stars = 3, Class = "Medic", Description = "Med pack radius +50%, cooldown -25%.", Stats = { AbilityRadius = 1.5, CooldownQ = 0.75 } },
-	{ Id = "IronLungsScout", Name = "Iron Lungs", Stars = 2, Class = "Scout", Description = "Hold your breath twice as long; no scope sway while holding it.", Stats = { BreathHold = 2 } },
-	{ Id = "Spotter", Name = "Spotter", Stars = 2, Class = "Scout", Description = "Flares last 5 s longer and marked infected take 10% more damage.", Stats = { FlareTime = 5, MarkBonus = 1.4 } },
-	{ Id = "ExtraWire", Name = "Extra Wire", Stars = 3, Class = "Scout", Description = "+2 tripwire mines; mines deal 30% more.", Stats = { ExtraMines = 2, ExplosiveDamage = 1.3 } },
-	{ Id = "Buckshot", Name = "Buckshot+", Stars = 2, Class = "Breacher", Description = "+2 pellets per shell.", Stats = { Pellets = 2 } },
-	{ Id = "BangBang", Name = "Bang Bang", Stars = 2, Class = "Breacher", Description = "Flashbang cooldown -35%, stun +1 s.", Stats = { CooldownF = 0.65, StunTime = 1.33 } },
-	{ Id = "DoorKicker", Name = "Door Kicker", Stars = 3, Class = "Breacher", Description = "Melee hits knock infected back and deal +40%.", Stats = { MeleeDamage = 1.4 }, Hooks = { MeleeKnockback = 30 } },
-	{ Id = "BeltFed", Name = "Belt Fed", Stars = 2, Class = "Gunner", Description = "LMG reloads 30% faster.", Stats = { ReloadSpeed = 1.3 } },
-	{ Id = "HoldTheLine", Name = "Hold the Line", Stars = 3, Class = "Gunner", Description = "While crouched: +15% damage and -40% recoil.", Hooks = { Crouched = { 1.15, 0.6 } } },
-	{ Id = "Fortify", Name = "Fortify", Stars = 2, Class = "Gunner", Description = "Sandbag walls have 60% more health; ammo crates come back 30% sooner.", Stats = { WallHealth = 1.6, CooldownQ = 0.7 } },
-	{ Id = "Bloodless", Name = "Bloodless", Stars = 2, Class = "Vanguard", Description = "Melee hits heal 1; melee kills heal 4 more.", Stats = { MeleeKillHeal = 4 }, Hooks = { MeleeHitHeal = 1 } },
-	{ Id = "Momentum", Name = "Momentum", Stars = 3, Class = "Vanguard", Description = "Each melee kill: +5% damage for 5 s, up to +25%.", Hooks = { Momentum = { 0.05, 5, 5 } } },
-	{ Id = "IronWall", Name = "Iron Wall", Stars = 2, Class = "Vanguard", Description = "Blocking stops 90% of the damage and costs half the stamina.", Stats = { BlockResist = 0.1, BlockCost = 0.5 } },
+	-- Hero cards (offered to that hero only)
+	-- Breaker
+	{ Id = "HungrySteel", Name = "Hungry Steel", Stars = 2, Class = "Breaker", Description = "Melee hits heal 1; melee kills heal 4 more.", Stats = { MeleeKillHeal = 4 }, Hooks = { MeleeHitHeal = 1 } },
+	{ Id = "Momentum", Name = "Momentum", Stars = 3, Class = "Breaker", Description = "Each melee kill: +5% damage for 5 s, up to +25%.", Hooks = { Momentum = { 0.05, 5, 5 } } },
+	{ Id = "IronWall", Name = "Iron Guard", Stars = 2, Class = "Breaker", Description = "Blocking with the blade stops 90% of the damage and costs half the stamina.", Stats = { BlockResist = 0.1, BlockCost = 0.5 } },
+	{ Id = "Aftershock", Name = "Aftershock", Stars = 2, Class = "Breaker", Description = "Earthsplitter comes back 30% sooner and its shockwave runs 30% further.", Stats = { CooldownQ = 0.7, AbilityRange = 1.3 } },
+	-- Ranger
+	{ Id = "SteadyDraw", Name = "Steady Draw", Stars = 2, Class = "Ranger", Description = "Draw 15% faster; a full draw holds steady 50% longer.", Stats = { DrawSpeed = 1.15, DrawSteady = 1.5 } },
+	{ Id = "Fletcher", Name = "Fletcher", Stars = 1, Class = "Ranger", Description = "+40% arrows in your quiver.", Stats = { ReserveAmmo = 1.4 } },
+	{ Id = "HuntersMark", Name = "Hunter's Mark", Stars = 2, Class = "Ranger", Description = "Volley comes back 25% sooner; the Hollow under it are marked (+25% damage) for 4 s.", Stats = { CooldownQ = 0.75 }, Hooks = { VolleyMark = 4 } },
+	{ Id = "BarbedSnares", Name = "Barbed Snares", Stars = 3, Class = "Ranger", Description = "+2 snares; snares wound 50% more and hold 1 s longer.", Stats = { ExtraMines = 2, TrapDamage = 1.5, RootTime = 1.25 } },
+	-- Knight
+	{ Id = "ShieldWall", Name = "Shield Wall", Stars = 2, Class = "Knight", Description = "A raised shield lets through only half as much; parry window +50%.", Stats = { ShieldResist = 0.5, ParryWindow = 1.5 } },
+	{ Id = "DoorKicker", Name = "Bash and Hack", Stars = 3, Class = "Knight", Description = "Melee hits knock the Hollow back and deal 25% more.", Stats = { MeleeDamage = 1.25 }, Hooks = { MeleeKnockback = 30 } },
+	{ Id = "Standard", Name = "Standard Bearer", Stars = 2, Class = "Knight", Description = "The rally banner stands 50% longer and covers 30% more ground.", Stats = { DeployTime = 1.5, AbilityRadius = 1.3 } },
+	{ Id = "Juggernaut", Name = "Juggernaut", Stars = 2, Class = "Knight", Description = "Shield charge comes back 35% sooner and carries 30% further.", Stats = { CooldownQ = 0.65, AbilityRange = 1.3 } },
+	-- Arcanist
+	{ Id = "DeepWell", Name = "Deep Well", Stars = 1, Class = "Arcanist", Description = "+40 mana.", Stats = { ManaMax = 40 } },
+	{ Id = "HoldTheLine", Name = "Focused Casting", Stars = 3, Class = "Arcanist", Description = "While crouched: +15% damage and 40% less kick.", Hooks = { Crouched = { 1.15, 0.6 } } },
+	{ Id = "Pyromancer", Name = "Pyromancer", Stars = 2, Class = "Arcanist", Description = "Fireball comes back 25% sooner; its fire burns 50% hotter.", Stats = { CooldownQ = 0.75, BurnDamage = 1.5 } },
+	{ Id = "Rime", Name = "Rime", Stars = 2, Class = "Arcanist", Description = "Frost nova reaches 25% further and its chill lasts twice as long.", Stats = { AbilityRadius = 1.25, SlowTime = 2 } },
+	-- Cleric
+	{ Id = "FieldSurgeon", Name = "Blessed Hands", Stars = 2, Class = "Cleric", Description = "Your heals (remedies, mending light, sanctuary, healing bolts) heal 50% more.", Stats = { MedHealing = 1.5, AbilityHealing = 1.5 } },
+	{ Id = "QuickTriage", Name = "Swift Rites", Stars = 2, Class = "Cleric", Description = "Revive 25% faster still; the allies you raise stop bleeding.", Stats = { ReviveSpeed = 1.25 }, Hooks = { ReviveCleanse = true } },
+	{ Id = "WidePack", Name = "Wide Blessing", Stars = 3, Class = "Cleric", Description = "Mending light reaches 50% further and comes back 25% sooner.", Stats = { AbilityRadius = 1.5, CooldownQ = 0.75 } },
+	{ Id = "Consecrated", Name = "Consecrated Bolts", Stars = 2, Class = "Cleric", Description = "Bolts hit the Hollow 20% harder; bolts that strike a friend also stop their bleeding.", Stats = { GunDamage = 1.2 }, Hooks = { HealCleanse = true } },
+	-- Gunslinger
+	{ Id = "SpeedLoader", Name = "Speed Loader", Stars = 2, Class = "Gunslinger", Description = "Reload 25% faster.", Stats = { ReloadSpeed = 1.25 } },
+	{ Id = "HotFrag", Name = "Hot Powder", Stars = 2, Class = "Gunslinger", Description = "Powder bombs: +30% radius, +20% damage.", Stats = { ExplosiveRadius = 1.3, ExplosiveDamage = 1.2 } },
+	{ Id = "FanTheHammer", Name = "Fan the Hammer", Stars = 3, Class = "Gunslinger", Description = "Quickdraw lasts 50% longer and comes back 30% sooner.", Stats = { CooldownF = 0.7, BuffTime = 1.5 } },
+	{ Id = "Deadeye", Name = "Deadeye", Stars = 2, Class = "Gunslinger", Description = "Your first shot after 0.8 s without firing deals +50%.", Hooks = { ColdBlood = { 0.8, 1.5 } } },
 
-	-- Signature upgrades (act V)
-	{ Id = "Sig_Rifleman", Name = "Fire Discipline", Stars = 0, Class = "Rifleman", Signature = true, Description = "Single shots deal +25%; -25% rifle recoil.", Stats = { Recoil = 0.75 }, Hooks = { SemiBonus = 1.25 } },
-	{ Id = "Sig_Medic", Name = "Second Opinion", Stars = 0, Class = "Medic", Signature = true, Description = "Your trauma station revives downed teammates inside it; med packs heal 50% more.", Stats = { AbilityHealing = 1.5 }, Hooks = { StationRevive = 3 } },
-	{ Id = "Sig_Scout", Name = "Overwatch", Stars = 0, Class = "Scout", Signature = true, Description = "Headshot kills put a round back and mark infected within 15 studs for 4 s.", Hooks = { HeadshotKillAmmo = 1, HeadshotMark = { 15, 4 } } },
-	{ Id = "Sig_Breacher", Name = "Breaching Charge", Stars = 0, Class = "Breacher", Signature = true, Description = "Pipe bomb cooldown -40%; your explosions stun for 1.5 s.", Stats = { CooldownQ = 0.6 }, Hooks = { ExplosionStun = 1.5 } },
-	{ Id = "Sig_Gunner", Name = "Suppressive Fire", Stars = 0, Class = "Gunner", Signature = true, Description = "+20% fire rate; infected you hit are 25% slower for 2 s.", Stats = { FireRate = 1.2 }, Hooks = { Suppress = { 0.75, 2 } } },
-	{ Id = "Sig_Vanguard", Name = "Unbroken", Stars = 0, Class = "Vanguard", Signature = true, Description = "Parries heal 10 and restore 15 stamina; Rally lasts twice as long.", Stats = { RallyTime = 2 }, Hooks = { ParryHeal = { 10, 15 } } },
+	-- Signature cards (act V)
+	{ Id = "Sig_Breaker", Name = "Unbroken", Stars = 0, Class = "Breaker", Signature = true, Description = "Parries heal 10 and restore 15 stamina; Unbreakable lasts twice as long.", Stats = { BuffTime = 2 }, Hooks = { ParryHeal = { 10, 15 } } },
+	{ Id = "Sig_Ranger", Name = "Overwatch", Stars = 0, Class = "Ranger", Signature = true, Description = "Headshot kills put an arrow back in the quiver and mark the Hollow within 15 studs for 4 s.", Hooks = { HeadshotKillAmmo = 1, HeadshotMark = { 15, 4 } } },
+	{ Id = "Sig_Knight", Name = "Aegis", Stars = 0, Class = "Knight", Signature = true, Description = "A parry staggers every Hollow within 8 studs; the shield costs no stamina.", Stats = { BlockCost = 0 }, Hooks = { ParryStun = { 8, 1.5 } } },
+	{ Id = "Sig_Arcanist", Name = "Arcane Torrent", Stars = 0, Class = "Arcanist", Signature = true, Description = "+20% casting speed; the Hollow your bolts hit are 25% slower for 2 s.", Stats = { FireRate = 1.2 }, Hooks = { Suppress = { 0.75, 2 } } },
+	{ Id = "Sig_Cleric", Name = "Miracle", Stars = 0, Class = "Cleric", Signature = true, Description = "Your sanctuary raises the fallen inside it after 3 s; mending light heals 50% more.", Stats = { AbilityHealing = 1.5 }, Hooks = { StationRevive = 3 } },
+	{ Id = "Sig_Gunslinger", Name = "Last Word", Stars = 0, Class = "Gunslinger", Signature = true, Description = "Single shots deal +25%; -25% recoil.", Stats = { Recoil = 0.75 }, Hooks = { SemiBonus = 1.25 } },
 }
 
 Perks.List = list

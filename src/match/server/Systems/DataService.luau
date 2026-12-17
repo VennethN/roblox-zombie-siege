@@ -1,8 +1,13 @@
--- Saved progress per player (docs/DESIGN.md "Progression"): class XP and levels, journal notes found,
+-- Saved progress per player (docs/DESIGN.md "Progression"): hero XP and levels, journal notes found,
 -- codex entries, campaigns cleared per difficulty, settings and totals. Used by the match and the lobby.
 -- Without DataStore access (Studio without API access, test servers) it keeps profiles in memory.
 --
--- Player attributes for the UI: ClassLevel_<Class>, ClassXP_<Class>, NotesFound_<Campaign>,
+-- Heroes replaced the classes (docs/FANTASY.md): a profile saved under the old class ids (Vanguard,
+-- Scout, ...) migrates on load, its XP and level and its chosen weapon going to the hero that replaced
+-- the class (Config.Classes.Legacy). Saves also keep the XP under the old ids, so a server still running
+-- the old code doesn't lose it.
+--
+-- Player attributes for the UI: ClassLevel_<Hero>, ClassXP_<Hero>, NotesFound_<Campaign>,
 -- Settings_Fov, Settings_Sens, Settings_AdsSens, Settings_Volume, Settings_View (1 = third person),
 -- Settings_ShiftLock (1 = on).
 local DataStoreService = game:GetService("DataStoreService")
@@ -16,8 +21,10 @@ local Classes = require(ReplicatedStorage:WaitForChild("Shared").Config.Classes)
 local DataService = {}
 
 local STORE_NAME = "ZombieSiegeProfile_v2"
-local VERSION = 2
-local CLASSES = { "Rifleman", "Medic", "Scout", "Breacher", "Gunner", "Vanguard" }
+local VERSION = 3 -- 3: heroes (the class keys migrated)
+local CLASSES = Classes.Order
+-- The level-3 alternative each old class had: a saved choice of it becomes the hero's alternative.
+local LEGACY_ALTERNATIVE = { Rifleman = "C5", Medic = "C5", Scout = "D10", Breacher = "Vesper", Gunner = "R7", Vanguard = "Warden12" }
 local CAMPAIGNS = { "LowTide", "ColdIron", "GreenSilence" }
 local MAX_LEVEL = 20
 
@@ -29,7 +36,7 @@ export type Profile = {
 	Clears: { [string]: { [string]: number } },
 	Settings: { Fov: number, Sens: number, AdsSens: number, Volume: number, View: number, ShiftLock: number },
 	Stats: { Runs: number, Extractions: number, Kills: number },
-	Loadout: { [string]: string }, -- class → chosen primary
+	Loadout: { [string]: string }, -- hero → chosen primary
 }
 
 local profiles: { [Player]: Profile } = {}
@@ -64,8 +71,15 @@ local function reconcile(data: any): Profile
 	if typeof(data.Classes) == "table" then
 		for _, id in CLASSES do
 			local c = data.Classes[id]
-			if typeof(c) == "table" and typeof(c.XP) == "number" then
+			if typeof(c) == "table" and typeof(c.XP) == "number" and c.XP == c.XP then
 				profile.Classes[id].XP = math.max(0, c.XP)
+			end
+		end
+		-- Old class keys: their XP goes to the hero that replaced the class (the larger, if both are there).
+		for old, hero in Classes.Legacy do
+			local c = data.Classes[old]
+			if typeof(c) == "table" and typeof(c.XP) == "number" and c.XP == c.XP and profile.Classes[hero] then
+				profile.Classes[hero].XP = math.max(profile.Classes[hero].XP, c.XP)
 			end
 		end
 	end
@@ -110,10 +124,20 @@ local function reconcile(data: any): Profile
 	if typeof(data.Loadout) == "table" then
 		for class, weapon in data.Loadout do
 			if typeof(class) == "string" and typeof(weapon) == "string" then
-				profile.Loadout[class] = weapon
+				local hero = Classes.get(class)
+				if hero and hero.Id == class then
+					profile.Loadout[class] = weapon
+				elseif hero and profile.Loadout[hero.Id] == nil then
+					-- An old class's choice: its alternative becomes the hero's alternative, anything else the
+					-- hero's own weapon (no entry).
+					if weapon == LEGACY_ALTERNATIVE[class] then
+						profile.Loadout[hero.Id] = hero.AltPrimary
+					end
+				end
 			end
 		end
 	end
+	profile.Version = VERSION
 	return profile
 end
 
@@ -257,6 +281,13 @@ function DataService.save(player: Player)
 				end
 				merged.Settings = payload.Settings
 				merged.Loadout = payload.Loadout
+				-- The old class keys keep the XP too, for servers still running the old code.
+				for old, hero in Classes.Legacy do
+					local c = merged.Classes[hero]
+					if c then
+						(merged.Classes :: any)[old] = { XP = c.XP }
+					end
+				end
 				for k, v in payload.Stats do
 					(merged.Stats :: any)[k] = math.max((merged.Stats :: any)[k] or 0, v)
 				end
@@ -278,8 +309,9 @@ local function touch(player: Player)
 	publish(player)
 end
 
--- Adds class XP; returns the new level and whether it went up.
+-- Adds hero XP (an old class id counts for its hero); returns the new level and whether it went up.
 function DataService.addXP(player: Player, classId: string, amount: number): (number, boolean)
+	classId = Classes.resolve(classId) or classId
 	local profile = profiles[player]
 	if not profile or not profile.Classes[classId] then
 		return 1, false
@@ -292,6 +324,7 @@ function DataService.addXP(player: Player, classId: string, amount: number): (nu
 end
 
 function DataService.classLevel(player: Player, classId: string): number
+	classId = Classes.resolve(classId) or classId
 	local profile = profiles[player]
 	if not profile or not profile.Classes[classId] then
 		return 1
@@ -374,19 +407,23 @@ function DataService.setLoadout(player: Player, classId: any, weaponId: any): bo
 	if not profile or not class or typeof(weaponId) ~= "string" then
 		return false
 	end
-	local allowed = weaponId == class.Primary or (weaponId == class.AltPrimary and DataService.classLevel(player, classId) >= 3)
+	local allowed = weaponId == class.Primary or (weaponId == class.AltPrimary and DataService.classLevel(player, class.Id) >= 3)
 	if not allowed then
 		return false
 	end
-	profile.Loadout[classId] = weaponId
+	profile.Loadout[class.Id] = weaponId
 	touch(player)
 	return true
 end
 
 function DataService.chosenPrimary(player: Player, classId: string): string?
 	local profile = profiles[player]
-	return profile and profile.Loadout[classId]
+	local hero = Classes.resolve(classId) or classId
+	return profile and profile.Loadout[hero]
 end
+
+-- Exposed for the tests: a stored profile (any version) as this version reads it.
+DataService.reconcile = reconcile
 
 local started = false
 function DataService.init()

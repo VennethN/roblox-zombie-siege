@@ -1,7 +1,9 @@
 -- Sounds and visual effects on this client: your own sounds (2D) and positional ones, other players' and
--- bots' shots (ShotFx: tracers, muzzle flashes, gunshots that turn into distant thumps far away),
--- bullet impacts by material, explosions, flashbangs, fire, beacon, supply and evac effects (Fx), and
--- screen effects (damage flash, low health, concussion blur, the dark outside the light, gas).
+-- bots' shots (ShotFx: tracers, muzzle flashes, gunshots that turn into distant thumps far away; arrows,
+-- crossbow bolts and arcane bolts fly and fall along their path), bullet impacts by material, explosions,
+-- flashbangs, fire, the heroes' skills (shockwave, volley, frost nova, snare, shield charge, banner,
+-- sanctuary, arcane burst), beacon, supply and evac effects (Fx), and screen effects (damage flash, low
+-- health, concussion blur, the dark outside the light, gas).
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -142,6 +144,18 @@ function EffectsController.reloadSounds(style: string, duration: number, empty: 
 			EffectsController.playSound(cue, nil, 1)
 		end)
 	end
+	if style == "Crossbow" or style == "Powder" or style == "Pair" then
+		-- One cue for the whole job (span the string and seat a bolt; powder, ball and hammer for a
+		-- flintlock or the pair at once), hurried a little to fit a quick reload.
+		local sound = if style == "Crossbow"
+			then EffectsController.playSound("Crossbow_Reload", nil, 1)
+			else EffectsController.playSound("Flintlock_Reload", nil, 1)
+		if sound and duration > 0 then
+			local length = Sounds.duration(if style == "Crossbow" then "Crossbow_Reload" else "Flintlock_Reload")
+			sound.PlaybackSpeed *= math.clamp(length / duration, 1, 1.25)
+		end
+		return
+	end
 	if style == "Box" then
 		at(0.08, "Cover_Open")
 		at(0.25, "Mag_Out")
@@ -208,6 +222,21 @@ function EffectsController.impact(position: Vector3, normal: Vector3, materialNa
 	end
 	if distanceToMe(position) < 140 then
 		EffectsController.playSound(IMPACT_SOUND[materialName] or "Impact_Dirt", position, 0.8)
+	end
+end
+
+-- Where an arcane bolt (a staff's) strikes: a blue spark and its own sound instead of a bullet's.
+function EffectsController.spellImpact(position: Vector3)
+	local spark = effectPart({
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(0.5, 0.5, 0.5),
+		CFrame = CFrame.new(position),
+		Color = Color3.fromRGB(140, 220, 255),
+		Transparency = 0.15,
+	})
+	fadeOut(spark, 0.18, Vector3.new(1.6, 1.6, 1.6))
+	if distanceToMe(position) < 140 then
+		EffectsController.playSound("Spell_Impact", position, 0.8)
 	end
 end
 
@@ -309,8 +338,79 @@ local function fire(position: Vector3, radius: number, duration: number)
 	end)
 end
 
--- Gun effects for someone else's shot (or a bot's).
-local function shotFx(shooter: Instance?, weaponId: string, origin: Vector3, direction: Vector3, seed: number)
+-- An arrow, a crossbow bolt or an arcane bolt someone else loosed: it flies along its path (falling for
+-- arrows and bolts) until it meets something.
+local function flyProjectile(weapon: any, shooter: Instance?, from: Vector3, direction: Vector3, speed: number)
+	local kind = weapon.Projectile
+	local visual: Instance
+	if kind == "Arrow" and weapon.Arrow and ReplicatedStorage:FindFirstChild("Assets") and ReplicatedStorage.Assets:FindFirstChild(weapon.Arrow) then
+		local arrow = (ReplicatedStorage.Assets :: any)[weapon.Arrow]:Clone() :: Model
+		for _, part in arrow:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Anchored = true
+				part.CanCollide = false
+				part.CanQuery = false
+				part.CanTouch = false
+				part.CastShadow = false
+			end
+		end
+		arrow.Parent = folder
+		visual = arrow
+	elseif kind == "Arcane" then
+		local part = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.45, 0.45, 0.45), CFrame = CFrame.new(from), Color = Color3.fromRGB(120, 214, 255) })
+		local light = Instance.new("PointLight")
+		light.Color = part.Color
+		light.Range = 10
+		light.Brightness = 1.5
+		light.Parent = part
+		visual = part
+	elseif kind == "Bolt" or kind == "Arrow" then
+		visual = effectPart({ Size = Vector3.new(0.06, 0.06, 1.1), CFrame = CFrame.new(from), Color = Color3.fromRGB(184, 150, 102), Material = Enum.Material.Wood })
+	else
+		visual = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.14, 0.14, 0.14), CFrame = CFrame.new(from), Color = Color3.fromRGB(60, 60, 64), Material = Enum.Material.Metal })
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local exclude: { Instance } = { folder, workspace.CurrentCamera }
+	if shooter then
+		table.insert(exclude, shooter)
+	end
+	params.FilterDescendantsInstances = exclude
+	local drop = if kind == "Arcane" then 0 else (weapon.Drop or 0)
+	local velocity = direction.Unit * speed
+	task.spawn(function()
+		local t, position = 0, from
+		while t < 2.5 and visual.Parent do
+			local dt = RunService.Heartbeat:Wait()
+			t += dt
+			local nextPosition, nextVelocity = Ballistics.at(from, velocity, drop, t)
+			local result = workspace:Raycast(position, nextPosition - position, params)
+			local stop = result ~= nil
+			if result then
+				nextPosition = result.Position
+			end
+			local dir = if nextVelocity.Magnitude > 1e-3 then nextVelocity.Unit else direction.Unit
+			if visual:IsA("Model") then
+				local nock = nextPosition - dir * 2.4
+				visual:PivotTo(CFrame.lookAt(nock, nock + dir) * CFrame.Angles(math.pi / 2, 0, 0))
+			elseif visual:IsA("BasePart") then
+				visual.CFrame = CFrame.lookAt(nextPosition - dir * (visual.Size.Z / 2), nextPosition)
+			end
+			position = nextPosition
+			if stop then
+				if kind == "Arcane" then
+					EffectsController.spellImpact(position)
+				end
+				break
+			end
+		end
+		Debris:AddItem(visual, if kind == "Arrow" or kind == "Bolt" then 2.5 else 0)
+	end)
+end
+
+-- Weapon effects for someone else's shot (or a bot's). `extra`: { Speed, Hand ("Left" for the left pistol
+-- of a pair), Heavy (a charged staff bolt, which the server flies itself) }.
+local function shotFx(shooter: Instance?, weaponId: string, origin: Vector3, direction: Vector3, seed: number, extra: { [string]: any }?)
 	if shooter == LocalPlayer.Character then
 		return
 	end
@@ -318,10 +418,12 @@ local function shotFx(shooter: Instance?, weaponId: string, origin: Vector3, dir
 	if not weapon then
 		return
 	end
+	local info = extra or {}
+	local left = info.Hand == "Left"
 	local muzzlePosition = origin
 	if shooter and shooter:IsA("Model") then
 		for _, child in shooter:GetChildren() do
-			if child:IsA("Model") and child:GetAttribute("Weapon") then
+			if child:IsA("Model") and child:GetAttribute("Weapon") and (child:GetAttribute("OffHand") == true) == left then
 				local muzzle = child:FindFirstChild("Muzzle", true)
 				if muzzle and muzzle:IsA("Attachment") then
 					muzzlePosition = muzzle.WorldPosition
@@ -330,6 +432,36 @@ local function shotFx(shooter: Instance?, weaponId: string, origin: Vector3, dir
 		end
 	end
 	local d = distanceToMe(muzzlePosition)
+	if weapon.Projectile then
+		-- Strings and prods don't flash; a staff's crystal flares; flintlocks flash like any powder.
+		if weapon.Projectile == "Arcane" and d < 300 then
+			local flare = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.6, 0.6, 0.6), CFrame = CFrame.new(muzzlePosition), Color = Color3.fromRGB(120, 214, 255), Transparency = 0.2 })
+			Debris:AddItem(flare, 0.08)
+		elseif weapon.Projectile == "Ball" and d < 400 then
+			local flash = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.6, 0.6, 0.6), CFrame = CFrame.new(muzzlePosition), Color = Color3.fromRGB(255, 200, 120), Transparency = 0.15 })
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(255, 190, 120)
+			light.Range = 16
+			light.Brightness = 3
+			light.Parent = flash
+			Debris:AddItem(flash, 0.06)
+			-- A puff of powder smoke.
+			local smoke = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.6, 0.6, 0.6), CFrame = CFrame.new(muzzlePosition + direction * 0.5), Color = Color3.fromRGB(190, 186, 176), Material = Enum.Material.Fabric, Transparency = 0.55 })
+			fadeOut(smoke, 0.9, Vector3.new(2.2, 2.2, 2.2))
+		end
+		if not info.Heavy and d < 300 then
+			flyProjectile(weapon, shooter, muzzlePosition, direction, if typeof(info.Speed) == "number" then info.Speed else (weapon.Velocity or 600))
+		end
+		EffectsController.playSound(weapon.Sound or "Shot_Pistol", muzzlePosition, if d < 220 then 0.8 else 0.4)
+		if shooter and shooter:IsA("Model") then
+			local anims = weapon.Anims
+			local fire = if info.Heavy then anims.Heavy elseif left then anims.FireLeft else anims.Fire
+			if fire then
+				AnimationController.play(shooter, fire, { FadeTime = 0.02 })
+			end
+		end
+		return
+	end
 	if d < 400 then
 		local flash = effectPart({
 			Shape = Enum.PartType.Ball,
@@ -448,8 +580,9 @@ local function whiteout(on: boolean)
 	end
 end
 
--- The trauma station's healing area, drawn on the ground while it runs.
-local function stationZone(model: Instance, radius: number, duration: number)
+-- A healing post's area (the trauma station, the sanctuary) or the rally banner's, drawn on the ground
+-- while it stands.
+local function stationZone(model: Instance, radius: number, duration: number, color: Color3?)
 	local base = if model:IsA("Model") then model:GetPivot().Position elseif model:IsA("BasePart") then model.Position else nil
 	if not base then
 		return
@@ -463,7 +596,7 @@ local function stationZone(model: Instance, radius: number, duration: number)
 	ring.CanTouch = false
 	ring.CastShadow = false
 	ring.Material = Enum.Material.ForceField
-	ring.Color = Color3.fromRGB(150, 230, 170)
+	ring.Color = color or Color3.fromRGB(150, 230, 170)
 	ring.Transparency = 0.2
 	ring.Size = Vector3.new(0.2, radius * 2, radius * 2)
 	ring.CFrame = CFrame.new(base + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
@@ -476,10 +609,178 @@ local function stationZone(model: Instance, radius: number, duration: number)
 	Debris:AddItem(ring, duration + 0.2)
 end
 
+-- The heroes' skills.
+local heroFx = {}
+
+function heroFx.arcaneBurst(position: Vector3, radius: number)
+	local flash = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(1.5, 1.5, 1.5), CFrame = CFrame.new(position), Color = Color3.fromRGB(140, 220, 255), Transparency = 0.1 })
+	local light = Instance.new("PointLight")
+	light.Color = flash.Color
+	light.Range = radius * 2.5
+	light.Brightness = 5
+	light.Parent = flash
+	fadeOut(flash, 0.35, Vector3.new(radius, radius, radius))
+	ring(position, radius, Color3.fromRGB(120, 214, 255), 0.5)
+	EffectsController.playSound("Spell_Impact", position, 1.2)
+	local d = distanceToMe(position)
+	if d < radius * 3 then
+		EffectsController.shake(math.clamp(1 - d / (radius * 3), 0.1, 1) * 0.05)
+	end
+end
+
+-- Earthsplitter: the ground breaks open along the line ahead, rocks thrown up as it goes.
+function heroFx.earthsplitter(position: Vector3, direction: Vector3, range: number, width: number)
+	local look = Vector3.new(direction.X, 0, direction.Z)
+	look = if look.Magnitude > 0.1 then look.Unit else Vector3.new(0, 0, -1)
+	local ground = position - Vector3.new(0, 2.8, 0)
+	EffectsController.playSound("Tremor", position, 1)
+	EffectsController.playSound("Brute_Slam", position, 0.8)
+	local d = distanceToMe(position)
+	if d < 40 then
+		EffectsController.shake(math.clamp(1 - d / 40, 0.1, 1) * 0.12)
+	end
+	local steps = math.max(4, math.floor(range / 3))
+	for i = 1, steps do
+		task.delay(i * 0.03, function()
+			local at = ground + look * (i / steps * range)
+			local crack = effectPart({
+				Size = Vector3.new(width * 0.5, 0.3, 3.2),
+				CFrame = CFrame.lookAt(at, at + look) * CFrame.Angles(0, math.rad((i % 2) * 12 - 6), 0),
+				Color = Color3.fromRGB(70, 58, 46),
+				Material = Enum.Material.Slate,
+				Transparency = 0.05,
+			})
+			fadeOut(crack, 2.5)
+			local rock = effectPart({
+				Size = Vector3.new(0.7, 0.7, 0.7),
+				CFrame = CFrame.new(at + Vector3.new(0, 1.2, 0)) * CFrame.Angles(i, i * 2, 0),
+				Color = Color3.fromRGB(92, 84, 74),
+				Material = Enum.Material.Rock,
+			})
+			fadeOut(rock, 0.6, Vector3.new(0.2, 0.2, 0.2))
+			local dust = effectPart({
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(width * 0.6, width * 0.6, width * 0.6),
+				CFrame = CFrame.new(at + Vector3.new(0, 0.8, 0)),
+				Color = Color3.fromRGB(120, 108, 92),
+				Material = Enum.Material.Fabric,
+				Transparency = 0.6,
+			})
+			fadeOut(dust, 1.1, Vector3.new(width * 1.1, width * 0.9, width * 1.1))
+		end)
+	end
+end
+
+function heroFx.charge(position: Vector3, direction: Vector3, distance: number)
+	EffectsController.playSound("Melee_Hit_Hard", position, 1)
+	local look = Vector3.new(direction.X, 0, direction.Z)
+	look = if look.Magnitude > 0.1 then look.Unit else Vector3.new(0, 0, -1)
+	for i = 1, 5 do
+		task.delay(i * 0.06, function()
+			local at = position - Vector3.new(0, 2.6, 0) + look * (i / 5 * distance)
+			local dust = effectPart({
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(2, 2, 2),
+				CFrame = CFrame.new(at),
+				Color = Color3.fromRGB(130, 118, 100),
+				Material = Enum.Material.Fabric,
+				Transparency = 0.6,
+			})
+			fadeOut(dust, 0.8, Vector3.new(4, 3, 4))
+		end)
+	end
+end
+
+-- Volley: the marked spot on the ground, then arrows falling into it.
+function heroFx.volley(position: Vector3, radius: number, duration: number, delay: number)
+	local mark = effectPart({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.15, radius * 2, radius * 2),
+		CFrame = CFrame.new(position + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(240, 196, 110),
+		Material = Enum.Material.ForceField,
+		Transparency = 0.3,
+	})
+	Debris:AddItem(mark, delay + duration + 0.2)
+	EffectsController.playSound("Swing_Heavy", position, 0.7)
+	task.delay(delay, function()
+		local rng = Random.new()
+		local ends = os.clock() + duration
+		while os.clock() < ends do
+			local angle = rng:NextNumber(0, math.pi * 2)
+			local r = radius * math.sqrt(rng:NextNumber())
+			local landing = position + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+			local fallFrom = landing + Vector3.new(rng:NextNumber(-4, 4), 34, rng:NextNumber(-4, 4))
+			local arrow = effectPart({
+				Size = Vector3.new(0.06, 0.06, 2.2),
+				CFrame = CFrame.lookAt(fallFrom, landing),
+				Color = Color3.fromRGB(184, 150, 102),
+				Material = Enum.Material.Wood,
+			})
+			TweenService:Create(arrow, TweenInfo.new(0.3, Enum.EasingStyle.Linear), { CFrame = CFrame.lookAt(landing + (fallFrom - landing).Unit * 1, landing - (fallFrom - landing).Unit) }):Play()
+			Debris:AddItem(arrow, 1.6)
+			if rng:NextNumber() < 0.3 then
+				EffectsController.playSound("Whiz", landing, 0.6)
+			end
+			task.wait(0.06)
+		end
+	end)
+end
+
+function heroFx.frostNova(position: Vector3, radius: number)
+	local ground = position - Vector3.new(0, 2.6, 0)
+	ring(ground, radius, Color3.fromRGB(170, 226, 255), 0.6)
+	local frost = effectPart({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.2, 2, 2),
+		CFrame = CFrame.new(ground + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(210, 240, 255),
+		Material = Enum.Material.Ice,
+		Transparency = 0.2,
+	})
+	TweenService:Create(frost, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { Size = Vector3.new(0.2, radius * 2, radius * 2) }):Play()
+	task.delay(1.5, function()
+		fadeOut(frost, 1.5)
+	end)
+	for i = 1, 10 do
+		local angle = i / 10 * math.pi * 2
+		local at = ground + Vector3.new(math.cos(angle), 0, math.sin(angle)) * radius * 0.7
+		local shard = effectPart({
+			Size = Vector3.new(0.5, 1.6, 0.5),
+			CFrame = CFrame.new(at + Vector3.new(0, 0.6, 0)) * CFrame.Angles(math.rad(15), angle, 0),
+			Color = Color3.fromRGB(190, 230, 255),
+			Material = Enum.Material.Glass,
+			Transparency = 0.3,
+		})
+		fadeOut(shard, 1.8)
+	end
+	EffectsController.playSound("Frost_Nova", position, 1)
+end
+
+-- A buff on someone: Unbreakable glows ember-orange round them, Quickdraw clicks.
+function heroFx.selfBuff(character: Instance, id: any, duration: number)
+	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("HumanoidRootPart")
+	if not torso or not torso:IsA("BasePart") then
+		return
+	end
+	if id == "Unbreakable" then
+		EffectsController.playSound("Tremor", torso.Position, 0.7)
+		local light = Instance.new("PointLight")
+		light.Name = "UnbreakableGlow"
+		light.Color = Color3.fromRGB(255, 150, 70)
+		light.Range = 10
+		light.Brightness = 1.2
+		light.Parent = torso
+		Debris:AddItem(light, duration)
+	elseif id == "Quickdraw" then
+		EffectsController.playSound("Slide_Rack", torso.Position, 1)
+	end
+end
+
 function EffectsController.init()
-	Remotes.get("ShotFx").OnClientEvent:Connect(function(shooter, weaponId, origin, direction, seed)
+	Remotes.get("ShotFx").OnClientEvent:Connect(function(shooter, weaponId, origin, direction, seed, extra)
 		if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" and typeof(seed) == "number" and typeof(weaponId) == "string" then
-			shotFx(shooter, weaponId, origin, direction, seed)
+			shotFx(shooter, weaponId, origin, direction, seed, if typeof(extra) == "table" then extra else nil)
 		end
 	end)
 	-- The final-surge siren belongs to the evac: whatever happens, it stops when that part of the run ends.
@@ -500,8 +801,9 @@ function EffectsController.init()
 		elseif kind == "Fire" and typeof(data.Position) == "Vector3" then
 			fire(data.Position, data.Radius or 10, data.Duration or 6)
 		elseif kind == "HealBurst" and typeof(data.Position) == "Vector3" then
+			-- Mending light breaking over the squad, or a healing bolt striking a squadmate.
 			ring(data.Position, data.Radius or 12, Color3.fromRGB(120, 230, 150), 0.8)
-			EffectsController.playSound("Syringe", data.Position, 0.8)
+			EffectsController.playSound("Spell_Heal", data.Position, if (data.Radius or 12) < 4 then 0.5 else 0.9)
 		elseif kind == "Rally" and typeof(data.Position) == "Vector3" then
 			ring(data.Position, data.Radius or 25, Color3.fromRGB(240, 200, 90), 0.9)
 		elseif kind == "Shove" and typeof(data.Position) == "Vector3" then
@@ -517,10 +819,21 @@ function EffectsController.init()
 			light.Parent = spark
 			Debris:AddItem(spark, data.Duration or 10)
 		elseif kind == "MeleeHit" and typeof(data.Position) == "Vector3" then
-			EffectsController.playSound("Melee_Hit", data.Position, if data.Heavy then 1.2 else 0.9)
+			EffectsController.playSound(if data.Shield then "Melee_Hit_Hard" else "Melee_Hit", data.Position, if data.Heavy then 1.2 else 0.9)
 		elseif kind == "Parry" then
 			EffectsController.playSound("Parry", nil, 1)
 			EffectsController.shake(0.03)
+		elseif kind == "ShieldBlock" and typeof(data.Position) == "Vector3" then
+			-- A blow taken on a raised shield.
+			EffectsController.playSound("Shield_Block", data.Position, 1)
+		elseif kind == "BowDraw" and typeof(data.Character) == "Instance" and data.Character ~= LocalPlayer.Character then
+			-- Someone else drawing a bow (your own draw plays as you press).
+			local root = data.Character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") and distanceToMe(root.Position) < 120 then
+				EffectsController.playSound("Bow_Draw", root, 0.8)
+			end
+		elseif kind == "Fireball" and typeof(data.Position) == "Vector3" then
+			EffectsController.playSound("Fireball", data.Position, 1)
 		elseif kind == "MineClick" and typeof(data.Position) == "Vector3" then
 			EffectsController.playSound("Mine_Click", data.Position, 1)
 		elseif kind == "BeaconOn" and typeof(data.Position) == "Vector3" then
@@ -531,7 +844,30 @@ function EffectsController.init()
 		elseif kind == "Whiteout" then
 			whiteout(data.On == true)
 		elseif kind == "Station" and typeof(data.Model) == "Instance" and typeof(data.Radius) == "number" then
-			stationZone(data.Model, data.Radius, if typeof(data.Duration) == "number" then data.Duration else 20)
+			stationZone(data.Model, data.Radius, if typeof(data.Duration) == "number" then data.Duration else 20, if typeof(data.Color) == "Color3" then data.Color else nil)
+			if data.Sanctuary then
+				EffectsController.playSound("Spell_Heal", data.Model:GetPivot().Position, 1)
+			else
+				EffectsController.playSound("Revived", data.Model:GetPivot().Position, 0.6)
+			end
+		elseif kind == "Banner" and typeof(data.Model) == "Instance" and typeof(data.Radius) == "number" then
+			stationZone(data.Model, data.Radius, if typeof(data.Duration) == "number" then data.Duration else 20, Color3.fromRGB(240, 196, 110))
+			EffectsController.playSound("Perk_Pick", data.Model:GetPivot().Position, 1)
+		elseif kind == "ArcaneBurst" and typeof(data.Position) == "Vector3" then
+			heroFx.arcaneBurst(data.Position, data.Radius or 9)
+		elseif kind == "Earthsplitter" and typeof(data.Position) == "Vector3" and typeof(data.Direction) == "Vector3" then
+			heroFx.earthsplitter(data.Position, data.Direction, data.Range or 24, data.Width or 6)
+		elseif kind == "ShieldCharge" and typeof(data.Position) == "Vector3" and typeof(data.Direction) == "Vector3" then
+			heroFx.charge(data.Position, data.Direction, data.Distance or 16)
+		elseif kind == "Volley" and typeof(data.Position) == "Vector3" then
+			heroFx.volley(data.Position, data.Radius or 10, data.Duration or 3, data.Delay or 0.5)
+		elseif kind == "FrostNova" and typeof(data.Position) == "Vector3" then
+			heroFx.frostNova(data.Position, data.Radius or 16)
+		elseif kind == "Snare" and typeof(data.Position) == "Vector3" then
+			ring(data.Position + Vector3.new(0, 0.2, 0), 3, Color3.fromRGB(120, 100, 80), 0.4)
+			EffectsController.playSound("Trap_Burst", data.Position, 1)
+		elseif kind == "SelfBuff" and typeof(data.Character) == "Instance" then
+			heroFx.selfBuff(data.Character, data.Id, if typeof(data.Duration) == "number" then data.Duration else 6)
 		elseif kind == "WaveStart" then
 			-- The ground rumbles as the next wave comes.
 			EffectsController.playSound("Tremor", nil, 0.55)

@@ -17,7 +17,6 @@ local PlayerStats = require(script.Parent.PlayerStats)
 local HCFG = Config.Health
 local LIMBS = { "Head", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
 local MELEE_KINDS = { Claw = true, Bite = true, Lunge = true, Slam = true }
-local BLOCKABLE = { Claw = true, Bite = true, Lunge = true }
 local NO_LIMB = { Scream = true, Acid = true, Gas = true, Dark = true, Fall = true, Explosion = true, Spit = true, Boss = true, Fling = true }
 -- Where each kind of attack tends to land (weights).
 local LIMB_WEIGHTS: { [string]: { [string]: number } } = {
@@ -331,7 +330,7 @@ function HealthService.revive(character: Model, reviver: Model?)
 			PlayerStats.addBuff(reviverOwner, "Guardian", { DamageTaken = guardian[2] }, guardian[1])
 			PlayerStats.addBuff(s.Owner, "Guardian", { DamageTaken = guardian[2] }, guardian[1])
 		end
-		if PlayerStats.hasPerk(reviverOwner, "QuickTriage") then
+		if PlayerStats.hook(reviverOwner, "ReviveCleanse") then
 			s.Bleed = 0
 		end
 	end
@@ -494,8 +493,10 @@ function HealthService.damage(character: Model, amount: number, info: Info?): st
 		return "Hit"
 	end
 	local result = "Hit"
-	if not i.Unblockable and BLOCKABLE[kind] and ctx and ctx.Weapons and ctx.Weapons.defense then
-		local defense = ctx.Weapons.defense(character, i.Source)
+	-- A raised guard: WeaponService decides what it stops (a blade: claws, bites, lunges; a shield most
+	-- blows and missiles from the front) and how much gets through.
+	if not i.Unblockable and ctx and ctx.Weapons and ctx.Weapons.defense then
+		local defense, letThrough = ctx.Weapons.defense(character, i.Source, kind)
 		if defense == "Parry" then
 			local heal = PlayerStats.hook(s.Owner, "ParryHeal")
 			if heal then
@@ -504,14 +505,26 @@ function HealthService.damage(character: Model, amount: number, info: Info?): st
 					ctx.Weapons.restoreStamina(character, heal[2])
 				end
 			end
+			-- Aegis: a parry staggers every Hollow close by.
+			local stagger = PlayerStats.hook(s.Owner, "ParryStun")
+			local root = character:FindFirstChild("HumanoidRootPart")
+			if stagger and root and root:IsA("BasePart") and ctx.Weapons.infectedNear and ctx.Infected then
+				for _, model in ctx.Weapons.infectedNear(root.Position, stagger[1]) do
+					ctx.Infected.stun(model, stagger[2])
+				end
+			end
 			if ctx.Fx then
 				ctx.Fx("Parry", { Character = character })
 			end
 			return "Parried"
 		elseif defense == "Block" then
-			-- A block lets 30 % through; Iron Wall (BlockResist 0.1) lets 10 % through.
-			local blockStat = stat(s, "BlockResist")
-			amount *= if blockStat < 1 then blockStat else 0.3
+			if typeof(letThrough) == "number" then
+				amount *= letThrough -- a shield's share
+			else
+				-- A blade's block lets 30 % through; Iron Guard (BlockResist 0.1) lets 10 % through.
+				local blockStat = stat(s, "BlockResist")
+				amount *= if blockStat < 1 then blockStat else 0.3
+			end
 			result = "Blocked"
 		end
 	end
@@ -578,7 +591,9 @@ function HealthService.damage(character: Model, amount: number, info: Info?): st
 		s.Bleed = math.min(HCFG.BleedMaxStacks, s.Bleed + bleed)
 		s.BleedSince = t
 	end
-	if i.Concuss and i.Concuss > 0 then
+	-- Unbreakable: nothing dazes or shoves you.
+	local unstoppable = stat(s, "Unstoppable") > 0
+	if i.Concuss and i.Concuss > 0 and not unstoppable then
 		s.ConcussedUntil = math.max(s.ConcussedUntil, t + i.Concuss)
 	end
 	if i.Kind ~= "Dark" and ctx and ctx.Run and ctx.Run.threatActive and ctx.Run.threatActive("Rot") then
@@ -597,10 +612,10 @@ function HealthService.damage(character: Model, amount: number, info: Info?): st
 				Remotes.get("Flinch"):FireClient(player, math.clamp(amount / 30, 0.2, 1))
 			end
 		end
-		if i.Knockback then
+		if i.Knockback and not unstoppable then
 			Remotes.get("Knockback"):FireClient(player, i.Knockback)
 		end
-	elseif i.Knockback then
+	elseif i.Knockback and not unstoppable then
 		local root = character:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") then
 			root.AssemblyLinearVelocity += i.Knockback
@@ -869,6 +884,16 @@ local function tick(dt: number)
 			continue
 		end
 		if s.Downed then
+			for _, prompt in s.Prompts do
+				local userId = prompt:GetAttribute("For")
+				local reviver = if typeof(userId) == "number" then Players:GetPlayerByUserId(userId) else nil
+				if reviver then
+					local hold = reviveTimeFor(reviver)
+					if math.abs(prompt.HoldDuration - hold) > 0.05 then
+						prompt.HoldDuration = hold
+					end
+				end
+			end
 			if s.AutoRevive and t >= s.AutoRevive then
 				HealthService.revive(character, nil)
 			elseif s.BotReviver and t >= s.BotReviver.Ends then

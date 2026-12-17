@@ -46,12 +46,17 @@ try("configs", function()
 		if not class then
 			continue
 		end
-		for _, key in { "Primary", "AltPrimary", "Signature", "Sidearm" } do
+		for _, key in { "Primary", "AltPrimary", "Signature" } do
 			check(Weapons.get((class :: any)[key]) ~= nil, string.format("%s.%s is not a weapon: %s", id, key, tostring((class :: any)[key])))
+		end
+		if class.Sidearm then
+			check(Weapons.get(class.Sidearm) ~= nil, id .. ".Sidearm is not a weapon")
 		end
 		if class.Melee then
 			check(Weapons.get(class.Melee) ~= nil, id .. ".Melee is not a weapon")
 		end
+		-- Every hero can fight while downed: a sidearm, or a primary gun that works lying down.
+		check(Weapons.downedSlot({ class.Primary, class.Sidearm, class.Melee }) ~= nil, id .. " has nothing to fight with while downed")
 		for slot, ability in class.Abilities do
 			if ability.Item then
 				check(Items.get(ability.Item) ~= nil, string.format("%s %s item %s missing", id, slot, ability.Item))
@@ -71,6 +76,14 @@ try("configs", function()
 			if weapon.Kind == "Gun" then
 				for _, field in { "Damage", "RPM", "Mag", "Reserve", "Velocity", "Recoil", "Reload", "Sound" } do
 					check((weapon :: any)[field] ~= nil, key .. " gun missing " .. field)
+				end
+			elseif weapon.Kind == "Bow" then
+				for _, field in { "Damage", "Quiver", "Velocity", "Drop", "Draw", "Recoil", "Sound" } do
+					check((weapon :: any)[field] ~= nil, key .. " bow missing " .. field)
+				end
+			elseif weapon.Kind == "Staff" then
+				for _, field in { "Damage", "RPM", "Velocity", "Mana", "Charge", "Recoil", "Sound" } do
+					check((weapon :: any)[field] ~= nil, key .. " staff missing " .. field)
 				end
 			else
 				check(weapon.Light and weapon.Heavy, key .. " melee missing attacks")
@@ -136,7 +149,7 @@ try("damage", function()
 	check(Damage.explosion(100, 10, 0) == 100 and Damage.explosion(100, 10, 11) == 0, "explosion falloff wrong")
 	-- Shots to kill a Shambler (40 at act I) by act, body / head, at 30 studs.
 	local ttk = {}
-	for _, id in { "P9", "Vesper", "R7", "C5", "Warden12", "L308", "D10", "Anvil" } do
+	for _, id in { "Flintlock", "TwinFlintlocks", "HandCrossbow", "Longbow", "RuneStaff", "P9", "R7", "Anvil" } do
 		local w = Weapons.get(id)
 		local row = {}
 		for _, act in { 1, 3, 5 } do
@@ -183,7 +196,7 @@ try("assets", function()
 		end
 	end
 	report.weaponSources = sources
-	for _, prop in { "Beacon", "SupplyCache", "RadioSet", "JournalNote", "TraumaStation", "AmmoCrate", "SandbagWall", "Tripwire", "Pustule" } do
+	for _, prop in { "Beacon", "SupplyCache", "RadioSet", "JournalNote", "TraumaStation", "AmmoCrate", "SandbagWall", "Tripwire", "Pustule", "Snare", "RallyBanner", "SanctuaryWard" } do
 		local model = AssetLoader.placeProp(prop, CFrame.new(0, 50, 0), workspace, false)
 		local cf, size = model:GetBoundingBox()
 		check(math.abs(cf.Position.Y - size.Y / 2 - 50) < 0.2, prop .. " pivot is not at its foot")
@@ -223,10 +236,12 @@ try("health", function()
 	HealthService.init(healthCtx)
 	local body = rig("TestBody", Vector3.new(0, 5, 0))
 	Squad.addBot(body)
+	-- An old class id still works: the Rifleman is the Gunslinger now.
 	PlayerStats.setClass(body, "Rifleman")
+	check(PlayerStats.classOf(body) == "Gunslinger", "the old Rifleman id should resolve to the Gunslinger")
 	HealthService.setup(body, body, false)
 	local humanoid = body:FindFirstChildOfClass("Humanoid") :: Humanoid
-	check(humanoid.MaxHealth == 100, "Rifleman max health should be 100, got " .. humanoid.MaxHealth)
+	check(humanoid.MaxHealth == 100, "Gunslinger max health should be 100, got " .. humanoid.MaxHealth)
 	local state = HealthService.state(body) :: any
 	state.InvulnerableUntil = 0
 	HealthService.damage(body, 30, { Kind = "Claw", Limb = "LeftLeg" })
@@ -280,11 +295,11 @@ try("scrip and stats", function()
 	local notOk = ScripService.pool(a, { b, c }, 1000)
 	check(not notOk, "a pool can't pay more than it has")
 	local owner = {}
-	PlayerStats.setClass(owner, "Gunner")
-	check(PlayerStats.get(owner, "MaxHealth") == 25, "Gunner innate should add 25 max health")
+	PlayerStats.setClass(owner, "Breaker")
+	check(PlayerStats.get(owner, "MaxHealth") == 40, "the Breaker's Brawn should add 40 max health")
 	PlayerStats.addPerk(owner, "IronWill")
 	PlayerStats.addPerk(owner, "SteadyHands")
-	check(PlayerStats.get(owner, "MaxHealth") == 40 and math.abs(PlayerStats.get(owner, "Recoil") - 0.8) < 1e-6, "perk stats wrong")
+	check(PlayerStats.get(owner, "MaxHealth") == 55 and math.abs(PlayerStats.get(owner, "Recoil") - 0.8) < 1e-6, "perk stats wrong")
 	check(PlayerStats.starsUsed(owner) == 3, "stars used wrong")
 	PlayerStats.addPerk(owner, "Bloodthirst")
 	check(PlayerStats.hook(owner, "KillHeal") == 3, "perk hook missing")
@@ -405,7 +420,7 @@ try("run", function()
 	}
 	local stubPlayers = {
 		spawn = function() end,
-		classOf = function() return "Rifleman" end,
+		classOf = function() return "Gunslinger" end,
 		kills = function() return 0 end,
 		resetKills = function() end,
 		despawn = function() end,
@@ -476,7 +491,7 @@ try("run", function()
 				BeaconService.light(site.Id)
 			end
 			mostPerks = math.max(mostPerks, #PlayerStats.perks(member))
-			hadSignature = hadSignature or PlayerStats.hasPerk(member, "Sig_Rifleman")
+			hadSignature = hadSignature or PlayerStats.hasPerk(member, "Sig_Gunslinger")
 			local phase = GameState.get("Phase")
 			if phase ~= lastPhase then
 				lastPhase = phase

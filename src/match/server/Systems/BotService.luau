@@ -91,19 +91,19 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Spawning
 
--- Classes for bots: the ones nobody in the squad plays first, a medic early.
+-- Heroes for bots: the ones nobody in the squad plays first, the Cleric early.
 local function pickClasses(count: number): { string }
 	local taken: { [string]: boolean } = {}
 	for _, player in Players:GetPlayers() do
-		local class = player:GetAttribute("Class")
-		if typeof(class) == "string" then
+		local class = Classes.resolve(player:GetAttribute("Class"))
+		if class then
 			taken[class] = true
 		end
 	end
 	for _, bot in bots do
 		taken[bot.Class] = true
 	end
-	local order = { "Medic", "Rifleman", "Gunner", "Scout", "Breacher", "Vanguard" }
+	local order = { "Cleric", "Gunslinger", "Arcanist", "Ranger", "Knight", "Breaker" }
 	local out = {}
 	for _, id in order do
 		if #out >= count then
@@ -177,11 +177,12 @@ local function attachFacing(root: BasePart): AlignOrientation?
 	return if ok then align else nil
 end
 
-local function spawnBot(index: number, classId: string, cf: CFrame): Bot?
-	local class = Classes.get(classId)
+local function spawnBot(index: number, requested: string, cf: CFrame): Bot?
+	local class = Classes.get(requested)
 	if not class then
 		return nil
 	end
+	local classId = class.Id
 	local colors = {
 		Skin = Color3.fromRGB(rng:NextInteger(120, 230), rng:NextInteger(90, 190), rng:NextInteger(70, 160)),
 		Shirt = class.Color,
@@ -584,7 +585,7 @@ local function addDeployables(world: any)
 		if child:IsA("Model") then
 			if child.Name == "AmmoCrate" then
 				table.insert(world.Crates, child:GetPivot().Position)
-			elseif child.Name == "TraumaStation" then
+			elseif child.Name == "TraumaStation" or child.Name == "SanctuaryWard" then
 				table.insert(world.Stations, child:GetPivot().Position)
 			end
 		end
@@ -649,8 +650,43 @@ local function buildWorld(t: number): any
 	return world
 end
 
--- A weapon as the brain sees it.
+-- A weapon as the brain sees it. A bow is a gun whose magazine is its quiver (no reloads); a staff a
+-- full-auto gun whose magazine is the bolts its mana pays for, its reserve standing for the refill (so
+-- the brain waits for mana instead of switching weapons, and saves it in lulls).
 local function describe(slot: number, weapon: any, loadout: any): any
+	if weapon.Kind == "Bow" then
+		return {
+			Slot = slot,
+			Id = weapon.Id,
+			Kind = "Gun",
+			Type = "Bow",
+			Auto = false,
+			Mag = loadout.Mag[slot] or 0,
+			MagSize = loadout.MagSize[slot] or weapon.Quiver or 1,
+			Reserve = 0,
+			ReserveFull = 0,
+			Reloading = false,
+			Range = MAX_RANGE + 10,
+			Velocity = weapon.Velocity,
+		}
+	elseif weapon.Kind == "Staff" then
+		local cost = (weapon.Mana and weapon.Mana.Cost) or 5
+		local bolts = math.floor((loadout.ManaMax or 100) / cost)
+		return {
+			Slot = slot,
+			Id = weapon.Id,
+			Kind = "Gun",
+			Type = "Staff",
+			Auto = true,
+			Mag = math.floor((loadout.Mana or 0) / cost),
+			MagSize = bolts,
+			Reserve = bolts,
+			ReserveFull = bolts,
+			Reloading = false,
+			Range = math.min(MAX_RANGE, (weapon.FalloffEnd or 200) * 1.1),
+			Velocity = weapon.Velocity,
+		}
+	end
 	if weapon.Kind == "Gun" then
 		local cap = if weapon.Type == "Bolt" or weapon.Type == "DMR" then BOLT_RANGE else MAX_RANGE
 		local range = math.min(cap, (weapon.FalloffEnd or 200) * 1.25)
@@ -671,6 +707,7 @@ local function describe(slot: number, weapon: any, loadout: any): any
 			Range = range,
 			Velocity = weapon.Velocity,
 			Pellets = weapon.Pellets,
+			HealAllies = weapon.HealAllies ~= nil,
 		}
 	end
 	return {
@@ -723,7 +760,7 @@ local function botView(bot: Bot, world: any, t: number): any
 			local ability = (class.Abilities :: any)[slot]
 			if ability then
 				local readyAt = if ctx.Abilities.cooldownOf then ctx.Abilities.cooldownOf(model, slot) else 0
-				abilities[slot] = { Kind = ability.Kind, Item = ability.Item, Prop = ability.Prop, Params = ability.Params, Ready = t >= readyAt }
+				abilities[slot] = { Id = ability.Id, Kind = ability.Kind, Item = ability.Item, Prop = ability.Prop, Params = ability.Params, Ready = t >= readyAt }
 			end
 		end
 	end
@@ -800,8 +837,8 @@ local function useAbility(bot: Bot, ability: any)
 	task.spawn(ctx.Abilities.use, bot.Model, ability.Slot, eyeOf(bot), direction)
 end
 
--- At a supply cache: a full reserve and bandages up to two. Bots earn no kill scrip, so they don't shop
--- like players; this keeps them in the fight for the whole run.
+-- At a supply cache: a full reserve (a full quiver) and bandages up to two. Bots earn no kill scrip, so
+-- they don't shop like players; this keeps them in the fight for the whole run.
 local function restock(bot: Bot)
 	local model = bot.Model
 	local loadout = ctx.Weapons.botLoadout and ctx.Weapons.botLoadout(model)
@@ -809,7 +846,13 @@ local function restock(bot: Bot)
 		local low = false
 		for slot = 1, 2 do
 			local full = loadout.ReserveSize[slot]
-			if full and (loadout.Reserve[slot] or 0) < full * 0.6 then
+			local weapon = Weapons.get(loadout.Slots[slot])
+			if weapon and weapon.Kind == "Bow" then
+				full = loadout.MagSize[slot]
+				if full and (loadout.Mag[slot] or 0) < full * 0.6 then
+					low = true
+				end
+			elseif full and full > 0 and (loadout.Reserve[slot] or 0) < full * 0.6 then
 				low = true
 			end
 		end
@@ -884,7 +927,12 @@ local function act(bot: Bot, intent: any, t: number)
 		bot.Trigger = nil
 	end
 	if intent.Melee and intent.Target then
-		ctx.Weapons.botMelee(model, intent.Target.Position - bot.Root.Position)
+		ctx.Weapons.botMelee(model, intent.Target.Position - bot.Root.Position, intent.Heavy == true)
+	end
+	-- The Cleric's healing bolt at a hurt squadmate.
+	if intent.HealShot and intent.Aim and not intent.Equip and not intent.Reload then
+		bot.Trigger = nil
+		ctx.Weapons.botFire(model, intent.Aim, intent.HealShot.Key)
 	end
 	-- Meds, abilities, restocking
 	if intent.UseItem and not model:GetAttribute("Using") then

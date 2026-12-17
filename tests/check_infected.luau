@@ -8,7 +8,9 @@
 -- timing and parries, a wave against its quota and alive cap, the trickle, every special (scream, burst
 -- pool, gas, tether snap and fling, lunge cancel, slam blocked by cover, leech link and grab, stalker),
 -- AI choices (straight line, path round a wall, stuck recovery), the cost of thinking for 40 infected,
--- spawn → beacon paths, and the bosses' attacks, shrouds and pustules. Returns a report with `passed`.
+-- spawn → beacon paths, and the bosses' attacks, shrouds and pustules. Also the Hollow's look (display
+-- names, materials, the sunken-eyed face) and that the Green Silence boss is now the dragon (its own
+-- check: tests/check_dragon.luau). Returns a report with `passed`.
 local LogService = game:GetService("LogService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -258,13 +260,25 @@ step("roster", function()
 			check(math.abs(model:GetScale() / cfg.Scale - 1) <= (cfg.ScaleJitter or 0) + 0.01, kind .. " scale " .. model:GetScale())
 			check(root and not (root :: BasePart).CanQuery, kind .. "'s root part can be hit")
 			check(head and (head :: BasePart).CanQuery and head:GetAttribute("Zone") == "Head", kind .. "'s head is not hittable with Zone = Head")
+			-- The Hollow's look: a name of its own, its materials, sunken eyes instead of a zombie face.
+			check(typeof(cfg.DisplayName) == "string" and cfg.DisplayName ~= kind, kind .. " has no DisplayName")
+			check(head and head:FindFirstChild("HollowFace") ~= nil and head:FindFirstChild("ZombieFace") == nil, kind .. " lacks the Hollow face")
+			local torso = model:FindFirstChild("UpperTorso")
+			local wantTorso = cfg.Materials and cfg.Materials.Shirt
+			check(torso and wantTorso and (torso :: BasePart).Material.Name == wantTorso, kind .. "'s torso should be " .. tostring(wantTorso) .. ", is " .. tostring(torso and (torso :: BasePart).Material.Name))
+			for _, part in model:GetDescendants() do
+				if part:IsA("BasePart") and part.Material == Enum.Material.SmoothPlastic then
+					check(false, kind .. "'s " .. part.Name .. " is SmoothPlastic")
+				end
+			end
 			check(InfectedService.isInfected(head) == model, "isInfected(head) failed for " .. kind)
 			check(typeof(model:GetAttribute("WalkAnim")) == "string" and typeof(model:GetAttribute("IdleAnim")) == "string", kind .. " lacks WalkAnim/IdleAnim")
 			local feetY = if root then (root :: BasePart).Position.Y - entry.Standing else -99
 			check(math.abs(feetY) < 0.6, kind .. " feet at " .. string.format("%.2f", feetY) .. " instead of on the ground")
 			check(typeof(cfg.Scrip) == "number" and cfg.Scrip > 0, kind .. " has no scrip value")
 			roster[kind] = string.format(
-				"hp %d, speed %.1f, scale %.2f, walk %s, gear %s",
+				"%s: hp %d, speed %.1f, scale %.2f, walk %s, gear %s",
+				Enemies.displayName(kind),
 				humanoid and humanoid.MaxHealth or 0,
 				humanoid and humanoid.WalkSpeed or 0,
 				model:GetScale(),
@@ -1088,6 +1102,7 @@ step("boss", function()
 	end
 	local humanoid = boss:FindFirstChildOfClass("Humanoid") :: Humanoid
 	check(boss.Parent == workspace:FindFirstChild("Infected") and boss:GetAttribute("Boss") == true and boss:GetAttribute("Kind") == "Matriarch", "the boss is not a Boss = true Matriarch in workspace.Infected")
+	check(boss:GetAttribute("BossName") == "The Drowned Queen", "the Matriarch should be shown as the Drowned Queen, not " .. tostring(boss:GetAttribute("BossName")))
 	check(near(humanoid.MaxHealth, 12000 * 1.7, 1), "a 2-person squad's Matriarch should have 20,400 health, not " .. humanoid.MaxHealth)
 	check(math.abs(boss:GetScale() - 2.8) < 0.05, "the boss should be scaled 2.8")
 	local bossRoot = rootOf(boss)
@@ -1244,25 +1259,28 @@ step("boss", function()
 	report.bossShrouds = { Phases = table.concat(phases, "; "), Guards = guardsSeen }
 	InfectedService.clearAll()
 
-	-- The other two bosses: their own kinds, and the Bloom's cone is spores (gas).
+	-- The other two bosses: their own kinds. The Frost Giant's cone is frost; the Green Silence boss is
+	-- now the dragon Cindermaw (built by DragonBoss, not a template; tests/check_dragon.luau checks it).
 	setTargets({ p1, p2 })
 	local warden = BossService.start("ColdIron", bossSite, {})
-	check(warden and warden:GetAttribute("Kind") == "Warden", "ColdIron did not start the Warden")
-	BossService.stop()
-	check(warden == nil or warden.Parent == nil, "BossService.stop left the Warden")
-	local bloom = BossService.start("GreenSilence", bossSite, {})
-	check(bloom and bloom:GetAttribute("Kind") == "Bloom", "GreenSilence did not start the Bloom")
-	if bloom then
-		local bloomRoot = rootOf(bloom)
-		local bloomLook = Vector3.new(bloomRoot.CFrame.LookVector.X, 0, bloomRoot.CFrame.LookVector.Z).Unit
-		moveDummy(p1, Vector3.new(bloomRoot.Position.X, 0, bloomRoot.Position.Z) + bloomLook * 12)
+	check(warden and warden:GetAttribute("Kind") == "Warden" and warden:GetAttribute("BossName") == "The Frost Giant", "ColdIron did not start the Frost Giant (Warden)")
+	if warden then
+		local wardenRoot = rootOf(warden)
+		local wardenLook = Vector3.new(wardenRoot.CFrame.LookVector.X, 0, wardenRoot.CFrame.LookVector.Z).Unit
+		moveDummy(p1, Vector3.new(wardenRoot.Position.X, 0, wardenRoot.Position.Z) + wardenLook * 12)
 		task.wait(0.15)
-		local gasBefore = gas[p1] or 0
+		local coneBefore = #hitsOn(p1, "Boss")
 		BossService.Internal.perform("Cone", p1)
 		task.wait(2.4)
-		check((gas[p1] or 0) > gasBefore, "the Bloom's spore cone did not gas")
+		check(#hitsOn(p1, "Boss") > coneBefore, "the Frost Giant's cone did not hit in front")
 	end
 	BossService.stop()
+	check(warden == nil or warden.Parent == nil, "BossService.stop left the Warden")
+	local dragon = BossService.start("GreenSilence", bossSite, {})
+	check(dragon and dragon:GetAttribute("Kind") == "Dragon" and dragon:GetAttribute("BossName") == "Cindermaw", "GreenSilence did not start the dragon Cindermaw")
+	check(I.templates:FindFirstChild("Dragon") == nil, "the dragon should not get an R15 template")
+	BossService.stop()
+	check(dragon == nil or dragon.Parent == nil, "BossService.stop left the dragon")
 	check(BossService.current() == nil, "BossService.stop did not end the fight")
 end)
 

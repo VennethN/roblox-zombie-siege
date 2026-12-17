@@ -70,7 +70,7 @@ local function setGlow(b: Beacon, on: boolean, strength: number?)
 end
 
 local function build(site: any): Beacon
-	local model = AssetLoader.placeProp("Beacon", site.Beacon, folder, true)
+	local model = AssetLoader.placeProp(if AssetLoader.has("Wardfire") then "Wardfire" else "Beacon", site.Beacon, folder, true)
 	model.Name = "Beacon_" .. site.Id
 	local lamp: BasePart? = nil
 	for _, part in model:GetDescendants() do
@@ -183,13 +183,13 @@ local function tryPower(player: Player)
 	end
 	local ok, paid = ctx.Scrip.pool(player, others, armedCost)
 	if not ok then
-		Remotes.get("Notify"):FireClient(player, string.format("The beacon needs %d scrip (the squad near it is short)", armedCost), Color3.fromRGB(255, 120, 90), 2.5)
+		Remotes.get("Notify"):FireClient(player, string.format("The wardfire needs %d embers (the squad near it is short)", armedCost), Color3.fromRGB(255, 120, 90), 2.5)
 		Remotes.get("Fx"):FireClient(player, "Deny", {})
 		return
 	end
 	for owner, amount in paid do
 		if typeof(owner) == "Instance" and owner:IsA("Player") and owner ~= player and amount > 0 then
-			Remotes.get("Notify"):FireClient(owner, string.format("%d of your scrip went into the beacon", amount), Color3.fromRGB(230, 210, 150), 2)
+			Remotes.get("Notify"):FireClient(owner, string.format("%d of your embers went into the wardfire", amount), Color3.fromRGB(230, 210, 150), 2)
 		end
 	end
 	BeaconService.light(b.Site.Id)
@@ -210,7 +210,7 @@ function BeaconService.arm(siteId: string, cost: number, powered: (site: any) ->
 	local base = b.Model:FindFirstChild("LightAnchor") :: BasePart?
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "PowerBeacon"
-	prompt.ActionText = if armedCost > 0 then string.format("Power beacon (%d scrip)", armedCost) else "Power beacon"
+	prompt.ActionText = if armedCost > 0 then string.format("Kindle the wardfire (%d embers)", armedCost) else "Kindle the wardfire"
 	prompt.ObjectText = b.Site.Name
 	prompt.HoldDuration = 1.2
 	prompt.MaxActivationDistance = 12
@@ -234,7 +234,7 @@ end
 function BeaconService.setCost(cost: number)
 	armedCost = math.floor(cost)
 	if armed and armed.Prompt then
-		armed.Prompt.ActionText = if armedCost > 0 then string.format("Power beacon (%d scrip)", armedCost) else "Power beacon"
+		armed.Prompt.ActionText = if armedCost > 0 then string.format("Kindle the wardfire (%d embers)", armedCost) else "Kindle the wardfire"
 	end
 	GameState.set("BeaconCost", armedCost)
 end

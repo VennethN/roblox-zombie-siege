@@ -1,8 +1,8 @@
 -- Smoke test for the lobby place on a real Roblox server:
 --   python3 tools/run_luau.py --universe-id <u> --place-id <lobby place> --timeout 120 tests/smoke_lobby.luau
 -- Luau Execution servers don't run the place's scripts, so this builds the lobby the way Main does and
--- checks the map, the squad pads and replicated squad state, the launch data, and the class statues
--- with their weapons and kits.
+-- checks the map, the squad pads and replicated squad state, the launch data, and the hero statues
+-- with their weapons (a second one in the left hand for the Knight and the Gunslinger) and kits.
 local LogService = game:GetService("LogService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -27,7 +27,7 @@ report.places = { Lobby = Places.LobbyPlaceId, Match = Places.MatchPlaceId }
 check(Places.MatchPlaceId ~= 0, "the lobby has no match place id")
 
 local ok, err = pcall(Mannequins.build, map)
-check(ok, "class statues failed: " .. tostring(err))
+check(ok, "hero statues failed: " .. tostring(err))
 task.wait(3)
 
 local squads = ReplicatedStorage:FindFirstChild("Squads")
@@ -54,14 +54,17 @@ local launch = MatchLaunch.decode(MatchLaunch.encode({
 	SquadId = "test",
 	HostUserId = 1,
 	Members = { 1 },
-	Classes = { ["1"] = "Medic" },
+	Classes = { ["1"] = "Cleric" },
 	FillBots = true,
 	Campaign = "ColdIron",
 	Difficulty = "Veteran",
 	Modifiers = { "Horde" },
 }))
 check(launch ~= nil and launch.Campaign == "ColdIron" and launch.Difficulty == "Veteran", "launch data lost the campaign or difficulty")
-check(launch ~= nil and launch.Classes["1"] == "Medic", "launch data lost the class choice")
+check(launch ~= nil and launch.Classes["1"] == "Cleric", "launch data lost the hero choice")
+-- An old lobby's class id arrives as the hero that replaced it.
+local legacy = MatchLaunch.decode(MatchLaunch.encode({ SquadId = "old", HostUserId = 1, Members = { 1 }, Classes = { ["1"] = "Vanguard" } }))
+check(legacy ~= nil and legacy.Classes["1"] == "Breaker", "an old class id should arrive as its hero")
 check(launch ~= nil and table.find(launch.Modifiers, "Horde") ~= nil, "launch data lost the modifiers")
 local forged = MatchLaunch.decode({
 	Kind = MatchLaunch.KIND,
@@ -76,28 +79,45 @@ check(forged ~= nil and forged.Campaign == nil and forged.Difficulty == nil, "la
 check(forged ~= nil and forged.Classes["1"] == nil and #forged.Modifiers == 0, "launch data accepted an unknown class or modifier")
 
 local statues = {}
+local offHands = {}
 for _, inst in workspace:GetDescendants() do
 	if inst:IsA("Model") and inst:GetAttribute("Weapon") then
 		local holder = inst.Parent and inst.Parent.Name or "?"
-		statues[holder] = (statues[holder] or 0) + 1
+		if inst:GetAttribute("OffHand") then
+			offHands[holder] = inst:GetAttribute("Weapon")
+		else
+			statues[holder] = inst:GetAttribute("Weapon")
+		end
 	end
 end
 report.statueWeapons = statues
-local weaponCount = 0
-for _, count in statues do
-	weaponCount += count
-end
+report.statueOffHands = offHands
 local Classes = require(ReplicatedStorage.Shared.Config.Classes)
-check(weaponCount == #Classes.Order, string.format("class statues hold %d weapons, expected one each (%d)", weaponCount, #Classes.Order))
+local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
+for _, id in Classes.Order do
+	local hero = Classes.get(id) :: any
+	local weapon = Weapons.get(hero.Primary) :: any
+	check(statues[id] == weapon.Model, string.format("the %s statue should hold %s, holds %s", id, weapon.Model, tostring(statues[id])))
+	check(offHands[id] == weapon.OffHand, string.format("the %s statue's left hand should hold %s, holds %s", id, tostring(weapon.OffHand), tostring(offHands[id])))
+end
 
-local kitted = 0
+-- Kits: every hero whose kit is uploaded wears it (until then a hero wears the avatar in its colours).
+local AssetLoader = require(ServerScriptService:WaitForChild("MatchModules"):WaitForChild("AssetLoader") :: ModuleScript) :: any
+local kitted, uploaded = 0, 0
+for _, id in Classes.Order do
+	local hero = Classes.get(id) :: any
+	if AssetLoader.has(hero.Kit) then
+		uploaded += 1
+	end
+end
 for _, inst in workspace:GetDescendants() do
 	if inst:IsA("Model") and inst:GetAttribute("Kit") then
 		kitted += 1
 	end
 end
 report.statuesWithKit = kitted
-check(kitted == #Classes.Order, "expected " .. #Classes.Order .. " class statues wearing their kit, found " .. kitted)
+report.heroKitsUploaded = uploaded
+check(kitted == uploaded, string.format("%d hero kits are uploaded but %d statues wear one", uploaded, kitted))
 
 local partCount = 0
 for _, inst in workspace:GetDescendants() do

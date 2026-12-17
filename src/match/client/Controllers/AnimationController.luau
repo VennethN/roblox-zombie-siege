@@ -24,7 +24,9 @@ local LocalPlayer = Players.LocalPlayer
 
 local AnimationController = {}
 
-export type PlayOptions = { Speed: number?, Looped: boolean?, FadeTime: number?, Weight: number? }
+-- HoldEnd: a clip that doesn't loop stays on its last key until it is stopped (Bow_Draw ends at full draw,
+-- Shield_Block with the shield up); a looping clip (such as a stand-in) just loops.
+export type PlayOptions = { Speed: number?, Looped: boolean?, FadeTime: number?, Weight: number?, HoldEnd: boolean? }
 
 type Record = {
 	Clip: AnimLibrary.Clip,
@@ -34,6 +36,7 @@ type Record = {
 	TargetWeight: number,
 	FadeTime: number,
 	Looped: boolean,
+	HoldEnd: boolean,
 	Stopping: boolean,
 	Order: number,
 }
@@ -44,6 +47,7 @@ type ModelState = {
 	IsZombie: boolean,
 	IsBot: boolean,
 	Tracks: { [string]: AnimationTrack },
+	HeldTracks: { [AnimationTrack]: boolean },
 	Records: { [string]: Record },
 	Motors: { [string]: Motor6D }?,
 	Touched: { [Motor6D]: boolean },
@@ -97,6 +101,7 @@ local function getState(model: Model): ModelState
 		IsZombie = isZombie,
 		IsBot = isBot,
 		Tracks = {},
+		HeldTracks = {},
 		Records = {},
 		Motors = nil,
 		Touched = {},
@@ -182,7 +187,9 @@ local function loadTrack(state: ModelState, name: string): AnimationTrack?
 	return result
 end
 
-function AnimationController.play(model: Model, name: string, options: PlayOptions?)
+function AnimationController.play(model: Model, requested: string, options: PlayOptions?)
+	-- Hero clips not uploaded yet play their stand-ins (Shared/AnimFallbacks).
+	local name = AnimLibrary.resolve(requested)
 	if not model or not model.Parent or not shouldPlay(model, name) then
 		return
 	end
@@ -197,6 +204,7 @@ function AnimationController.play(model: Model, name: string, options: PlayOptio
 				track.Looped = opts.Looped
 			end
 			track:Play(fade, opts.Weight or 1, speed)
+			state.HeldTracks[track] = if opts.HoldEnd and not track.Looped then true else nil
 			return
 		end
 	end
@@ -214,12 +222,14 @@ function AnimationController.play(model: Model, name: string, options: PlayOptio
 		TargetWeight = opts.Weight or 1,
 		FadeTime = fade,
 		Looped = looped,
+		HoldEnd = opts.HoldEnd == true and not looped,
 		Stopping = false,
 		Order = order,
 	}
 end
 
-function AnimationController.stop(model: Model, name: string, fadeTime: number?)
+function AnimationController.stop(model: Model, requested: string, fadeTime: number?)
+	local name = AnimLibrary.resolve(requested)
 	local state = states[model]
 	if not state then
 		return
@@ -235,7 +245,8 @@ function AnimationController.stop(model: Model, name: string, fadeTime: number?)
 	end
 end
 
-function AnimationController.isPlaying(model: Model, name: string): boolean
+function AnimationController.isPlaying(model: Model, requested: string): boolean
+	local name = AnimLibrary.resolve(requested)
 	local state = states[model]
 	if not state then
 		return false
@@ -244,7 +255,8 @@ function AnimationController.isPlaying(model: Model, name: string): boolean
 	return (track ~= nil and track.IsPlaying) or (state.Records[name] ~= nil and not state.Records[name].Stopping)
 end
 
-function AnimationController.adjustSpeed(model: Model, name: string, speed: number)
+function AnimationController.adjustSpeed(model: Model, requested: string, speed: number)
+	local name = AnimLibrary.resolve(requested)
 	local state = states[model]
 	if not state then
 		return
@@ -301,22 +313,24 @@ function AnimationController.hitStop(model: Model, duration: number)
 end
 
 -- Plays on your own character, and asks the server to pass fallback animations on to other clients.
-function AnimationController.playOwn(name: string, options: PlayOptions?)
+function AnimationController.playOwn(requested: string, options: PlayOptions?)
 	local character = LocalPlayer.Character
 	if not character then
 		return
 	end
+	local name = AnimLibrary.resolve(requested)
 	AnimationController.play(character, name, options)
 	if not AnimLibrary.useUploaded(name) then
 		Remotes.get("PlayAnim"):FireServer(name, options and options.Speed or 1, false, options and options.Looped)
 	end
 end
 
-function AnimationController.stopOwn(name: string, fadeTime: number?)
+function AnimationController.stopOwn(requested: string, fadeTime: number?)
 	local character = LocalPlayer.Character
 	if not character then
 		return
 	end
+	local name = AnimLibrary.resolve(requested)
 	AnimationController.stop(character, name, fadeTime)
 	if not AnimLibrary.useUploaded(name) then
 		Remotes.get("PlayAnim"):FireServer(name, 1, true)
@@ -326,7 +340,8 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Attribute-driven loops
 
-local function setLoop(state: ModelState, slot: "Hold" | "State" | "Stance" | "Locomotion", name: string?)
+-- holdEnd: play the clip as authored and keep a one-shot on its last key (drawing a bow, raising a shield).
+local function setLoop(state: ModelState, slot: "Hold" | "State" | "Stance" | "Locomotion", name: string?, holdEnd: boolean?)
 	local current = state[slot]
 	if current == name then
 		return
@@ -336,7 +351,7 @@ local function setLoop(state: ModelState, slot: "Hold" | "State" | "Stance" | "L
 	end
 	state[slot] = name
 	if name then
-		AnimationController.play(state.Model, name, { Looped = true, FadeTime = 0.2 })
+		AnimationController.play(state.Model, name, { Looped = if holdEnd then nil else true, HoldEnd = holdEnd, FadeTime = 0.2 })
 	end
 end
 
@@ -349,14 +364,21 @@ local function refreshAttributes(model: Model)
 	-- Aiming or sprinting with the weapon in hand (others see your stance).
 	local weapon = Weapons.get(model:GetAttribute("WeaponId"))
 	local stance: string? = nil
+	local holdEnd = false
 	if weapon and weapon.Anims and not animState then
-		if model:GetAttribute("Sprinting") and weapon.Anims.Sprint then
+		if model:GetAttribute("Blocking") and weapon.Anims.Block then
+			stance = weapon.Anims.Block
+			holdEnd = true
+		elseif model:GetAttribute("Drawing") and weapon.Anims.Draw then
+			stance = weapon.Anims.Draw
+			holdEnd = true
+		elseif model:GetAttribute("Sprinting") and weapon.Anims.Sprint then
 			stance = weapon.Anims.Sprint
 		elseif model:GetAttribute("Aiming") and weapon.Anims.Ads and weapon.Anims.Ads ~= weapon.Anims.Hold then
 			stance = weapon.Anims.Ads
 		end
 	end
-	setLoop(state, "Stance", stance)
+	setLoop(state, "Stance", stance, holdEnd)
 end
 
 local function watch(model: Model)
@@ -367,7 +389,7 @@ local function watch(model: Model)
 	table.insert(
 		state.Connections,
 		model.AttributeChanged:Connect(function(attribute)
-			if attribute == "HoldAnim" or attribute == "AnimState" or attribute == "WeaponId" or attribute == "Aiming" or attribute == "Sprinting" then
+			if attribute == "HoldAnim" or attribute == "AnimState" or attribute == "WeaponId" or attribute == "Aiming" or attribute == "Sprinting" or attribute == "Blocking" or attribute == "Drawing" then
 				refreshAttributes(model)
 			end
 		end)
@@ -430,9 +452,11 @@ local function stepFallback(state: ModelState, dt: number)
 		if record.Looped and length > 0 then
 			record.Time %= length
 		elseif record.Time >= length and not record.Stopping then
-			record.Stopping = true
-			record.FadeTime = 0.15
 			record.Time = length
+			if not record.HoldEnd then
+				record.Stopping = true
+				record.FadeTime = 0.15
+			end
 		end
 		updateWeight(record, dt)
 		if record.Stopping and record.Weight <= 0 then
@@ -535,6 +559,19 @@ local function stepOwnWaist(state: ModelState)
 	end
 end
 
+-- Uploaded one-shots played with HoldEnd stop just short of their end, so they stay on the last key
+-- instead of ending and fading out (the fallback records do this in stepFallback).
+local function stepHeldTracks(state: ModelState, dt: number)
+	for track in state.HeldTracks do
+		if not track.IsPlaying then
+			state.HeldTracks[track] = nil
+		elseif track.Speed > 0 and track.Length > 0 and track.TimePosition >= track.Length - (dt * track.Speed * 2 + 0.02) then
+			track:AdjustSpeed(0)
+			track.TimePosition = math.max(0, track.Length - 0.001)
+		end
+	end
+end
+
 local locomotionClock = 0
 
 function AnimationController.init()
@@ -589,6 +626,9 @@ function AnimationController.init()
 					stepLocomotion(state)
 				end
 				stepFallback(state, dt)
+				if next(state.HeldTracks) ~= nil then
+					stepHeldTracks(state, dt)
+				end
 				if model == LocalPlayer.Character then
 					stepOwnWaist(state)
 				end

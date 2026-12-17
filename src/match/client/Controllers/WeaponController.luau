@@ -1,11 +1,20 @@
--- Your weapons on the client (docs/DESIGN.md "Gunplay"): slots, firing with fire modes, bullets simulated
--- here with travel time and drop (hits are reported to the server, which checks them), pierce, spread,
--- recoil, reloads, aiming down sights, the scope and holding your breath, melee light/heavy/block, medical
--- items, throwables and class abilities.
+-- Your weapons on the client (docs/DESIGN.md "Gunplay" and "Heroes"): slots, firing with fire modes, shots
+-- simulated here with travel time and drop (hits are reported to the server, which checks them), pierce,
+-- spread, recoil, reloads, aiming down sights, the scope and holding your breath, melee light/heavy/block,
+-- medical items, throwables and hero skills. The heroes' weapons:
+--   Bow: hold LMB to draw (the draw grows to full in Draw.Time; the server times it too), release to loose;
+--     a light draw flies slow and hits soft, a full one fast and hard; arrows drop and pierce one. Held at
+--     full draw too long the aim starts to shake (Keen Eye holds it steady longer). R lets the string down.
+--   Staff: LMB fires bolts while the mana lasts (predicted here, kept by the server); hold RMB to focus and
+--     charge, release when charged for a heavy bolt that bursts.
+--   Twin flintlocks fire hand over hand and reload by the pair; single-shot weapons (the crossbow, the
+--     flintlock) reload by themselves after the shot. The Knight raises the kite shield with V.
+-- The ray always comes from FPSCamera.aim() and the visual muzzle from ViewModel.muzzlePosition().
 --
---   LMB fire / attack / use · RMB aim / heavy · R reload · V fire mode / block · 1-5 slots, wheel
---   G quick throw · Q F abilities · H quick bandage · Shift while scoped: hold breath
+--   LMB fire / draw / attack / use · RMB aim / focus and charge / heavy · R reload · V fire mode / block
+--   1-5 slots, wheel · G quick throw · Q F skills · H quick bandage · Shift while scoped: hold breath
 local ContextActionService = game:GetService("ContextActionService")
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -42,6 +51,8 @@ type Bullet = {
 	Tracer: BasePart?,
 	MuzzleOffset: Vector3,
 	HealAllies: boolean,
+	Visual: Instance?, -- an arrow, a bolt or an arcane bolt in flight (instead of a tracer)
+	Kind: string?, -- the weapon's Projectile
 }
 
 local rng = Random.new()
@@ -71,6 +82,16 @@ local reloadRequest = 0
 local reloadAcked = false
 local lastLocalEquip = 0
 local lastStance = ""
+-- The bow: when the draw began (nil: not drawing), when the next arrow is on the string, how long it has
+-- been held at full draw.
+local drawStart: number? = nil
+local nockReadyAt = 0
+local fullDrawSince: number? = nil
+-- The staff: the mana as this client predicts it (the server's Mana attribute corrects it), when it last
+-- cast, and when RMB began charging a heavy bolt (nil: not charging).
+local mana: number? = nil
+local lastCast = -math.huge
+local chargeStart: number? = nil
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.IgnoreWater = true
@@ -108,6 +129,27 @@ local function current(): any
 	return weaponIn(ClientState.Slot)
 end
 
+-- The slot you fight from while downed (the sidearm, or the crossbow or pistols you carry).
+local function downedSlot(): number
+	return Weapons.downedSlot({ LocalPlayer:GetAttribute("Weapon_1"), LocalPlayer:GetAttribute("Weapon_2"), LocalPlayer:GetAttribute("Weapon_3") }) or 2
+end
+
+local function drawTime(weapon: any): number
+	return weapon.Draw.Time / math.max(0.2, stat("DrawSpeed"))
+end
+
+-- The bow's draw now, 0-1.
+local function drawShare(weapon: any): number
+	if not drawStart or not weapon or not weapon.Draw then
+		return 0
+	end
+	return math.clamp((now() - drawStart) / drawTime(weapon), 0, 1)
+end
+
+local function manaMax(weapon: any): number
+	return weapon.Mana.Max + stat("ManaMax")
+end
+
 local function serverMag(slot: number): number
 	return LocalPlayer:GetAttribute("Mag_" .. slot) or 0
 end
@@ -135,7 +177,7 @@ end
 
 local function setAds(on: boolean)
 	local weapon = current()
-	if on and not (weapon and weapon.Kind == "Gun" and canAct()) then
+	if on and not (weapon and Weapons.isRanged(weapon) and canAct()) then
 		on = false
 	end
 	if on and (ClientState.Reloading or ClientState.Sprinting) then
@@ -161,11 +203,16 @@ local function equip(slot: number)
 	if not canAct() then
 		return
 	end
-	if downed() and slot ~= 2 then
+	if downed() and slot ~= downedSlot() then
 		return
 	end
 	if slot == ClientState.Slot and slot <= 3 then
 		return
+	end
+	-- Switching lets the string down and drops a charge.
+	if drawStart or chargeStart then
+		drawStart, chargeStart, fullDrawSince = nil, nil, nil
+		Remotes.get("Draw"):FireServer(false)
 	end
 	if slot == 4 then
 		-- Medical: pressing 4 again cycles through what you carry.
@@ -222,7 +269,7 @@ local function equip(slot: number)
 		ViewModel.setWeapon(weapon and weapon.Id)
 		ViewModel.equip()
 		equipReadyAt = now() + (weapon and weapon.Equip or 0.4) / math.max(0.2, stat("EquipSpeed"))
-		EffectsController.playSound(if weapon and weapon.Kind == "Melee" then "Equip_Melee" elseif weapon and weapon.Type == "Pistol" then "Equip_Pistol" else "Equip_Gun", nil, 1)
+		EffectsController.playSound(if weapon and weapon.Kind == "Melee" then "Equip_Melee" elseif weapon and (weapon.Type == "Pistol" or weapon.Type == "Twin" or weapon.Type == "Crossbow") then "Equip_Pistol" else "Equip_Gun", nil, 1)
 	else
 		ViewModel.setWeapon(nil)
 		ViewModel.equip()
@@ -260,6 +307,12 @@ end
 local function reload()
 	local weapon = current()
 	local slot = ClientState.Slot
+	if weapon and weapon.Kind == "Bow" and drawStart then
+		-- R lets the string down.
+		drawStart, fullDrawSince = nil, nil
+		Remotes.get("Draw"):FireServer(false)
+		return
+	end
 	if not weapon or weapon.Kind ~= "Gun" or not canAct() or ClientState.Reloading then
 		return
 	end
@@ -268,7 +321,7 @@ local function reload()
 		EffectsController.notify("Concussed: you can't reload", Color3.fromRGB(230, 140, 110))
 		return
 	end
-	if downed() and slot ~= 2 then
+	if downed() and slot ~= downedSlot() then
 		return
 	end
 	local mag = WeaponController.mag(slot)
@@ -299,7 +352,7 @@ local function reload()
 	else
 		local tactical = mag > 0
 		local duration = reloadDuration(weapon, tactical)
-		local kind = if style == "Box" then "ReloadBox" elseif style == "Bolt" then "ReloadBolt" else "ReloadMag"
+		local kind = if style == "Box" then "ReloadBox" elseif style == "Bolt" then "ReloadBolt" elseif style == "Crossbow" then "ReloadCrossbow" elseif style == "Powder" then "ReloadPowder" elseif style == "Pair" then "ReloadPair" else "ReloadMag"
 		ViewModel.play(kind, duration, { Empty = not tactical })
 		EffectsController.reloadSounds(style, duration, not tactical)
 	end
@@ -367,6 +420,15 @@ local function spread(weapon: any): number
 	local hip = (weapon.HipSpread or 2) * stat("HipSpread") + (weapon.MoveSpread or 1) * moving + bloom
 	local ads = (weapon.AdsSpread or 0.2) + (weapon.MoveSpread or 1) * moving * 0.25
 	local value = hip + (ads - hip) * a
+	if weapon.Kind == "Bow" then
+		-- A light draw wanders; held at full draw too long, the aim starts to shake.
+		local share = drawShare(weapon)
+		value *= 1.6 - 0.6 * share
+		local overhold = weapon.Draw.Overhold * stat("DrawSteady")
+		if fullDrawSince and now() - fullDrawSince > overhold then
+			value += math.min(4, (now() - fullDrawSince - overhold) * 1.5)
+		end
+	end
 	if airborne then
 		value += 2.5
 	end
@@ -395,8 +457,78 @@ local function makeTracer(): BasePart
 	return part
 end
 
-local function fireShot(weapon: any)
+-- What flies for the heroes' weapons: the arrow itself, a crossbow bolt, an arcane bolt, a lead ball.
+local function makeProjectile(weapon: any): Instance?
+	local folder = workspace:FindFirstChild("ClientEffects") or workspace
+	local kind = weapon.Projectile
+	if kind == "Arrow" and weapon.Arrow then
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local template = assets and assets:FindFirstChild(weapon.Arrow)
+		if template then
+			local arrow = (template :: Model):Clone()
+			for _, part in arrow:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.Anchored = true
+					part.CanCollide = false
+					part.CanQuery = false
+					part.CanTouch = false
+					part.CastShadow = false
+				end
+			end
+			arrow.Parent = folder
+			return arrow
+		end
+	end
+	local part = Instance.new("Part")
+	part.Name = "Projectile"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	if kind == "Arcane" then
+		part.Shape = Enum.PartType.Ball
+		part.Size = Vector3.new(0.4, 0.4, 0.4)
+		part.Material = Enum.Material.Neon
+		part.Color = Color3.fromRGB(120, 214, 255)
+		local light = Instance.new("PointLight")
+		light.Color = part.Color
+		light.Range = 10
+		light.Brightness = 1.5
+		light.Shadows = false
+		light.Parent = part
+	elseif kind == "Bolt" or kind == "Arrow" then
+		part.Size = Vector3.new(0.06, 0.06, 1.1)
+		part.Material = Enum.Material.Wood
+		part.Color = Color3.fromRGB(184, 150, 102)
+	else
+		part.Shape = Enum.PartType.Ball
+		part.Size = Vector3.new(0.14, 0.14, 0.14)
+		part.Material = Enum.Material.Metal
+		part.Color = Color3.fromRGB(60, 60, 64)
+	end
+	part.Parent = folder
+	return part
+end
+
+-- Places a projectile's visual with its tip at `tip`, flying along `direction`.
+local function placeProjectile(visual: Instance, tip: Vector3, direction: Vector3)
+	local dir = if direction.Magnitude > 1e-3 then direction.Unit else Vector3.zAxis
+	if visual:IsA("Model") then
+		-- An arrow model: the nock is its pivot, its forward the template's -Y.
+		local nock = tip - dir * 2.4
+		visual:PivotTo(CFrame.lookAt(nock, nock + dir) * CFrame.Angles(math.pi / 2, 0, 0))
+	elseif visual:IsA("BasePart") then
+		visual.CFrame = CFrame.lookAt(tip - dir * (visual.Size.Z / 2), tip)
+	end
+end
+
+local function fireShot(weapon: any, extra: { [string]: any }?)
 	local slot = ClientState.Slot
+	-- The pair fires hand over hand: the right pistol with both loaded, then the left.
+	if weapon.Type == "Twin" then
+		ViewModel.setNextHand(if WeaponController.mag(slot) % 2 == 0 then "Right" else "Left")
+	end
 	local origin, look = FPSCamera.aim()
 	local spreadDeg = spread(weapon)
 	local direction = Ballistics.spread(look, spreadDeg, rng)
@@ -406,24 +538,33 @@ local function fireShot(weapon: any)
 	local pelletCount = (weapon.Pellets or 1) + math.floor(stat("Pellets"))
 	local pellets = Ballistics.pellets(direction, 0, pelletCount, weapon.PelletSpread or 0, seed)
 	local muzzle = ViewModel.muzzlePosition() or origin
+	local speed = (weapon.Velocity or 2000) * ((extra and extra.SpeedShare) or 1)
 	for i, dir in pellets do
 		table.insert(bullets, {
 			Id = id,
 			Pellet = i,
 			Position = origin,
-			Velocity = dir * (weapon.Velocity or 2000),
+			Velocity = dir * speed,
 			Drop = weapon.Drop or 30,
 			Traveled = 0,
 			MaxDistance = math.max(300, (weapon.FalloffEnd or 400) * 1.6),
 			Pierce = weapon.Pierce or 0,
 			Ignore = {},
-			Tracer = if i <= 3 then makeTracer() else nil,
+			Tracer = if weapon.Projectile then nil elseif i <= 3 then makeTracer() else nil,
 			MuzzleOffset = muzzle - origin,
 			HealAllies = weapon.HealAllies ~= nil,
+			Visual = if weapon.Projectile and i == 1 then makeProjectile(weapon) else nil,
+			Kind = weapon.Projectile,
 		})
 	end
-	table.insert(pendingShots, { Id = id, Origin = origin, Direction = direction, Seed = seed })
-	unacked[slot] = (unacked[slot] or 0) + 1
+	local shot: { [string]: any } = { Id = id, Origin = origin, Direction = direction, Seed = seed }
+	if extra and extra.Draw then
+		shot.Draw = extra.Draw
+	end
+	table.insert(pendingShots, shot)
+	if weapon.Kind ~= "Staff" then
+		unacked[slot] = (unacked[slot] or 0) + 1
+	end
 	-- Recoil
 	local recoil = weapon.Recoil or {}
 	local scale = stat("Recoil") * (if ClientState.ADS then (recoil.AdsScale or 0.75) else 1) * (if ClientState.Crouching then (recoil.CrouchScale or 0.85) else 1)
@@ -433,8 +574,53 @@ local function fireShot(weapon: any)
 	ViewModel.fire(recoil, if ClientState.ADS then 0.6 else 1)
 	bloom = math.min(3, bloom + 0.35 * (1 - ClientState.AdsAlpha))
 	EffectsController.playSound(weapon.Sound or "Shot_Rifle", nil, 1)
-	if WeaponController.mag(slot) <= 0 and weapon.Type == "Pistol" then
+	if WeaponController.mag(slot) <= 0 and weapon.Type == "Pistol" and not weapon.AutoReload then
 		ViewModel.setSlideLocked(true)
+	end
+	MovementController.onFired()
+	if weapon.Type == "Twin" then
+		ViewModel.setNextHand(if WeaponController.mag(slot) % 2 == 0 then "Right" else "Left")
+	end
+	-- Single-shot weapons (the crossbow, the flintlocks) reload by themselves.
+	if weapon.AutoReload and WeaponController.mag(slot) <= 0 and WeaponController.reserve(slot) > 0 then
+		task.delay(0.15, function()
+			if current() == weapon and ClientState.Slot == slot and WeaponController.mag(slot) <= 0 and not ClientState.Reloading then
+				WeaponController.reload()
+			end
+		end)
+	end
+end
+
+-- Lets the bow's arrow fly at the current draw (a release before the lightest draw lets the string down).
+local function looseArrow()
+	local weapon = current()
+	if not weapon or weapon.Kind ~= "Bow" or not drawStart then
+		return
+	end
+	local share = drawShare(weapon)
+	drawStart, fullDrawSince = nil, nil
+	if share < weapon.Draw.Min or not canAct() or WeaponController.mag(ClientState.Slot) <= 0 then
+		Remotes.get("Draw"):FireServer(false)
+		return
+	end
+	local _, speedShare = Weapons.drawScale(weapon, share)
+	fireShot(weapon, { Draw = share, SpeedShare = speedShare })
+	nockReadyAt = now() + (weapon.Draw.Nock or 0.3)
+	ViewModel.play("Nock", weapon.Draw.Nock or 0.3)
+end
+
+-- The staff's heavy bolt (RMB held to a full charge): the server flies it and bursts it.
+local function fireHeavyBolt(weapon: any)
+	local origin, look = FPSCamera.aim()
+	shotCounter += 1
+	table.insert(pendingShots, { Id = shotCounter, Origin = origin, Direction = look, Seed = 0, Heavy = true })
+	mana = math.max(0, (mana or 0) - weapon.Charge.Cost)
+	lastCast = now()
+	ViewModel.play("StaffHeavy", 0.45)
+	FPSCamera.kick(1.6, 0, 0.6)
+	local sound = EffectsController.playSound("Staff_Bolt", nil, 1.2)
+	if sound then
+		sound.PlaybackSpeed *= 0.8 -- the charged bolt, deeper
 	end
 	MovementController.onFired()
 end
@@ -457,11 +643,39 @@ local function tryFire(dt: number)
 	if c and c:GetAttribute("Using") then
 		return
 	end
-	if weapon.Kind ~= "Gun" then
+	if weapon.Kind ~= "Gun" and weapon.Kind ~= "Staff" then
 		return
 	end
 	local slot = ClientState.Slot
 	local mode = LocalPlayer:GetAttribute("FireMode_" .. slot) or (weapon.Modes and weapon.Modes[1]) or "Semi"
+	if weapon.Kind == "Staff" then
+		-- Bolts from the well: none without the mana for one.
+		if t < nextShotAt then
+			return
+		end
+		if (mana or 0) < weapon.Mana.Cost then
+			if triggerReleased then
+				EffectsController.playSound("Dry_Fire", nil, 0.5)
+				triggerReleased = false
+			end
+			return
+		end
+		local interval = 60 / ((weapon.RPM or 60) * stat("FireRate"))
+		nextShotAt = math.max(t, nextShotAt) + interval
+		if nextShotAt < t then
+			nextShotAt = t + interval
+		end
+		triggerReleased = false
+		mana = (mana or 0) - weapon.Mana.Cost
+		lastCast = t
+		fireShot(weapon)
+		-- A bolt fired while charging starts the charge over.
+		if chargeStart then
+			chargeStart = t
+			Remotes.get("Draw"):FireServer(true)
+		end
+		return
+	end
 	if mode == "Semi" and not triggerReleased then
 		return
 	end
@@ -548,7 +762,11 @@ local function stepBullets(dt: number)
 			local infected = infectedOf(hitPart)
 			if infected then
 				table.insert(pendingHits, { Id = b.Id, Pellet = b.Pellet, Part = hitPart, Position = result.Position })
-				EffectsController.impact(result.Position, result.Normal, "Flesh")
+				if b.Kind == "Arcane" then
+					EffectsController.spellImpact(result.Position)
+				else
+					EffectsController.impact(result.Position, result.Normal, "Flesh")
+				end
 				if b.Pierce > 0 then
 					b.Pierce -= 1
 					table.insert(b.Ignore, infected)
@@ -572,6 +790,8 @@ local function stepBullets(dt: number)
 				end
 				if b.HealAllies and model and model ~= c then
 					table.insert(pendingHits, { Id = b.Id, Pellet = b.Pellet, Part = hitPart, Position = result.Position })
+				elseif b.Kind == "Arcane" then
+					EffectsController.spellImpact(result.Position)
 				else
 					EffectsController.impact(result.Position, result.Normal, result.Material.Name)
 				end
@@ -591,9 +811,21 @@ local function stepBullets(dt: number)
 			b.Tracer.Size = Vector3.new(0.05, 0.05, length)
 			b.Tracer.CFrame = CFrame.lookAt(visual - dir * length / 2, visual)
 		end
+		if b.Visual then
+			local converge = math.max(0, 1 - b.Traveled / 25)
+			placeProjectile(b.Visual, b.Position + b.MuzzleOffset * converge, b.Velocity)
+		end
 		if done or b.Traveled >= b.MaxDistance then
 			if b.Tracer then
 				b.Tracer:Destroy()
+			end
+			if b.Visual then
+				if done and (b.Kind == "Arrow" or b.Kind == "Bolt") then
+					-- Arrows and bolts stay stuck where they hit for a moment.
+					Debris:AddItem(b.Visual, 3)
+				else
+					b.Visual:Destroy()
+				end
 			end
 			table.remove(bullets, i)
 		end
@@ -714,10 +946,24 @@ local function ability(slot: string)
 	local origin, look = FPSCamera.aim()
 	Remotes.get("Ability"):FireServer(slot, origin, look)
 	if info then
+		local weapon = current()
 		if info.Kind == "Throw" or info.Kind == "ThrowHeal" or info.Kind == "ThrowMark" then
 			local item = info.Item and Items.get(info.Item)
 			ViewModel.play("Throw", 0.65, { Item = (item and item.Model) or info.Prop or "Frag" })
-		elseif info.Kind == "SelfBuff" then
+		elseif info.Kind == "Bolt" or info.Kind == "Nova" then
+			-- Spells: a thrust of the staff (anyone else throws).
+			if weapon and weapon.Kind == "Staff" then
+				ViewModel.play("Cast", 0.5)
+			else
+				ViewModel.play("Throw", 0.65, { Item = info.Prop or "Fireball" })
+			end
+		elseif info.Kind == "Barrage" and weapon and weapon.Kind == "Bow" then
+			ViewModel.play("Nock", 0.5)
+		elseif info.Kind == "Cone" and weapon and weapon.Kind == "Melee" then
+			-- Earthsplitter: the blade comes down overhead.
+			local impact = info.Params and info.Params.Impact or 0.45
+			ViewModel.play("MeleeHeavy", impact + 0.4, { Impact = impact / (impact + 0.4) })
+		elseif info.Kind == "SelfBuff" and info.Params and info.Params.HealOverTime then
 			ViewModel.play("UseItem", 0.8, { Item = "Adrenaline" })
 		end
 	end
@@ -748,6 +994,31 @@ local function primaryDown()
 		melee("Light")
 		return
 	end
+	if weapon and weapon.Kind == "Bow" then
+		-- Draw: the next arrow first (if the last one just flew), then the string comes back.
+		if not canAct() or downed() or now() < equipReadyAt or drawStart then
+			return
+		end
+		if WeaponController.mag(ClientState.Slot) <= 0 then
+			EffectsController.playSound("Dry_Fire", nil, 0.5)
+			EffectsController.notify("Quiver empty", Color3.fromRGB(230, 140, 110))
+			return
+		end
+		if ClientState.Sprinting then
+			MovementController.stopSprint()
+		end
+		local started = math.max(now(), nockReadyAt)
+		drawStart = started
+		fullDrawSince = nil
+		Remotes.get("Draw"):FireServer(true)
+		-- The creak starts with the draw itself (after the nock if the last arrow just flew).
+		task.delay(math.max(0, started - now()), function()
+			if drawStart == started then
+				EffectsController.playSound("Bow_Draw", nil, 1)
+			end
+		end)
+		return
+	end
 	triggerHeld = true
 end
 
@@ -755,6 +1026,9 @@ local function primaryUp()
 	triggerHeld = false
 	triggerReleased = true
 	burstLeft = 0
+	if drawStart then
+		looseArrow()
+	end
 end
 
 local function secondary(pressed: boolean)
@@ -762,6 +1036,24 @@ local function secondary(pressed: boolean)
 	if weapon and weapon.Kind == "Melee" then
 		if pressed then
 			melee("Heavy")
+		end
+		return
+	end
+	if weapon and weapon.Kind == "Staff" then
+		-- Focus and charge; let go at a full charge for the heavy bolt.
+		adsHeld = pressed
+		setAds(pressed)
+		if pressed and canAct() and not downed() then
+			chargeStart = now()
+			Remotes.get("Draw"):FireServer(true)
+		elseif not pressed and chargeStart then
+			local held = now() - chargeStart
+			chargeStart = nil
+			if held >= weapon.Charge.Time and (mana or 0) >= weapon.Charge.Cost and canAct() and not downed() then
+				fireHeavyBolt(weapon)
+			else
+				Remotes.get("Draw"):FireServer(false)
+			end
 		end
 		return
 	end
@@ -907,6 +1199,17 @@ function WeaponController.init()
 			end
 		end)
 	end
+	-- The server's mana corrects this client's guess (while casting, a lagging value can't refill it).
+	LocalPlayer:GetAttributeChangedSignal("Mana"):Connect(function()
+		local value = LocalPlayer:GetAttribute("Mana")
+		if typeof(value) ~= "number" then
+			mana = nil
+		elseif mana and now() - lastCast < 0.35 then
+			mana = math.min(mana, value)
+		else
+			mana = value
+		end
+	end)
 	LocalPlayer:GetAttributeChangedSignal("Reloading"):Connect(function()
 		if LocalPlayer:GetAttribute("Reloading") then
 			reloadAcked = true
@@ -948,9 +1251,15 @@ function WeaponController.init()
 		triggerHeld = false
 		unacked = { 0, 0, 0 }
 		lastMag = {}
+		drawStart, chargeStart, fullDrawSince = nil, nil, nil
+		nockReadyAt = 0
+		mana = LocalPlayer:GetAttribute("Mana")
 		for _, b in bullets do
 			if b.Tracer then
 				b.Tracer:Destroy()
+			end
+			if b.Visual then
+				b.Visual:Destroy()
 			end
 		end
 		bullets = {}
@@ -963,11 +1272,12 @@ function WeaponController.init()
 		char:GetAttributeChangedSignal("Downed"):Connect(function()
 			if char:GetAttribute("Downed") then
 				setAds(false)
-				if weaponIn(2) then
-					ClientState.Slot = 1
-					equip(2)
+				-- Fight on from the downed slot (the sidearm, or the crossbow or pistols).
+				local slot = downedSlot()
+				if weaponIn(slot) and ClientState.Slot ~= slot then
+					equip(slot)
 				end
-			elseif ClientState.Slot == 2 and weaponIn(1) then
+			elseif ClientState.Slot ~= 1 and downedSlot() ~= 1 and weaponIn(1) then
 				equip(1)
 			end
 		end)
@@ -980,11 +1290,63 @@ function WeaponController.init()
 		local weapon = current()
 		ClientState.Scope = weapon ~= nil and weapon.Scope == true
 		-- Aiming
-		if adsHeld and not ClientState.ADS and weapon and weapon.Kind == "Gun" and not ClientState.Reloading and canAct() then
+		if adsHeld and not ClientState.ADS and weapon and Weapons.isRanged(weapon) and not ClientState.Reloading and canAct() then
 			setAds(true)
 		end
-		if ClientState.ADS and (not canAct() or ClientState.Reloading or not weapon or weapon.Kind ~= "Gun") then
+		if ClientState.ADS and (not canAct() or ClientState.Reloading or not weapon or not Weapons.isRanged(weapon)) then
 			setAds(false)
+		end
+		-- The heroes' weapons: the bow's draw, the staff's charge and mana, the pair's next pistol, what is
+		-- loaded; the HUD reads them from ClientState.
+		local t = now()
+		local slot = ClientState.Slot
+		local share = 0
+		if weapon and weapon.Kind == "Bow" then
+			share = drawShare(weapon)
+			if share >= 1 then
+				fullDrawSince = fullDrawSince or t
+			else
+				fullDrawSince = nil
+			end
+			if drawStart and (not canAct() or downed()) then
+				drawStart, fullDrawSince = nil, nil
+				Remotes.get("Draw"):FireServer(false)
+			end
+		end
+		ClientState.Draw = share
+		ViewModel.setDraw(share, weapon ~= nil and weapon.Kind == "Bow" and WeaponController.mag(slot) > 0 and t >= nockReadyAt - 0.12)
+		local staff: any = nil
+		for s = 1, 3 do
+			local w = weaponIn(s)
+			if w and w.Kind == "Staff" then
+				staff = w
+			end
+		end
+		if staff then
+			local max = manaMax(staff)
+			if mana == nil then
+				mana = LocalPlayer:GetAttribute("Mana") or max
+			end
+			local rate = (if t - lastCast < staff.Mana.Delay then staff.Mana.Regen else staff.Mana.IdleRegen) * stat("ManaRegen")
+			mana = math.min(max, (mana :: number) + rate * dt)
+			ClientState.Mana = mana
+			ClientState.ManaMax = max
+		else
+			ClientState.Mana = nil
+			ClientState.ManaMax = nil
+		end
+		local charge = if chargeStart and weapon and weapon.Kind == "Staff" then math.clamp((t - chargeStart) / weapon.Charge.Time, 0, 1) else 0
+		if charge >= 1 and ClientState.Charge < 1 then
+			EffectsController.playSound("ADS_In", nil, 0.8)
+		end
+		ClientState.Charge = charge
+		ViewModel.setCharge(charge)
+		ViewModel.setRounds(if weapon and weapon.Kind == "Gun" then WeaponController.mag(slot) else 1)
+		-- A guard you can't hold up any more drops (the shield costs stamina; Aegis makes it free).
+		if ClientState.Blocking and ClientState.Stamina <= 0.5 and stat("BlockCost") > 0 then
+			ClientState.Blocking = false
+			Remotes.get("Block"):FireServer(false)
+			EffectsController.notify("Guard broken", Color3.fromRGB(230, 140, 110))
 		end
 		local adsTime = (weapon and weapon.AdsTime or 0.25) / math.max(0.2, stat("AdsSpeed"))
 		local target = if ClientState.ADS then 1 else 0

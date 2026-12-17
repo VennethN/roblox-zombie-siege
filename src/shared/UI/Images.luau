@@ -7,7 +7,7 @@ local AssetIds = require(script.Parent.Parent.Generated.AssetIds) :: any
 
 local Images = {}
 
--- "rbxassetid://…" for an uploaded image such as "Portrait_Vanguard" or "Icon_Commando_Q", or nil.
+-- "rbxassetid://…" for an uploaded image such as "Portrait_Breaker" or "Ability_Volley", or nil.
 function Images.get(name: string): string?
 	local images = AssetIds.Images
 	local id = images and images[name]

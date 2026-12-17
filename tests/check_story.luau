@@ -28,7 +28,7 @@ local STORY = {
 		module = require("../src/shared/Story/GreenSilence") :: any,
 		short = "GS",
 		title = "Green Silence",
-		boss = "Bloom",
+		boss = "Dragon",
 		sites = { "Landing", "Village", "Crash", "Gatehouse", "Camp", "Mine" },
 	},
 }
@@ -41,7 +41,7 @@ local RADIO_EVENTS = {
 }
 local CODEX_KINDS = {
 	"Shambler", "Runner", "Bloater", "Howler", "Spitter", "Binder", "Ripper", "Brute", "Leech", "Stalker",
-	"Matriarch", "Warden", "Bloom",
+	"Matriarch", "Warden", "Dragon",
 }
 local THREATS = { Low = true, Moderate = true, High = true, Severe = true, Extreme = true, Catastrophic = true }
 

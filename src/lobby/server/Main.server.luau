@@ -1,4 +1,4 @@
--- Lobby server: builds the safehouse, loads player progress, handles class and loadout choice and squads,
+-- Lobby server: builds the safehouse, loads player progress, handles hero and weapon choice and squads,
 -- and sends squads out to the match place.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,12 +16,10 @@ local SquadService = require(Systems.SquadService)
 local MatchModules = ServerScriptService:WaitForChild("MatchModules")
 local DataService = require(MatchModules:WaitForChild("DataService") :: ModuleScript)
 
--- Everyone gets a class straight away, before anything that could fail. Class choice travels to the match
--- with the squad; the chosen primary is saved per class.
+-- Everyone gets a hero straight away, before anything that could fail. The hero travels to the match
+-- with the squad; the chosen weapon is saved per hero.
 local function onPlayerAdded(player: Player)
-	if not Classes.get(player:GetAttribute("Class")) then
-		player:SetAttribute("Class", Classes.Order[1])
-	end
+	player:SetAttribute("Class", Classes.resolve(player:GetAttribute("Class")) or Classes.Order[1])
 end
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in Players:GetPlayers() do
@@ -76,9 +74,9 @@ Remotes.get("SelectClass").OnServerEvent:Connect(function(player, classId, prima
 	if not class then
 		return
 	end
-	player:SetAttribute("Class", classId)
-	if DataService.setLoadout(player, classId, primary) then
-		player:SetAttribute("Primary_" .. classId, primary)
+	player:SetAttribute("Class", class.Id)
+	if DataService.setLoadout(player, class.Id, primary) then
+		player:SetAttribute("Primary_" .. class.Id, primary)
 	end
 end)
 Remotes.get("Settings").OnServerEvent:Connect(function(player, settings)
@@ -96,6 +94,6 @@ end)
 task.spawn(function()
 	local ok, err = pcall(Mannequins.build, map)
 	if not ok then
-		warn("[Lobby] Class statues failed: " .. tostring(err))
+		warn("[Lobby] Hero statues failed: " .. tostring(err))
 	end
 end)

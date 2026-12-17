@@ -1,6 +1,8 @@
--- Class statues on the pedestals: R15 figures in each class's kit holding its primary weapon, posed with
--- the first frame of the weapon's hold animation. Reuses the match place's AssetLoader and NpcFactory,
--- which lobby.project.json maps into ServerScriptService.MatchModules.
+-- Hero statues on the pedestals: R15 figures in each hero's kit (once it is uploaded) holding the hero's
+-- weapon (the bow in the left hand; the Knight's shield and the Gunslinger's second pistol in the left),
+-- posed with the first frame of the weapon's hold animation (or its stand-in clip, Shared/AnimFallbacks).
+-- Reuses the match place's AssetLoader and NpcFactory, which lobby.project.json maps into
+-- ServerScriptService.MatchModules.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -82,7 +84,7 @@ function Mannequins.build(map: any)
 		-- Let the joints move the hands into the pose before welding the weapon to them.
 		RunService.Heartbeat:Wait()
 		if weapon then
-			AssetLoader.mountWeapon(model, weapon.Model, "RightHand")
+			AssetLoader.mountWeaponSet(model, weapon)
 		end
 		AssetLoader.mountKit(model, class.Kit)
 		label(model, string.upper(class.Name), class.Role, class.Color)

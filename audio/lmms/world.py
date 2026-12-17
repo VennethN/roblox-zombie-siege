@@ -10,8 +10,7 @@ from __future__ import annotations
 
 import random
 
-from .mmp import (Delay, DualFilter, Env, Eq, Flanger, Osc, ReverbSC, StereoEnhancer, Waveshaper, tanh_curve,
-                  vol_env)
+from .mmp import Env, Eq, Flanger, Osc, ReverbSC, vol_env
 from .sheet import Layer, LoopProject, Sheet
 from .synths import (clicks, contour, crackle, fm_clang, grains, grit, kick, noise, perc, pings, scrapes, swell,
                      thunks, tone, voice, whoosh)
@@ -582,73 +581,20 @@ def infected_loops() -> list:
 # The beacon and the power, supply drops, the radio, notes and UI
 
 
-def hum_layer(name: str, key: int = 31, cutoff: float = 700, buzz: float = 30.0) -> Layer:
-    """Mains hum: a saw at 49 Hz (G1) and its harmonics, low-passed, with a little buzz on top."""
-    return tone(name, [Osc("saw", 100), Osc("square", buzz, coarse=12), Osc("sine", 60, coarse=-12)],
-                swell(0.01, 0.01), filt="lowpass2x", cutoff=cutoff, res=0.8)
-
-
 def story_sounds() -> list:
     sheet = Sheet("world_story", FILE, rooms=hall(),
-                  notes="The beacon (power surge, lamp clunk, power down), the dark warning, supply drops, radio, notes, "
-                        "the codex, perk cards, scrip, UI and the act banner.")
-    # beacon on: a rising surge, a relay clack and a heavy lamp clunk, then the hum settles in
-    surge = tone("surge", [Osc("saw", 100), Osc("sine", 60, coarse=12)], vol_env(0.4, 0.2, 0.0, 0.1), filt="lowpass",
-                 cutoff=600, cut_env=Env(amount=0.5, attack=0.45, decay=0.1, sustain=0.0))
-    surge.at(0.0, 0.5, 43, 90, bend=[(0.0, -12.0), (0.5, 0.0)])
-    relay, clunk = clicks("relay", 2400, 1.2, 0.006), thunks("clunk", 150, 70, 120, 20)
-    ring = pings("lamp", 0.3, index=40, ratio=5, fine=-30, lp=6000)
-    hum = hum_layer("hum", cutoff=900)
-    relay.at(0.5, 0.006, vel=120); clunk.at(0.52, 0.12, vel=127); ring.at(0.52, 0.15, 72, 70); hum.at(0.53, 1.2, 31, 90)
-    sheet.sound("Beacon_On", 2.3, [surge.gain(-6), relay, clunk.gain(-6), ring.gain(-2), hum.gain(-12)], peak_db=-4.0,
-                sends={"Room": 0.15})
-    hum = hum_layer("hum", cutoff=900)
-    hum.at(0.0, 0.9, 31, 90, bend=[(0.0, 0.0), (0.9, -14.0)])
-    clunk, relay = thunks("clunk", 130, 60, 140, 15), clicks("relay", 2000, 1.2, 0.006)
-    whine = tone("whine", [Osc("sine", 100)], vol_env(0.01, 0.8, 0.0, 0.1))
-    whine.at(0.0, 0.8, 86, 50, bend=[(0.0, 0.0), (0.8, -24.0)])
-    relay.at(0.02, 0.006, vel=110); clunk.at(0.04, 0.14, vel=110)
-    sheet.sound("Beacon_Off", 1.6, [hum.gain(-8), clunk.gain(-6), relay, whine.gain(-14)], peak_db=-6.0, sends={"Room": 0.15})
+                  notes="The dark warning, the cache's buy chime, notes, the codex, perk cards, scrip, UI and the act "
+                        "banner (the wardfire, speaking stone and cache sounds are in audio/lmms/fantasy.py).")
     # the light is about to fail: a low pulsing tone, three pulses a second for two and a half seconds
     warn = tone("pulse", [Osc("square", 100), Osc("saw", 60, fine_l=-7, fine_r=7)],
                 vol_env(0.05, 0.1, 1.0, 0.3, lfo_amount=0.9, lfo_hz=3.0, lfo_shape="sine"), filt="lowpass", cutoff=700, res=1.2)
     sub = tone("sub", [Osc("sine", 100)], vol_env(0.05, 0.1, 1.0, 0.3, lfo_amount=0.9, lfo_hz=3.0, lfo_shape="sine"))
     warn.at(0, 2.4, 45, 100); sub.at(0, 2.4, 33, 100)
     sheet.sound("Dark_Warning", 2.9, [warn.gain(-10), sub.gain(-10)], peak_db=-6.0, sends={"Room": 0.2})
-    # supply drop: a crate thumps down, chains rattle, a confirmation beep
-    rng = random.Random(300)
-    crate = kick("crate", 110, 45, 220, dist=20, noise_amt=0.4, click=0.5)
-    wood = noise("wood", 600, "sv_bandpass", 2.0, perc(0.04, 0.2, 0.1)[0], vol=200)
-    chain = pings("chain", 0.06, index=50, ratio=7, fine=50, lp=9000)
-    for _ in range(12):
-        chain.at(rng.uniform(0.05, 0.5), 0.03, rng.randint(86, 96), rng.uniform(25, 70))
-    beep = tone("beep", [Osc("sine", 100), Osc("triangle", 30, coarse=12)], vol_env(0.005, 0.1, 0.8, 0.05))
-    beep.at(0.75, 0.12, 81, 70); beep.at(0.92, 0.18, 88, 70)
-    crate.at(0, 0.22); wood.at(0, 0.04)
-    sheet.sound("Supply_Arrive", 1.5, [crate.gain(-14), wood.gain(18), chain.gain(-2), beep.gain(-8)], peak_db=-6.0,
-                sends={"Room": 0.2})
     latch = clicks("latch", 2800, 1.2, 0.005)
     chime = tone("chime", [Osc("sine", 100), Osc("sine", 30, coarse=12)], perc(0.08, 0.3, 0.6)[0])
     latch.at(0, 0.005, vel=110); chime.at(0.04, 0.1, 76, 80); chime.at(0.12, 0.1, 83, 70)
     sheet.sound("Supply_Buy", 1.0, [latch, chime.gain(-12)], peak_db=-9.0, sends={"Room": 0.15})
-    buzz = tone("buzz", [Osc("square", 100), Osc("saw", 60, fine_l=-15, fine_r=15)], vol_env(0.005, 0.1, 0.9, 0.04),
-                filt="lowpass", cutoff=1600)
-    buzz.at(0.0, 0.1, 47, 100); buzz.at(0.15, 0.14, 46, 100)
-    sheet.sound("Supply_Deny", 0.5, [buzz.gain(-10)], peak_db=-10.0)
-    # radio: squelch open (a noise burst with a carrier tone), a key click closing, a beep
-    sq = noise("squelch", 1800, "sv_bandpass", 0.6, vol_env(0.003, 0.12, 0.25, 0.08), vol=200,
-               effects=[DualFilter("highpass", 300, 0.5), grit(3)])
-    carrier = tone("carrier", [Osc("sine", 100)], vol_env(0.003, 0.1, 0.3, 0.05))
-    key = clicks("key", 2200, 1.2, 0.005)
-    key.at(0, 0.005, vel=110); sq.at(0.01, 0.18, vel=100); carrier.at(0.01, 0.15, 89, 50)
-    sheet.sound("Radio_Open", 0.45, [key, sq.gain(8), carrier.gain(-18)], peak_db=-10.0)
-    key = clicks("key", 2000, 1.2, 0.005)
-    tail = noise("tail", 2000, "sv_bandpass", 0.6, perc(0.04, 0.2, 0.05)[0], vol=200, effects=[grit(3)])
-    key.at(0, 0.005, vel=120); tail.at(0.005, 0.04, vel=80); key.at(0.06, 0.005, vel=60)
-    sheet.sound("Radio_Close", 0.3, [key, tail.gain(2)], peak_db=-10.0)
-    beep = tone("beep", [Osc("sine", 100), Osc("square", 8)], vol_env(0.004, 0.1, 0.9, 0.02), filt="lowpass", cutoff=4000)
-    beep.at(0, 0.16, 83, 100)
-    sheet.sound("Radio_Beep", 0.3, [beep.gain(-10)], peak_db=-12.0)
     # paper: a sheet picked up and unfolded
     rng = random.Random(301)
     paper = crackle("paper", 3200, 0.004)
@@ -703,7 +649,7 @@ def story_sounds() -> list:
 
 def weather_sounds() -> list:
     sheet = Sheet("world_weather", FILE, rooms={"Far": [ReverbSC(0.9, 2500, wet=1.0), Eq(hp=40)]},
-                  notes="Evac horn, thunder, wind gusts, the tremor and the power failing.")
+                  notes="Evac horn, thunder, wind gusts and the tremor.")
     horn = tone("horn", [Osc("saw", 100), Osc("square", 60, fine_l=-6, fine_r=6)], vol_env(0.25, 0.3, 0.9, 0.8),
                 filt="lowpass", cutoff=900, res=1.0, cut_env=Env(amount=0.2, attack=0.3, decay=0.5, sustain=0.6),
                 effects=[grit(2)])
@@ -738,81 +684,9 @@ def weather_sounds() -> list:
     debris = grains(clicks("debris", 1500, 1.0, 0.008), rng, 0.4, 2.4, 14, vel=(20, 60))
     rumble.at(0, 2.2, vel=110)
     sheet.sound("Tremor", 4.0, [rumble.gain(26), shake.gain(-10), debris.gain(-12)], peak_db=-4.0, sends={"Far": 0.15})
-    hum = hum_layer("hum", cutoff=800)
-    hum.at(0.0, 0.7, 31, 90, bend=[(0.0, 0.0), (0.7, -9.0)])
-    clunk, relay = thunks("clunk", 140, 60, 160, 20), clicks("relay", 2200, 1.2, 0.006)
-    relay.at(0.0, 0.006, vel=120); clunk.at(0.01, 0.16, vel=120); relay.at(0.09, 0.006, vel=70)
-    flick = noise("filament", 5000, "sv_bandpass", 0.5, perc(0.01, 0.2, 0.04)[0], vol=200)
-    for t in (0.0, 0.03, 0.08):
-        flick.at(t, 0.01, vel=80)
-    sheet.sound("Power_Fail", 1.6, [hum.gain(-8), clunk.gain(-6), relay, flick.gain(2)], peak_db=-6.0, sends={"Far": 0.1})
     return [(sheet.project, sheet.cues)]
-
-
-def world_loops() -> list:
-    out = []
-    lp = LoopProject("world_beacon_charge_loop", FILE, "Beacon_Charge", seconds=2.4,
-                     notes="Beacon_Charge: an electric hum with crackle while the beacon charges.")
-    hum = hum_layer("hum", cutoff=1200, buzz=45)
-    hum.at(0, 2.4, 31, 100, bend=[(0, 0.349)])  # 50 Hz: 120 whole cycles in the loop
-    zap = noise("arc", 3500, "sv_bandpass", 0.8, vol_env(0.01, 0.1, 1.0, 0.01, lfo_amount=0.6, lfo_hz=13, lfo_shape="random"), vol=200)
-    zap.at(0, 2.4, vel=70)
-    rng = random.Random(500)
-    sparks = grains(crackle("sparks", 5000, 0.002), rng, 0.0, 2.39, 30, vel=(20, 80))
-    lp.bed(hum.gain(-8)); lp.bed(zap.gain(-4)); lp.layer(sparks.gain(-12))
-    out.append((lp.project, [lp.cue(peak_db=-12.0, cycles=2, note="beacon charging hum")]))
-    lp = LoopProject("world_light_hum_loop", FILE, "Light_Hum", seconds=2.0, notes="Light_Hum: a quiet lamp buzz.")
-    hum = tone("buzz", [Osc("saw", 100), Osc("square", 25, coarse=12)], swell(0.01, 0.01), filt="sv_bandpass", cutoff=420,
-               res=0.7)
-    hum.at(0, 2.0, 43, 100)  # 98 Hz: a little under the mains' 100 Hz buzz
-    air = noise("air", 3000, "sv_bandpass", 0.4, swell(0.01, 0.01, 1.0), vol=200)
-    air.at(0, 2.0, vel=40)
-    lp.bed(hum.gain(-10)); lp.bed(air.gain(-12))
-    out.append((lp.project, [lp.cue(peak_db=-20.0, cycles=2, period=None, note="lamp buzz")]))
-    lp = LoopProject("world_radio_static_loop", FILE, "Radio_Static", seconds=3.0, notes="Radio_Static: band-limited hiss and crackle.")
-    rng = random.Random(501)
-    hiss = noise("hiss", 1800, "sv_bandpass", 0.35, vol_env(0.01, 0.1, 1.0, 0.01, lfo_amount=0.25, lfo_hz=7, lfo_shape="random"),
-                 vol=200, effects=[DualFilter("highpass", 300, 0.5, kind2="lowpass", cut2=3500, mix=0.0), grit(2)])
-    hiss.at(0, 3.0, vel=100)
-    crack = grains(crackle("crackle", 2500, 0.003), rng, 0.0, 2.99, 40, vel=(30, 110))
-    whistle = tone("whistle", [Osc("sine", 100)], swell(0.4, 0.4, 0.8))
-    whistle.at(0.6, 1.6, 95, 25, bend=[(0.0, 0.0), (1.6, -3.0)])
-    lp.bed(hiss.gain(6)); lp.layer(crack.gain(-6)); lp.layer(whistle.gain(-26))
-    out.append((lp.project, [lp.cue(peak_db=-16.0, cycles=2, note="radio static")]))
-    # helicopter: blade slaps five times a second, the turbine whine and the engine (2.0 s = 10 blade passes)
-    lp = LoopProject("world_evac_rotor_loop", FILE, "Evac_Rotor", seconds=2.0,
-                     notes="Evac_Rotor: ten blade passes, turbine whine and engine.")
-    slap = noise("blade slap", 380, "lowpass2x", 0.8, perc(0.04, 0.3, 0.09, attack=0.003)[0], vol=200, effects=[grit(2)])
-    thump = kick("blade thump", 70, 45, 120, dist=10, noise_amt=0.3, click=0.1)
-    for b in range(10):
-        slap.at(b * 0.2, 0.043, vel=110 if b % 2 == 0 else 100); thump.at(b * 0.2, 0.12, vel=90)
-    whine = tone("turbine", [Osc("sine", 100), Osc("saw", 20, coarse=12)], swell(0.01, 0.01), filt="sv_bandpass", cutoff=2600, res=0.8)
-    whine.at(0, 2.0, 94, 60)
-    engine = noise("engine", 900, "sv_bandpass", 0.4, vol_env(0.01, 0.1, 1.0, 0.01, lfo_amount=0.3, lfo_hz=20, lfo_shape="square"), vol=200)
-    engine.at(0, 2.0, vel=70)
-    lp.layer(slap.gain(16)); lp.layer(thump.gain(-10)); lp.bed(whine.gain(-22)); lp.bed(engine.gain(-2))
-    out.append((lp.project, [lp.cue(peak_db=-6.0, cycles=2, period=0.2, note="helicopter rotor")]))
-    # boat diesel: a low chug twelve times a second, the exhaust and water wash
-    lp = LoopProject("world_evac_engine_loop", FILE, "Evac_Engine", seconds=2.0, notes="Evac_Engine: a boat diesel.")
-    chug = noise("chug", 260, "lowpass2x", 0.9, perc(0.025, 0.35, 0.03, attack=0.004)[0], vol=200, effects=[grit(3)])
-    for b in range(24):
-        chug.at(b / 12, 0.03, vel=105 if b % 4 == 0 else 85)
-    drone = tone("block", [Osc("saw", 100), Osc("square", 50, coarse=-12)], swell(0.01, 0.01), filt="lowpass2x", cutoff=180)
-    drone.at(0, 2.0, 30, 90, bend=[(0, -0.0934)])  # 46 Hz: 92 cycles (and 46 of the sub) in the loop
-    wash = noise("wash", 1100, "sv_bandpass", 0.4, vol_env(0.01, 0.1, 1.0, 0.01, lfo_amount=0.25, lfo_hz=0.5, lfo_shape="sine"), vol=200)
-    wash.at(0, 2.0, vel=60)
-    lp.layer(chug.gain(20)); lp.bed(drone.gain(-12)); lp.bed(wash.gain(-4))
-    out.append((lp.project, [lp.cue(peak_db=-8.0, cycles=2, period=1 / 12, note="boat diesel")]))
-    # the siren for the final surge: up and down every two seconds
-    lp = LoopProject("world_alarm_loop", FILE, "Alarm", seconds=4.0, notes="Alarm: a wailing siren, two cycles.")
-    siren = tone("siren", [Osc("square", 100), Osc("saw", 50, fine_l=-8, fine_r=8)], swell(0.01, 0.01), filt="lowpass",
-                 cutoff=3000, effects=[grit(2)])
-    siren.at(0, 4.0, 66, 100, bend=[(0.0, -5.0), (1.0, 2.0), (2.0, -5.0), (3.0, 2.0), (4.0, -5.0)])
-    lp.bed(siren.gain(-14))
-    out.append((lp.project, [lp.cue(peak_db=-12.0, cycles=2, period=2.0, note="final-surge siren")]))
-    return out
 
 
 def build() -> list:
     return (movement_sounds() + body_sounds() + body_loops() + infected_sounds() + infected_loops() + story_sounds()
-            + weather_sounds() + world_loops())
+            + weather_sounds())

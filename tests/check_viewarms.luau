@@ -26,7 +26,9 @@ local rig = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDes
 rig.Parent = workspace
 rig:PivotTo(CFrame.new(0, 20, 0))
 task.wait(0.5)
-check(AssetLoader.mountKit(rig, "Kit_Medic") ~= nil, "the Medic kit did not mount on the rig")
+-- The Cleric's kit once it is uploaded; the old Medic kit (still loaded until then) before.
+local kitName = if AssetLoader.has("Kit_Cleric") then "Kit_Cleric" else "Kit_Medic"
+check(AssetLoader.mountKit(rig, kitName) ~= nil, kitName .. " did not mount on the rig")
 
 local folder = Instance.new("Folder")
 folder.Parent = workspace

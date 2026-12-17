@@ -10,10 +10,11 @@ local RELIABLE = {
 	"Equip", -- slot: number
 	"Reload", -- ()
 	"FireMode", -- mode: string
-	"Fire", -- weaponSlot, shots: { { Id, Origin, Direction, Time } }
+	"Fire", -- weaponSlot, shots: { { Id, Origin, Direction, Seed, Draw (bows, 0-1), Heavy (a charged staff bolt) } }
 	"Hit", -- hits: { { Id, Part, Position, Distance } }
 	"Melee", -- kind: "Light" | "Heavy", aim direction
 	"Block", -- on: boolean
+	"Draw", -- on: boolean (a bow's draw or a staff's charge begins / ends; the server times it)
 	"Ability", -- slot: "Q" | "F", aim origin, aim direction
 	"UseItem", -- itemId
 	"Throw", -- itemId, origin, direction
@@ -46,7 +47,7 @@ local RELIABLE = {
 
 local UNRELIABLE = {
 	"InfectedFx", -- S→C kind, data (telegraphs are also on the infected's attributes)
-	"ShotFx", -- S→C shooter, weaponId, origin, direction, seed (other players' and bots' shots)
+	"ShotFx", -- S→C shooter, weaponId, origin, direction, seed, extra { Speed, Hand, Heavy } (others' shots)
 	"Aim", -- C→S pitch (so other clients can tilt your character's aim)
 }
 

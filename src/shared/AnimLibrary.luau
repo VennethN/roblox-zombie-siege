@@ -2,6 +2,7 @@
 -- keyframe data exported from Blender (Generated/AnimationData), and precomputes that data for playback.
 local Config = require(script.Parent.Config.Game)
 local AssetIds = require(script.Parent.Generated.AssetIds)
+local Fallbacks = require(script.Parent.AnimFallbacks) :: { [string]: string }
 
 local okData, AnimationData = pcall(function()
 	return require(script.Parent.Generated:WaitForChild("AnimationData", 5) :: ModuleScript)
@@ -80,6 +81,27 @@ function AnimLibrary.markFailed(name: string)
 	failed[name] = true
 end
 
+-- The clip to play for `name`: itself when it can play here (an upload this experience may use, or
+-- keyframes to fall back to), otherwise its stand-in from Shared/AnimFallbacks (the hero clips made in
+-- Blender play existing ones until they are uploaded).
+function AnimLibrary.resolve(name: string): string
+	local current = name
+	for _ = 1, 4 do
+		if AnimLibrary.useUploaded(current) or AnimationData[current] ~= nil then
+			return current
+		end
+		local nextName = Fallbacks[current]
+		if typeof(nextName) ~= "string" then
+			return current
+		end
+		current = nextName
+	end
+	return current
+end
+
+-- The stand-in table itself (tests, tools).
+AnimLibrary.Fallbacks = Fallbacks
+
 function AnimLibrary.getAnimation(name: string): Animation?
 	local id = AnimLibrary.getAssetId(name)
 	if not id then
@@ -114,6 +136,15 @@ function AnimLibrary.getClip(name: string): Clip?
 	end
 	local data = AnimationData[name]
 	if not data then
+		-- A hero clip without keyframes yet: its stand-in's.
+		local stand = Fallbacks[name]
+		if typeof(stand) == "string" and stand ~= name then
+			local clip = AnimLibrary.getClip(stand)
+			if clip then
+				clipCache[name] = clip
+			end
+			return clip
+		end
 		return nil
 	end
 	local joints: { [string]: JointTrack } = {}

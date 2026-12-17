@@ -65,12 +65,12 @@ end
 function Objective.current(): Goal?
 	local phase = GameState:GetAttribute("Phase")
 	local beacon = vector("BeaconPos")
-	local siteName = GameState:GetAttribute("BeaconName") or "the beacon"
+	local siteName = GameState:GetAttribute("BeaconName") or "the wardfire"
 	if phase == "Travel" and beacon then
 		local cost = GameState:GetAttribute("BeaconCost") or 0
 		return {
-			Title = "POWER THE BEACON",
-			Detail = string.format("%s · hold E%s", siteName, if cost > 0 then string.format(" · %d scrip from the squad", cost) else ""),
+			Title = "KINDLE THE WARDFIRE",
+			Detail = string.format("%s · hold E%s", siteName, if cost > 0 then string.format(" · %d embers from the squad", cost) else ""),
 			Position = beacon,
 			Color = C.Accent,
 			Radius = 10,
@@ -88,14 +88,14 @@ function Objective.current(): Goal?
 	elseif phase == "Supply" then
 		local supply = vector("SupplyPos")
 		if supply then
-			return { Title = "SUPPLY CACHE", Detail = "hold E to restock", Position = supply, Color = C.Gold, Radius = 12, Pillar = true }
+			return { Title = "WAYFARER'S CACHE", Detail = "hold E at the chest to restock", Position = supply, Color = C.Gold, Radius = 12, Pillar = true }
 		end
 	elseif phase == "EvacCall" then
 		local radio = vector("EvacRadioPos")
 		if radio then
 			return {
-				Title = "CALL THE EVAC",
-				Detail = string.format("the radio · %d scrip", GameState:GetAttribute("EvacCost") or 0),
+				Title = "CALL THE ESCAPE",
+				Detail = string.format("the speaking stone · %d embers", GameState:GetAttribute("EvacCost") or 0),
 				Position = radio,
 				Color = C.Good,
 				Radius = 8,
@@ -106,8 +106,8 @@ function Objective.current(): Goal?
 		local lz = vector("EvacPos")
 		if lz then
 			return {
-				Title = if phase == "Boarding" then "BOARD THE EVAC" else "HOLD THE LANDING ZONE",
-				Detail = if phase == "Boarding" then "stand in the landing zone" else "survive until it arrives",
+				Title = if phase == "Boarding" then "ALL ABOARD" else "HOLD THE LANDING",
+				Detail = if phase == "Boarding" then "stand in the landing circle" else "survive until the ship arrives",
 				Position = lz,
 				Color = C.Good,
 				Radius = GameState:GetAttribute("EvacRadius") or 18,
@@ -230,7 +230,7 @@ local function fillBriefing()
 	local region = if campaign then campaign.Region else ""
 	UIKit.label(briefing, title, { Position = UDim2.fromOffset(20, 12), Size = UDim2.new(1, -40, 0, 40), Font = F.Title, TextSize = 36, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Left })
 	UIKit.label(briefing, region, { Position = UDim2.fromOffset(20, 50), Size = UDim2.new(1, -40, 0, 18), Font = F.Light, TextSize = 15, TextColor3 = C.Muted, TextXAlignment = Enum.TextXAlignment.Left })
-	UIKit.label(briefing, goal or "Light the six beacons, kill the boss at the last one, then call the evac and get out.", {
+	UIKit.label(briefing, goal or "Kindle the six wardfires, kill the boss at the last one, then call the escape and get out.", {
 		Position = UDim2.fromOffset(20, 76),
 		Size = UDim2.new(1, -40, 0, 58),
 		Font = F.Body,
@@ -253,10 +253,10 @@ local function fillBriefing()
 		})
 	end
 	local steps = table.concat({
-		"1   Walk to the beacon and hold E to power it (the squad's scrip pays).",
-		"2   Hold the light: the infected come out of the dark. Stay inside the circle.",
-		"3   When the act is clear, get to the next beacon before the dark rises.",
-		"4   Kill the boss at the last beacon, call the evac at the radio, survive, board.",
+		"1   Walk to the wardfire and hold E to kindle it (the squad's embers pay).",
+		"2   Hold the light: the Hollow come out of the Dark. Stay inside the circle.",
+		"3   When the act is clear, get to the next wardfire before the Dark rises.",
+		"4   Kill the boss at the last wardfire, call the ship at the speaking stone, hold, board.",
 	}, "\n")
 	UIKit.label(briefing, steps, {
 		Position = UDim2.fromOffset(20, 180),

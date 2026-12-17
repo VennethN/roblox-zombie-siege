@@ -44,7 +44,7 @@ function EvacService.armRadio(map: any, cost: number, called: () -> ())
 		task.spawn(called)
 		return
 	end
-	radio = AssetLoader.placeProp("RadioSet", evac.Radio, ensureFolder(), true)
+	radio = AssetLoader.placeProp(if AssetLoader.has("SpeakingStone") then "SpeakingStone" else "RadioSet", evac.Radio, ensureFolder(), true)
 	GameState.set("EvacPos", evac.LandingZone)
 	GameState.set("EvacRadius", evac.Radius)
 	GameState.set("EvacCost", math.floor(cost))
@@ -56,8 +56,8 @@ function EvacService.armRadio(map: any, cost: number, called: () -> ())
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = string.format("Call the evac (%d scrip)", math.floor(cost))
-	prompt.ObjectText = "Field radio"
+	prompt.ActionText = string.format("Call the ship (%d embers)", math.floor(cost))
+	prompt.ObjectText = "Speaking stone"
 	prompt.HoldDuration = 1.5
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
@@ -78,7 +78,7 @@ function EvacService.armRadio(map: any, cost: number, called: () -> ())
 		end
 		local ok = ctx.Scrip.pool(player, others, cost)
 		if not ok then
-			Remotes.get("Notify"):FireClient(player, string.format("The evac costs %d scrip; the squad is short", math.floor(cost)), Color3.fromRGB(255, 120, 90), 2.5)
+			Remotes.get("Notify"):FireClient(player, string.format("Calling the ship takes %d embers; the squad is short", math.floor(cost)), Color3.fromRGB(255, 120, 90), 2.5)
 			return
 		end
 		done = true
@@ -94,7 +94,7 @@ function EvacService.arrive(map: any, seconds: number)
 	if not evac then
 		return
 	end
-	local kind = if evac.Vehicle == "Boat" then "EvacBoat" else "Chopper"
+	local kind = if evac.Vehicle == "Boat" then "EvacBoat" elseif AssetLoader.has("Airship") then "Airship" else "Chopper"
 	local path = evac.Approach or {}
 	local final = path[#path] or CFrame.new(evac.LandingZone + Vector3.new(0, 0.5, 0))
 	local start = path[1] or (final + Vector3.new(0, 120, 300))

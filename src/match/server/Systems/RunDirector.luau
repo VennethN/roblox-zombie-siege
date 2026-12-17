@@ -422,7 +422,7 @@ local function waitForBeacon(map: any, siteIndex: number, cost: number, neglect:
 		local left = (GameState.get("NeglectEnds") or 0) - now()
 		if not warned and left <= Run.NeglectWarning then
 			warned = true
-			banner("THE DARK IS RISING", "Power the beacon at " .. site.Name, Color3.fromRGB(220, 90, 70))
+			banner("THE DARK IS RISING", "Kindle the wardfire at " .. site.Name, Color3.fromRGB(220, 90, 70))
 			ctx.Story.radio("DarkRising", nil, false)
 			ctx.Fx("DarkWarning", {})
 		end
@@ -434,7 +434,7 @@ local function waitForBeacon(map: any, siteIndex: number, cost: number, neglect:
 			local near = if #targets > 0 then (targets[1]:GetPivot().Position) else site.Beacon.Position
 			ctx.Infected.spawnStalker(near)
 			ctx.Story.radio("Stalker", nil, false)
-			banner("THE LATE MAN", "It hunts you until the beacon burns", Color3.fromRGB(200, 40, 40))
+			banner("THE PALE KNIGHT", "It hunts you until the wardfire burns", Color3.fromRGB(200, 40, 40))
 		end
 		task.wait(0.25)
 	end
@@ -458,7 +458,7 @@ local function supplyRound(map: any): string
 		skipped = true
 	end)
 	ctx.Story.radio("Supply", nil, true)
-	banner("SUPPLY DROP", "A cache came down. Restock before the next push.", Color3.fromRGB(230, 200, 130))
+	banner("WAYFARER'S CACHE", "A cache has landed. Restock before the next push.", Color3.fromRGB(230, 200, 130))
 	setPhase("Supply", Run.SupplyTime)
 	local result = waitFor(function()
 		return skipped
@@ -542,7 +542,7 @@ local function bossAct(map: any, site: any): string
 	end
 	ctx.Infected.stopWave()
 	ctx.Story.radio("BossDefeated", nil, true)
-	banner("IT'S DOWN", "Get to the radio and call the evac", Color3.fromRGB(240, 220, 150))
+	banner("IT FALLS", "Get to the speaking stone and call the escape", Color3.fromRGB(240, 220, 150))
 	return "Done"
 end
 
@@ -572,7 +572,7 @@ local function evac(map: any): string
 	-- The final surge round the landing zone.
 	local evacSite = {
 		Id = "Evac",
-		Name = "Landing Zone",
+		Name = "The Landing",
 		Act = 6,
 		Beacon = CFrame.new(map.Evac.LandingZone),
 		Radius = (map.Evac.Radius or 20) * 2.5,
@@ -597,7 +597,7 @@ local function evac(map: any): string
 	ctx.Infected.startWave(spec)
 	setPhase("Surge", Run.FinalSurgeTime + Run.EvacArriveTime)
 	ctx.Fx("Alarm", { On = true })
-	banner("HOLD ON", "The evac is coming. Survive.", Color3.fromRGB(240, 170, 80))
+	banner("HOLD ON", "The ship is coming. Survive.", Color3.fromRGB(240, 170, 80))
 	local surgeEnd = os.clock() + Run.FinalSurgeTime
 	result = waitFor(function()
 		publishWave()
@@ -609,7 +609,7 @@ local function evac(map: any): string
 	ctx.Evac.arrive(map, Run.EvacArriveTime)
 	ctx.Story.radio("EvacArrived", nil, true)
 	setPhase("Boarding", Run.EvacBoardTime)
-	banner("GET ON BOARD", "Stand in the landing zone", Color3.fromRGB(120, 220, 140))
+	banner("ALL ABOARD", "Stand in the landing circle", Color3.fromRGB(120, 220, 140))
 	result = waitFor(function()
 		return false
 	end, Run.EvacBoardTime)
@@ -685,7 +685,7 @@ local function runOnce(map: any): boolean
 					ctx.Weapons.setPrimary(owner, class.Signature)
 				end
 			end
-			banner("SIGNATURE WEAPONS", "Your class weapon was upgraded", Color3.fromRGB(235, 190, 80))
+			banner("SIGNATURE WEAPONS", "Your hero's weapon was upgraded", Color3.fromRGB(235, 190, 80))
 		elseif act == 5 then
 			for _, owner in squadOwners() do
 				ctx.Perks.giveSignature(owner)

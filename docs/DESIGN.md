@@ -15,7 +15,7 @@ that makes every light matter. Names, maps, characters, enemies and stories here
 
 | Step | What happens |
 | --- | --- |
-| Lobby | Pick a class, then Quick Deploy or a squad pad. The host picks the campaign, difficulty and modifiers and whether bots fill the squad. |
+| Lobby | Pick a hero, then Quick Deploy or a squad pad. The host picks the campaign, difficulty and modifiers and whether bots fill the squad. |
 | Insertion | The squad spawns at the campaign's insertion point. The radio contact briefs them. The first beacon is marked. |
 | Power the beacon | Walk to the act's beacon and hold E to feed it scrip (the squad's scrip is pooled at the beacon). When paid, the beacon lights a circle about 55 studs across and the act starts. Act I's beacon is free. |
 | Act | The act's rounds are fought inside the circle. Standing outside the light hurts ("the Dark": after 2 s, 6 HP/s rising to 20 HP/s). The infected come from outside it. |
@@ -57,8 +57,8 @@ the circle (bots chip in automatically).
 Each round each player is offered 4 upgrades and takes one, burns the offer (+40 scrip) or rerolls it
 (80 scrip, rising by 40 each time). Upgrades cost stars (1–4) against the act's capacity (6, +6 per
 act). An upgrade that doesn't fit isn't offered; 3-star upgrades appear from Act II, 4-star from Act
-III. About 30 neutral upgrades (stat bonuses and on-kill/on-reload/on-revive effects) and 3 per class.
-At Act III each class also gets its signature weapon (a stronger version of its primary), and at Act V
+III. About 30 neutral upgrades (stat bonuses and on-kill/on-reload/on-revive effects) and 4 per hero.
+At Act III each hero also gets its signature weapon (a stronger version of its weapon), and at Act V
 its signature upgrade.
 
 ## The body
@@ -110,46 +110,93 @@ and heavy armour slow you.
   damage by 70 % and drains stamina). A block that starts just before an infected's hit lands is a
   **parry**: no damage and the attacker staggers.
 
-## Classes
+## Heroes
 
-Every class has a primary, the P9 pistol, a melee weapon, two abilities (Q and F) and an innate trait.
+The classes became six fantasy heroes (docs/FANTASY.md). Each has a fixed weapon set and fixed skills (Q and
+F); power cards add to them. Internal ids are the heroes' names; the old class ids still resolve
+(`Classes.Legacy`: Vanguard → Breaker, Scout → Ranger, Breacher → Knight, Gunner → Arcanist, Medic → Cleric,
+Rifleman → Gunslinger), and saved profiles migrate their XP, levels and weapon choice on load. Every hero can
+fight while downed: with the flintlock sidearm, or with the crossbow or the pistols they carry.
 
-| Class | Primary | Melee | Q | F | Innate |
-| --- | --- | --- | --- | --- | --- |
-| Rifleman | R7 rifle (7.62, 30 rounds) | knife | Frag grenade | Adrenal shot (self: +25 HP over 5 s, +15 % speed) | +20 % reserve ammo, reloads 15 % faster |
-| Field Medic | Vesper SMG (9 mm, 30) | knife | Med pack (thrown: heals 40 over 5 s in an area, stops bleeding) | Trauma station (deployed 20 s: 4 HP/s nearby, mends fractures) | Revives twice as fast, revived teammates get +25 HP |
-| Scout | L308 bolt rifle (5) | machete | Tripwire mine (up to 3) | Marking flare (infected near it are outlined and take +25 % damage for 10 s) | Headshots +30 %; hold Shift while aiming to steady the scope |
-| Breacher | Warden 12 pump shotgun (6) | machete | Pipe bomb | Flashbang (stuns infected for 3 s and cancels their attacks) | −20 % melee damage taken; shotgun hits stagger |
-| Gunner | Anvil LMG (100) | knife | Ammo crate (refills the squad's reserve) | Sandbag wall (blocks the infected until they tear it down) | No slowdown while firing, −40 % hip-fire spread, +25 max HP |
-| Vanguard | Fire axe (two-handed) | — (the axe) | Shove kick (cone knock-back and stagger) | Rally (squad nearby: +20 HP and −20 % damage taken for 8 s) | +40 max HP, melee kills heal 4 HP, wider parry window |
-
-Signature weapons at Act III: Rifleman R7 with a 45-round magazine and a red dot; Medic Vesper with
-healing rounds (hitting a teammate heals them); Scout D10 marksman rifle (semi-auto); Breacher Warden
-with slugs; Gunner Anvil with a 150-round belt; Vanguard fire axe whose heavy attack cleaves.
-
-## The infected
-
-Players see original names for the infected (from the campaigns' lore, `src/shared/Story/Codex.luau`): the
-Shambler is shown as the Hushed, the Runner as the Bolter, the Bloater as the Swollen, the Spitter as the
-Retcher and the Stalker as the Late Man. The table uses the internal ids the code uses.
-
-| Infected | Act | Health when it first appears | What it does | Counter |
+| Hero | Weapons (slots) | Q | F | Innate |
 | --- | --- | --- | --- | --- |
-| Shambler | I | 40 | Horde fodder, walking to jogging speed, 8 damage claws | Headshots, keep moving |
-| Runner | II | 30 | Sprints at you, 6 damage swipes | Stop it early |
-| Bloater | II | 140 | Bursts on death into an acid pool (6 s) that hurts and kills downed players fast | Kill it away from the squad |
-| Howler | II | 160 | Stops and screams: damages and blurs everyone near it, calls more infected | Distance, focus fire |
-| Spitter | III | 120 | Crouches and lobs gas; the gas cloud deals damage over time | Gas mask, break line of sight |
-| Binder | III | 200 | Roots itself and tethers a player, dragging them to a crawl; 40 damage fling if not freed in 4 s | Shoot it to snap the tether |
-| Ripper | IV | 450 | Hunts heads: after a red flash its lunge hits the head hard (fractures it) | Shoot it during the wind-up to cancel |
-| Brute | IV | 700 | Slow; a 3.5 s glowing wind-up then an area slam that concusses (no jump or reload for 3 s); 10 s cooldown | Cover, distance, staggers |
-| Leech | V (Veteran+) | 300 | Links nearby infected, giving them 80 % damage resistance; its grab can be parried | Kill it first |
-| Stalker | neglect | unkillable | Spawns when the dark rises; damage only staggers it | Power the beacon |
-| Bosses | VI | see campaigns | Cone attack, homing projectiles, a stomp to jump over, geysers that launch you, root traps; shrouds every 20 % | Keep moving, break shrouds |
+| Breaker | 1 Buster sword (two-handed: light 66, a 150° sweep that cleaves up to 4; heavy 165, overhead, staggers 1.5 s, hits up to 3); 2 Flintlock | Earthsplitter (14 s): a shockwave line 26 studs ahead, 6 wide: 90 damage, 1.4 s stagger, knock-back | Unbreakable (40 s): 6 s of half damage, no knock-back or daze, and the Hollow within 24 studs turn on you | Brawn: +40 health; heavies cleave through everything in their arc |
+| Ranger | 1 Longbow (hold to draw, full in 0.6 s: 135 damage and 480 studs/s at full, from a quarter of the damage and 40 % of the speed at the lightest loose; arrows drop and pierce one; a quiver of 40, no magazines); 2 Flintlock; 3 Hunting knife | Volley (20 s): arrows rain on the spot you aim at (up to 90 studs) for 3 s, 55 damage a second within 10 studs | Snare (12 s): a trap at your feet; the first (up to 3) Hollow to step in are held 4 s, hurt 60 and bleed 18 a second; 3 at once | Keen eye: headshots +30 %; a full draw holds steady twice as long |
+| Knight | 1 Arming sword and kite shield (light 48, 2 targets; heavy: a shield bash, 38, knocks back and staggers 1.2 s, up to 4); 2 Flintlock | Shield charge (10 s): an 18-stud rush; the Hollow in the way are hit for 45, staggered and thrown aside | Rally banner (45 s): planted for 20 s; allies within 18 studs take 25 % less harm and get stamina back | Bulwark: the shield costs half the stamina; claws and bites hurt 20 % less |
+| Arcanist | 1 Rune staff (arcane bolts, 26 each, 7 a second, 5 mana each from a well of 100 that refills at 20/s while casting and 34/s after 0.6 s; RMB held 0.8 s: a heavy bolt, 30 mana, 110 and a 9-stud burst of 80); 2 Flintlock | Fireball (16 s): bursts for 170 in 14 studs where it lands and leaves the ground burning 6 s | Frost nova (24 s): everything within 16 studs takes 35, is stopped 0.8 s and slowed to 40 % for 5 s | Arcane well: mana refills 30 % faster; skills come back 15 % sooner |
+| Cleric | 1 Hand crossbow (one bolt, 110, pierces one, 0.95 s reload by itself; a bolt that strikes a squadmate heals them 16); 3 Mace | Mending light (20 s): a thrown mote; everyone within 12 studs heals 40 over 5 s and stops bleeding | Sanctuary (45 s): a ward for 20 s; 4 health a second within 14 studs, mends bones once, revives there twice as fast | Devotion: revives twice as fast; revived allies get up with 25 more health |
+| Gunslinger | 1 Twin flintlocks (58 a ball, pierce one, fired hand over hand, right then left, a two-shot load reloaded by the pair in 1.2 s) | Powder bomb (18 s): sticks where it lands and bursts after 2 s | Quickdraw (30 s): 6 s of 60 % faster fire, reloads 2.2 times as fast, 30 % less kick | Steady hands: reloads 25 % faster, 25 % less recoil |
+
+The Flintlock sidearm: one ball (72, pierces one), 1.35 s reload by itself. Level 3 unlocks a second balance of
+the same weapon (Ironbreaker, Warbow, Oathblade, Thornwood staff, Repeating crossbow with four bolts, the
+Duelling pair); at Act III each hero's weapon becomes its signature (Cleaver of the Fallen: wider sweeps and a
+cleaving heavy; Heartseeker: a faster draw, pierces two; Dawnguard: a better shield and a heavier bash;
+Starwrought staff: a deeper well, bolts that pierce; Dawnbringer: harder-hitting bolts that heal 26;
+Thunderers: faster reloads, pierce two), and at Act V its signature card (Unbroken, Overwatch, Aegis, Arcane
+Torrent, Miracle, Last Word).
+
+- **The draw** (Ranger): the server times it (the Draw remote marks its start; a shot carries the draw the client
+  saw and counts no more than the server's clock allows). One arrow per draw; the next is nocked in 0.3 s.
+- **Mana** (Arcanist): the server keeps the well and refuses bolts it can't pay for; the client predicts it.
+- **The shield** (Knight): V raises it. From the front (a 140° arc) it lets 12 % of claws, bites, lunges, slams,
+  spit, boss blows and flings through; for 0.3 s after it goes up it parries (no damage, the attacker staggers).
+  It drains stamina (half for the Knight); out of stamina the guard drops. A blade's block (the other melee
+  weapons) still stops 70 % of claws, bites and lunges only.
+
+## The Hollow (the infected)
+
+The enemies are the Hollow (docs/FANTASY.md): living things emptied by the Blight, in weathered dark fantasy, not
+horror. Players only see each kind's display name (`DisplayName` in `src/shared/Config/Enemies.luau`); the code,
+saves and tests keep the internal ids in the table. Every kind is an R15 rig in its own colours and materials
+(leather skin, cloth, the Troll's stone, the Wight's shimmering spectral skin, the Pale Knight's steel) with a
+face of sunken sockets and an ember of light in each, dressed in its Blender gear set (`Inf_<Kind>`).
+
+| Id | Shown as | Act | Health when it first appears | What it does | Counter |
+| --- | --- | --- | --- | --- | --- |
+| Shambler | Husk | I | 40 | Horde fodder, walking to jogging speed, 8 damage claws. A hollowed villager or soldier: hood, torn tabard, a rusted pauldron | Headshots, keep moving |
+| Runner | Ghoul | II | 30 | Sprints at you, 6 damage swipes. Lean, ragged mane, rag wraps | Stop it early |
+| Bloater | Rotbelly | II | 140 | Bursts on death into an acid pool (6 s) that hurts and kills downed players fast. Bile belly in leather bands | Kill it away from the squad |
+| Howler | Banshee | II | 160 | Stops and shrieks: damages and blurs everyone near it, calls more Hollow. Long jaw under a grave veil | Distance, focus fire |
+| Spitter | Wretch | III | 120 | Crouches and spits bile; the cloud deals damage over time. Sackcloth cowl, bile sacs | Gas mask, break line of sight |
+| Binder | Wight | III | 200 | Roots itself and tethers a player with its chains, dragging them to a crawl; 40 damage fling if not freed in 4 s. Half-spectral, hooded, chained | Shoot it to snap the tether |
+| Ripper | Ravager | IV | 450 | Hunts heads: after a red flash its lunge hits the head hard (fractures it). Bone claws, spined back, hide mantle | Shoot it during the wind-up to cancel |
+| Brute | Troll | IV | 700 | Slow; a 3.5 s glowing wind-up then an area slam that concusses (no jump or reload for 3 s); 10 s cooldown. Stone-skinned, horned, mossy | Cover, distance, staggers |
+| Leech | Soulleech | V (Veteran+) | 300 | Links nearby Hollow with glowing tendrils, giving them 80 % damage resistance; its grab can be parried. Pale, robed | Kill it first |
+| Stalker | the Pale Knight | neglect | unkillable | Spawns when the dark rises; damage only staggers it. An armoured rider-shape in pale steel, a cold slit for eyes | Kindle the wardfire |
+
+### Bosses (act VI)
+
+Each boss fights in the last wardfire's circle with waves round it. Every 20 % of its health it raises a shroud
+(it can't be hurt) and three pustules grow in the circle and send out Hollow; destroying them (or clearing the
+wave that comes with them) drops the shroud and the boss reels. Health 12,000 for one, +70 % per extra squad
+member, times the difficulty. Its name crosses the screen when it arrives.
+
+| Id | Shown as | Campaign | Fight |
+| --- | --- | --- | --- |
+| Matriarch | the Drowned Queen | Low Tide | A bloated, barnacled drowned thing crowned in coral, kelp-haired, an anchor chain round her: a bile cone, brine orbs that home, a belly stomp to jump, spouts under people, kelp root traps |
+| Warden | the Frost Giant | Cold Iron | Rime-crusted iron over furs, a horned helm, an icicle beard, frost runes in the chest: a stomp ring, ice shards that home, a frost cone, clamps, steam vents |
+| Dragon | Cindermaw | Green Silence | A dragon (below) |
+
+**Cindermaw.** A wyvern about 48 studs long and 52 across the wings, of dark basalt scales with ember light in
+its throat and chest; it flies. It circles the wardfire in the air (climbing over high ground on the way round)
+and between breathers: swoops to hover about 30 studs from someone and **sweeps its fire breath** across a 70°
+arc (outlined on the ground first; the ground it touches burns for 4 s), **rains fireballs** that home in slowly
+and burst (and burn), or **dives**: it pulls up, a shadow and a ring mark the spot near someone, it lands with a
+crush and a **shockwave** ring that is jumped like the bosses' stomp. On the ground it turns and stalks the
+nearest, **bites** along a line in front of it (a red flash first; a parried bite rocks it back), **sweeps its
+tail** all round it (a ring to step out of), breathes a shorter **flame** cone, or **roars** (a blur and two
+Hollow called from the dark); after 9-15 s or four attacks it **takes off** again, and after 9-16 s in the air it
+must dive. Its shrouds: **it climbs out of reach** and circles high, dropping fireballs, while three **egg sacs**
+(the pustules) grow in the circle and send out the brood; when they burst it **falls out of the sky** near the
+wardfire (a crash that knocks back whoever is under it) and **reels** on the ground for 4.5 s, head low. Its head
+is the weak point (the usual ×2.5 for headshots); its wings take half of the limb damage. Dead, it falls if it was
+flying, lies a while and fades. The server moves it (no physics) and each client poses it procedurally from
+`DragonRig` (wing beats, neck and tail sway, the jaw, the head following its breath), drawing it a tenth of a
+second behind on an interpolated path so its flight is smooth.
 
 ## Bots
 
-Bots fill empty squad slots (up to 3) with classes nobody plays, a Medic first. They play by the same
+Bots fill empty squad slots (up to 3) with heroes nobody plays, the Cleric first. They play by the same
 rules as players: same loadouts, health, revives, meds and abilities; their shots deal 85 %. The code is
 split in two: `BotBrain` decides (a snapshot of the world in, intents out; tested on built scenarios in
 `tests/check_bots.luau`) and `BotService` carries the intents out (walking with `BotNav`, shooting,
@@ -179,17 +226,22 @@ reviving). A think takes under a millisecond for the squad and never waits.
   never shoot through walls or past a teammate in the line of fire, react before the first shot, fire
   full-auto weapons in bursts, and reload in lulls (or when empty; with an infected at arm's length an
   empty primary gives way to the sidearm). A Bloater is shot from range and never hit with a blade, never
-  next to a downed teammate (its acid would finish them). Gun bots step back from infected clawing at
-  them; the Vanguard closes on what is near with the axe and takes the pistol to Bloaters, Spitters,
-  Howlers, Leeches and the boss.
+  next to a downed teammate (its acid would finish them). Bots with bows, staffs, crossbows and pistols
+  step back from Hollow clawing at them; the melee heroes (the Breaker, the Knight) close on what is near
+  with the blade, swing the heavy at one winding up, and take the flintlock to Bloaters, Spitters,
+  Howlers, Leeches and the boss. A bot ranger looses at full draw and aims over a far target for the drop;
+  a bot arcanist holds its fire in lulls to let the mana refill; a bot cleric puts healing bolts into hurt
+  squadmates when nothing presses.
 - **Hazards.** Bots step out of acid, gas, a Brute's slam radius, a boss's cone, geysers and traps, and
   jump the boss's stomp ring.
 - **Support.** Bots revive downed teammates (players first, one bot each) when the area round them is
   clear enough, or straight away when they are about to bleed out; otherwise they clear it first from a
-  few studs off. They use meds when hurt or bleeding and nothing is close, pick up ammo at a Gunner's
-  crate and heal at a trauma station. Abilities go where they help: frags and pipe bombs into packs,
-  flashbangs on wind-ups near the squad, med packs to the hurt, stations, crates, walls and mines at their
-  posts, flares on packs and elites, shoves into crowds, Rally when the squad is hurt.
+  few studs off. They use meds when hurt or bleeding and nothing is close and heal at a sanctuary. Skills
+  go where they help: powder bombs and fireballs into packs, volleys on the thickest knot in reach,
+  Earthsplitter along a file of Hollow, a shield charge through a knot ahead, frost nova when the crowd is
+  close or something winds up beside them, Unbreakable when the crowd is on them, Quickdraw in a fight,
+  mending light to the hurt, a sanctuary by the hurt or by someone being revived, a rally banner at the
+  post when a pack comes, snares at their posts.
 - **Supply and evac.** At a supply drop bots go to the cache, restock (a full reserve and two bandages,
   since they earn no kill scrip to shop with) and hold round it (if the cache is out in the dark, at the
   edge of the light nearest it). For the evac they spread out inside the landing zone and stay there.
@@ -208,37 +260,41 @@ Titans (half the spawns, double health), Sudden Death (no downed state), Bloodlu
 
 ## Look: materials and light
 
-Both places use Future lighting (`Lighting.Technology = Future` in the project files; the engine's
-`LightingStyle` Realistic with lighting quality first, which `StageLighting.apply` and the lobby also set)
-and the 2022 material set (`MaterialService.Use2022Materials`, set in the project files; game scripts can't
-read it, so `tests/check_look.luau` checks it in the built place files with Lune).
+Weathered heroic fantasy at dusk and night (docs/FANTASY.md "Look"): warm firelight against cold
+moonlight, worn stone, timber, iron and cloth; runes and spells glow cool cyan or gold; no neon candy, no
+blood. Both places use Future lighting (`Lighting.Technology = Future` in the project files) and the 2022
+material set (`MaterialService.Use2022Materials`, set in the project files; game scripts can't read it, so
+`tests/check_look.luau` checks it in the built place files with Lune). Scripts never write members that only
+plugins and Open Cloud may write (`Lighting.LightingStyle`, `PrioritizeLightingQuality`, `Terrain.Decoration`,
+`Terrain.GrassLength`, ...): live servers refuse them, and `tests/check_static.py` fails on them.
 
-- **Materials.** Nothing the map and lobby builders make is SmoothPlastic, and only real plastics (fish
-  boxes, the life ring) are Plastic. `Kit.part` defaults to Concrete. Facades follow their colour (`Kit.facade`):
-  reds are brick, light colours render (Plaster) or painted brick, greys concrete; gable roofs are clay
-  tiles or shingles by colour (slate on the chapel and the sanatorium), shed roofs sheet metal, flat roofs
-  bitumen (Asphalt). Paint on the ground is painted concrete or planks, not plastic. Trees are Wood with
-  Grass (pine needles) or LeafyGrass (jungle crowns, palms, ferns). The models' materials come from
-  `docs/ASSETS.md` ("Generated styles"); NPC clothes are Fabric, skin the avatar's matte Plastic.
-- **Weathering.** Repeated surfaces (walls, roofs, barriers, containers, drums, sandbags, posts, vehicles)
-  each get a slightly different shade from their position (`Kit.weather`: a hash plus smooth noise, never
-  the map's random generator, so layouts don't change); bases of walls and barriers are grimier.
-- **Terrain.** Grass carries decoration (blades) where there is grass: Low Tide's hills, Green Silence's
-  jungle, the lobby's field. Low Tide's harbour is the tide plane (murky green-grey glass, slightly
-  reflective); Green Silence's river is murky brown-green terrain water.
-- **Glow.** Neon only on things that give light (lamp lenses, fires, warning and nav lights, the beacon),
-  kept modest: lit windows are a dim, half-transparent warm glow, not lamps.
-- **Light per campaign** (`StageLighting.Presets`, dusk at act I blending to night by act VI): environment
-  diffuse light and reflections at 1 so the materials read, low flat ambient that drops at night, exposure
-  carrying the level, Atmosphere, a sky (stars, moon) and clouds per place, mild desaturation and contrast
-  with a campaign tint, bloom that only catches the lamps (intensity 0.3–0.5, threshold 1.1–1.6), sun rays
-  at dusk and a slight far depth of field. Low Tide: grey-blue rain haze under unbroken overcast, soft
-  shadows, no stars. Cold Iron: thin clear air, low sun on the snow with a violet sky away from it, then a
-  moonlit night with broken high cloud and many stars. Green Silence: a low humid yellow-green haze with
-  sun shafts, then a dark green veiled night. The act II storm thickens the haze; the act III blackout
-  drops the light to the lamps that are left.
-- **Lamps.** Sodium street lamps (about 2,100 K), halogen floods and lanterns (3,000 K), cool-white LED and
-  metal-halide work lights (about 6,500 K, not blue); each lens is a little paler than its light.
+- **Materials.** Nothing the map and lobby builders make is SmoothPlastic, and only real plastics are
+  Plastic. Walls are rubble stone, brick or plaster by colour (`Kit.facade`); sheds, barns and cabins are
+  timber with shingle, tile or thatch roofs; quays, sluices and terraces are dressed stone; ground is cobbles,
+  flags, planks or earth. The models' materials come from `docs/ASSETS.md` ("Generated styles"); NPC clothes
+  are Fabric, skin the avatar's matte Plastic.
+- **Dressing.** The shared pieces (`Maps/Kit.luau`) are of the world: hanging lanterns on timber posts and
+  lantern masts instead of street lamps and floods, brazier towers (rune crystals for the cold lights),
+  stone fire bowls, stone-and-timber barricades, casks, carts and wagons, wicker hurdles, a stone landing
+  field with runes for the airship. Every site has two rune stones and two banners, kept clear of the
+  spawn, supply and note points.
+- **Weathering.** Repeated surfaces each get a slightly different shade from their position (`Kit.weather`:
+  a hash plus smooth noise, never the map's random generator, so layouts don't change); bases of walls and
+  barricades are grimier.
+- **Terrain.** Low Tide's harbour is the tide plane (murky green-grey glass, slightly reflective); Green
+  Silence's river is murky brown-green terrain water.
+- **Glow.** Neon only on things that give light (lantern panes, fires, braziers, rune crystals, the
+  wardfire, spells), kept modest: lit windows are a dim, half-transparent warm glow.
+- **Light per campaign** (`StageLighting.Presets`, dusk at act I blending to night by act VI; clock about
+  17.8 at dusk and 23.4 at night): environment diffuse light and reflections at 1 so the materials read, a
+  golden key light at dusk and blue-violet moonlight at night, Atmosphere pushed back so it gives depth
+  without hiding the play space, bloom that only catches flames and runes (threshold 1.1–1.5). Low Tide: a
+  warm haze under heavy cloud, then a cold wet night. Cold Iron: low sun on the snow with violet shadows,
+  then a moonlit night with thousands of stars. Green Silence: a golden humid haze with sun shafts, then a
+  blue-green night. The act II storm thickens the haze; the act III blackout drops the light to the flames
+  that are left (brightness 0.35, still readable).
+- **Flames.** Lanterns, braziers and the wardfire are warm orange (about 1,900-2,400 K); rune crystals and
+  spells are cool; each glowing part is a little paler than its light.
 
 `tests/check_look.luau` reports, per map, the visible surface by material, the colour spread of the main
 materials, the lights, terrain and the values of every preset, and fails on SmoothPlastic or Plastic in
@@ -246,7 +302,8 @@ the maps, SmoothPlastic in the models, environment light far from 1 or a glaring
 
 ## Progression
 
-Saved per player: XP and level per class (level 3 unlocks a second primary, level 6 +2 perk capacity),
+Saved per player: XP and level per hero (level 3 unlocks a second balance of the hero's weapon, level 6 +2
+power card capacity; profiles saved under the old class ids migrate),
 journal notes found per campaign, codex entries unlocked, campaigns cleared per difficulty, settings
 (field of view, mouse and aim sensitivity, volume).
 
@@ -254,11 +311,11 @@ journal notes found per campaign, codex entries unlocked, campaigns cleared per 
 
 | Action | Keyboard / mouse | Gamepad |
 | --- | --- | --- |
-| Fire / attack | LMB | R2 |
-| Aim / heavy attack | RMB | L2 |
-| Reload | R | X |
+| Fire / attack (bow: hold to draw, release to loose) | LMB | R2 |
+| Aim / heavy attack (staff: hold to focus and charge, release to cast the heavy bolt) | RMB | L2 |
+| Reload (bow: let the string down) | R | X |
 | Weapon slots | 1–5, mouse wheel | Y cycles |
-| Fire mode / block | V | D-pad left |
+| Fire mode / block (the Knight: raise the shield) | V | D-pad left |
 | Abilities | Q, F | L1, R1 |
 | Quick throw | G | D-pad right |
 | Interact (hold) | E | Square / X hold |

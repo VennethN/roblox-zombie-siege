@@ -1,5 +1,9 @@
--- What the infected and the bosses look and sound like on this client (docs/CODE_CONTRACT.md), driven
--- by the attributes InfectedService and BossService set and by the InfectedFx remote:
+-- What the Hollow and the bosses look and sound like on this client (docs/CODE_CONTRACT.md,
+-- docs/FANTASY.md), driven by the attributes InfectedService and BossService set and by the InfectedFx
+-- remote. Names shown to players are the kinds' DisplayNames (Enemies.titleName): the boss's title card
+-- when it appears (the run director's banners name the Pale Knight). The dragon Cindermaw is posed by
+-- DragonFx (started here);
+-- its breath, burning ground, fireballs, dive marks and landings are drawn here.
 --   * wind-ups (Telegraph / TelegraphEnds / TelegraphRadius): a glow and a light on the infected, and a
 --     ground ring that fills as the wind-up runs out (Brute slam, Howler scream, boss stomp)
 --   * Binder tethers (Tether = character name) and Leech links (LinkedBy = the Leech's Id) as beams
@@ -20,6 +24,18 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Enemies = require(Shared:WaitForChild("Config"):WaitForChild("Enemies"))
+
+local UIKit: any = nil
+do
+	local ui = Shared:FindFirstChild("UI")
+	local module = ui and ui:FindFirstChild("UIKit")
+	if module then
+		local ok, result = pcall(require, module)
+		if ok then
+			UIKit = result
+		end
+	end
+end
 
 local Sounds: any = nil
 do
@@ -52,6 +68,7 @@ local TELEGRAPH_COLOURS = {
 	Stomp = Color3.fromRGB(255, 205, 130),
 	Geyser = Color3.fromRGB(130, 220, 255),
 	Traps = Color3.fromRGB(205, 160, 255),
+	Dive = Color3.fromRGB(255, 120, 50),
 }
 local RINGED = { Slam = true, Scream = true, Stomp = true }
 
@@ -70,8 +87,13 @@ local FLAVOUR_COLOURS = {
 	Seed = Color3.fromRGB(225, 205, 120),
 	Roots = Color3.fromRGB(170, 140, 90),
 	Spore = Color3.fromRGB(210, 240, 120),
+	Fire = Color3.fromRGB(255, 136, 48),
+	Landing = Color3.fromRGB(150, 122, 98),
+	Dive = Color3.fromRGB(255, 120, 50),
 }
 local ACID = Color3.fromRGB(150, 225, 60)
+local FIRE = Color3.fromRGB(255, 136, 48)
+local FIRE_TEXTURE = "rbxasset://textures/particles/fire_main.dds"
 local GAS = Color3.fromRGB(175, 195, 95)
 local TETHER = Color3.fromRGB(185, 110, 255)
 local LINK = Color3.fromRGB(110, 255, 230)
@@ -666,6 +688,18 @@ local function showShroud(w: Watch)
 	end
 	local cfg = w.Cfg
 	local colour = (cfg and cfg.Glow) or Color3.fromRGB(200, 255, 160)
+	if cfg and cfg.Dragon then
+		-- Cindermaw's shroud is height: it climbs out of reach. Only an ember outline marks it.
+		local outline = Instance.new("Highlight")
+		outline.FillTransparency = 1
+		outline.OutlineColor = colour
+		outline.OutlineTransparency = 0.35
+		outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		outline.Adornee = w.Model
+		outline.Parent = fxFolder
+		w.ShroudParts = { outline }
+		return
+	end
 	local _, size = w.Model:GetBoundingBox()
 	local diameter = math.max(size.X, size.Y, size.Z) * 1.15
 	local sphere = effectPart({
@@ -913,7 +947,62 @@ local function softEmitter(parent: Instance, colour: Color3, rate: number, size:
 	return emitter
 end
 
+-- Burning ground (the dragon's breath and fireballs): flames, smoke, embers and a flickering light.
+local function fireZone(marker: BasePart)
+	local radius = marker:GetAttribute("Radius") or 4.5
+	local _, ends = zoneTimes(marker)
+	local center = groundAt(marker.Position)
+	local scorch = disc(center, radius * 0.9, Color3.fromRGB(34, 26, 22), 0.25, 0.08)
+	scorch.Material = Enum.Material.Basalt
+	local holder = effectPart({ Size = Vector3.new(radius * 1.4, 0.4, radius * 1.4), CFrame = CFrame.new(center + Vector3.new(0, 0.4, 0)), Transparency = 1 })
+	local flames = Instance.new("ParticleEmitter")
+	flames.Texture = FIRE_TEXTURE
+	flames.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 226, 150)),
+		ColorSequenceKeypoint.new(0.4, Color3.fromRGB(255, 140, 50)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 50, 30)),
+	})
+	flames.LightEmission = 1
+	flames.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 0.2) })
+	flames.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	flames.Lifetime = NumberRange.new(0.5, 0.9)
+	flames.Rate = 14 + radius * 5
+	flames.Speed = NumberRange.new(3, 7)
+	flames.SpreadAngle = Vector2.new(10, 10)
+	flames.EmissionDirection = Enum.NormalId.Top
+	flames.Acceleration = Vector3.new(0, 4, 0)
+	flames.Parent = holder
+	local smoke = softEmitter(holder, Color3.fromRGB(58, 50, 46), 4 + radius, radius * 0.9, 2.2, 3)
+	smoke.EmissionDirection = Enum.NormalId.Top
+	local light = Instance.new("PointLight")
+	light.Color = FIRE
+	light.Range = radius * 3
+	light.Brightness = 1.6
+	light.Shadows = false
+	light.Parent = holder
+	local sound = loopCue("Fire_Loop", holder, 0.7, 60)
+	addUpdater(function(_dt, t)
+		if now() < ends - 0.5 and marker.Parent then
+			light.Brightness = 1.3 + 0.5 * math.noise(t * 4, center.X)
+			return true
+		end
+		flames.Enabled = false
+		smoke.Enabled = false
+		if sound then
+			sound:Destroy()
+		end
+		fadeOut(light, 0.6, { Brightness = 0 })
+		fadeOut(scorch, 2.5)
+		Debris:AddItem(holder, 2.5)
+		return false
+	end)
+end
+
 local function acidZone(marker: BasePart)
+	if marker:GetAttribute("Flavour") == "Fire" then
+		fireZone(marker)
+		return
+	end
 	local radius = marker:GetAttribute("Radius") or 7
 	local _, ends = zoneTimes(marker)
 	local center = groundAt(marker.Position)
@@ -978,7 +1067,40 @@ local function gasZone(marker: BasePart)
 	end)
 end
 
+-- Where the dragon will land: its shadow growing on the ground, a ring that pulses faster as it comes.
+local function diveZone(marker: BasePart)
+	local radius = marker:GetAttribute("Radius") or 8
+	local landAt = marker:GetAttribute("EruptAt")
+	if typeof(landAt) ~= "number" then
+		landAt = now() + 2
+	end
+	local center = groundAt(marker.Position)
+	local ring = makeRing(FIRE, 36, 0.35, 0.25, 0.2)
+	placeRing(ring, center, radius)
+	local shadow = disc(center, 0.5, Color3.fromRGB(12, 10, 10), 0.75, 0.06)
+	shadow.Material = Enum.Material.SmoothPlastic
+	local startTime = now()
+	local total = math.max(0.1, landAt - startTime)
+	addUpdater(function(_dt, t)
+		local serverNow = now()
+		if serverNow >= landAt or not marker.Parent then
+			ring.Model:Destroy()
+			fadeOut(shadow, 0.3)
+			return false
+		end
+		local progress = math.clamp((serverNow - startTime) / total, 0, 1)
+		setDisc(shadow, center, radius * (0.4 + 0.9 * progress))
+		shadow.Transparency = 0.75 - 0.35 * progress
+		setRingTransparency(ring, 0.15 + 0.45 * (0.5 + 0.5 * math.sin(t * (6 + 24 * progress))))
+		return true
+	end)
+end
+
 local function geyserZone(marker: BasePart)
+	if marker:GetAttribute("Flavour") == "Dive" then
+		diveZone(marker)
+		return
+	end
 	local radius = marker:GetAttribute("Radius") or 5
 	local colour = colourOf(marker:GetAttribute("Flavour"), Color3.fromRGB(130, 220, 255))
 	local eruptAt = marker:GetAttribute("EruptAt")
@@ -1117,6 +1239,31 @@ end
 
 local function orbVisual(orb: BasePart)
 	local colour = orb.Color
+	if orb:GetAttribute("Flavour") == "Fire" then
+		-- A fireball: a roiling flame round the core and a smoke trail.
+		local flames = Instance.new("ParticleEmitter")
+		flames.Texture = FIRE_TEXTURE
+		flames.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 236, 170)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 130, 46)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(110, 46, 30)),
+		})
+		flames.LightEmission = 1
+		flames.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.6), NumberSequenceKeypoint.new(1, 0.8) })
+		flames.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+		flames.Lifetime = NumberRange.new(0.25, 0.45)
+		flames.Rate = 70
+		flames.Speed = NumberRange.new(0.5, 2)
+		flames.SpreadAngle = Vector2.new(180, 180)
+		flames.RotSpeed = NumberRange.new(-200, 200)
+		flames.Parent = orb
+		softEmitter(orb, Color3.fromRGB(70, 60, 54), 18, 2.2, 1.2, 1)
+		local light = orb:FindFirstChildOfClass("PointLight")
+		if light then
+			light.Range = 18
+			light.Brightness = 3
+		end
+	end
 	local a0 = Instance.new("Attachment")
 	a0.Position = Vector3.new(0, 0.5, 0)
 	a0.Parent = orb
@@ -1378,11 +1525,78 @@ function Effects.StalkerBurn(data)
 	end
 end
 
+-- The boss's name across the screen as it arrives (its DisplayName and a short epithet).
+local function titleCard(name: string, epithet: string?, colour: Color3)
+	local playerGui = LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		return
+	end
+	local old = playerGui:FindFirstChild("HollowTitle")
+	if old then
+		old:Destroy()
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "HollowTitle"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 8
+	gui.Parent = playerGui
+	local fonts = UIKit and UIKit.Fonts
+	local function label(text: string, y: number, size: number, font: Enum.Font, color: Color3): TextLabel
+		local l = Instance.new("TextLabel")
+		l.AnchorPoint = Vector2.new(0.5, 0.5)
+		l.Position = UDim2.fromScale(0.5, y)
+		l.Size = UDim2.new(0.8, 0, 0, size + 8)
+		l.BackgroundTransparency = 1
+		l.Font = font
+		l.TextSize = size
+		l.TextColor3 = color
+		l.TextStrokeTransparency = 0.55
+		l.TextStrokeColor3 = Color3.new(0, 0, 0)
+		l.Text = text
+		l.TextTransparency = 1
+		l.Parent = gui
+		return l
+	end
+	local title = label(string.upper(name), 0.2, 58, fonts and fonts.Title or Enum.Font.Oswald, Color3.fromRGB(240, 228, 206))
+	local sub = if epithet then label(string.upper(epithet), 0.2 + 0.062, 20, fonts and fonts.Body or Enum.Font.GothamMedium, colour) else nil
+	local rule = Instance.new("Frame")
+	rule.AnchorPoint = Vector2.new(0.5, 0.5)
+	rule.Position = UDim2.fromScale(0.5, 0.2 + 0.038)
+	rule.Size = UDim2.fromOffset(0, 2)
+	rule.BackgroundColor3 = colour
+	rule.BorderSizePixel = 0
+	rule.Parent = gui
+	local inInfo = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(title, inInfo, { TextTransparency = 0 }):Play()
+	TweenService:Create(rule, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(360, 2) }):Play()
+	if sub then
+		TweenService:Create(sub, inInfo, { TextTransparency = 0.1 }):Play()
+	end
+	task.delay(3.6, function()
+		if not gui.Parent then
+			return
+		end
+		local outInfo = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		TweenService:Create(title, outInfo, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		TweenService:Create(rule, outInfo, { BackgroundTransparency = 1 }):Play()
+		if sub then
+			TweenService:Create(sub, outInfo, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		end
+		Debris:AddItem(gui, 1)
+	end)
+end
+
 function Effects.BossIntro(data)
-	local _, root = modelRoot(data)
+	local model, root = modelRoot(data)
 	if root then
 		shakeFrom(root.Position, 1.2, 220)
 		flash(root.Position + Vector3.new(0, 8, 0), Color3.fromRGB(255, 120, 90), 60, 3, 1.5)
+	end
+	local cfg = model and kindCfg(model)
+	local name = if typeof(data.N) == "string" then data.N elseif model then Enemies.titleName(model:GetAttribute("Kind")) else nil
+	if name then
+		titleCard(name, if typeof(data.E) == "string" then data.E else (cfg and cfg.Epithet), (cfg and cfg.Glow) or Color3.fromRGB(232, 178, 82))
 	end
 end
 
@@ -1460,7 +1674,18 @@ end
 
 function Effects.HomingBurst(data)
 	local position = data.P
-	if typeof(position) == "Vector3" then
+	if typeof(position) == "Vector3" and data.F == "Fire" then
+		-- A fireball bursting.
+		local radius = if typeof(data.R) == "number" then data.R else 5
+		local ball = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2, Color = FIRE, Transparency = 0.15, CFrame = CFrame.new(position) })
+		TweenService:Create(ball, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.one * radius * 2.2 }):Play()
+		fadeOut(ball, 0.4)
+		burstParticles(position, Color3.fromRGB(255, 170, 70), 30, 26, 0.7, FIRE_TEXTURE)
+		burstParticles(position, Color3.fromRGB(70, 60, 54), 16, 10, 2.4, SMOKE_TEXTURE)
+		flash(position + Vector3.new(0, 2, 0), FIRE, radius * 5, 5, 0.6)
+		playCue("Explosion", position, 0.8, 0.8)
+		shakeFrom(position, 0.5, radius * 5)
+	elseif typeof(position) == "Vector3" then
 		local colour = colourOf(data.F, Color3.fromRGB(180, 255, 200))
 		local radius = if typeof(data.R) == "number" then data.R else 4
 		local ball = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.5, Color = colour, Transparency = 0.2, CFrame = CFrame.new(position) })
@@ -1489,6 +1714,129 @@ function Effects.ShroudBreak(data)
 		burstParticles(root.Position + Vector3.new(0, 3, 0), colour, 60, 35, 0.8, SPARK_TEXTURE)
 		flash(root.Position, colour, 60, 6, 1)
 		shakeFrom(root.Position, 0.7, 120)
+	end
+end
+
+-- The dragon's breath: the swept arc outlined on the ground during the wind-up, then a scorch line
+-- that follows the fire across it (the flames themselves come from the mouth, DragonFx).
+function Effects.DragonBreath(data)
+	local apex, from, to = data.P, data.From, data.To
+	if typeof(apex) ~= "Vector3" or typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then
+		return
+	end
+	local range = if typeof(data.R) == "number" then data.R else 40
+	local nearRange = if typeof(data.Near) == "number" then data.Near else 0
+	local startsAt = if typeof(data.S) == "number" then data.S else now() + 1
+	local endsAt = if typeof(data.E) == "number" then data.E else startsAt + 1.5
+	local ground = groundAt(apex + Vector3.new(0, 2, 0))
+	local yawFrom = math.atan2(from.Z, from.X)
+	local yawTo = math.atan2(to.Z, to.X)
+	local turn = (yawTo - yawFrom + math.pi) % (2 * math.pi) - math.pi
+	local width = math.rad(if typeof(data.W) == "number" then data.W else 26)
+	local mid = yawFrom + turn / 2
+	local span = math.abs(turn) + width
+	local centre = Vector3.new(math.cos(mid), 0, math.sin(mid))
+	local parts: { Instance } = {}
+	for _, side in { -1, 1 } do
+		local a = mid + side * span / 2
+		local edge = Vector3.new(math.cos(a), 0, math.sin(a))
+		local p0 = ground + edge * nearRange + Vector3.new(0, 0.15, 0)
+		local p1 = ground + edge * range + Vector3.new(0, 0.15, 0)
+		table.insert(parts, effectPart({ Size = Vector3.new(0.35, 0.2, (p1 - p0).Magnitude), CFrame = CFrame.lookAt((p0 + p1) / 2, p1), Color = FIRE, Transparency = 0.2 }))
+	end
+	local arc = makeRing(FIRE, 30, 0.35, 0.2, 0.2)
+	placeRing(arc, ground, range, centre, span)
+	table.insert(parts, arc.Model)
+	local sweep = makeRing(Color3.fromRGB(255, 200, 120), 6, 1.6, 0.3, 0.15)
+	table.insert(parts, sweep.Model)
+	local scorched = 0
+	addUpdater(function(_dt, t)
+		local serverNow = now()
+		if serverNow < startsAt then
+			setRingTransparency(arc, 0.1 + 0.35 * (0.5 + 0.5 * math.sin(t * 14)))
+			setRingTransparency(sweep, 1)
+			return true
+		end
+		if serverNow > endsAt + 0.3 then
+			destroyAll(parts)
+			return false
+		end
+		-- The fire's line across the ground.
+		local u = math.clamp((serverNow - startsAt) / math.max(0.05, endsAt - startsAt), 0, 1)
+		local yaw = yawFrom + turn * u
+		local dir = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
+		setRingTransparency(arc, 0.6)
+		for i, part in sweep.Parts do
+			local d = nearRange + (range - nearRange) * (i - 0.5) / #sweep.Parts
+			part.Transparency = 0.15
+			part.Size = Vector3.new((range - nearRange) / #sweep.Parts, 0.3, 1.6)
+			part.CFrame = CFrame.lookAt(ground + dir * d + Vector3.new(0, 0.2, 0), ground + dir * (d + 1) + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, math.rad(90), 0)
+		end
+		if t - scorched > 0.1 then
+			scorched = t
+			burstParticles(ground + dir * (nearRange + (range - nearRange) * math.random()), FIRE, 6, 10, 0.9, FIRE_TEXTURE)
+		end
+		return true
+	end)
+end
+
+-- The dragon lands (or crashes): a burst of dust and grit, a flash of its embers, a heavy shake.
+function Effects.DragonLand(data)
+	local position = data.P
+	if typeof(position) ~= "Vector3" then
+		return
+	end
+	local ground = groundAt(position + Vector3.new(0, 2, 0))
+	local dust = Color3.fromRGB(116, 104, 92)
+	burstParticles(ground + Vector3.new(0, 1, 0), dust, 60, 34, 3, SMOKE_TEXTURE)
+	burstParticles(ground + Vector3.new(0, 0.5, 0), Color3.fromRGB(80, 70, 62), 30, 24, 0.6)
+	local ring = makeRing(dust, 36, 1.4, 1.2, 0.35)
+	local startClock = os.clock()
+	addUpdater(function()
+		local a = (os.clock() - startClock) / 0.5
+		if a >= 1 then
+			ring.Model:Destroy()
+			return false
+		end
+		placeRing(ring, ground, math.max(0.5, 16 * a), nil, nil)
+		setRingTransparency(ring, 0.35 + 0.65 * a)
+		return true
+	end)
+	if data.Crash then
+		flash(ground + Vector3.new(0, 4, 0), FIRE, 50, 4, 1)
+	end
+	shakeFrom(ground, if data.Crash then 1.6 else 1.2, 120)
+end
+
+-- Wings beating hard against the ground (take-off): a ring of dust thrown out.
+function Effects.DragonGust(data)
+	local position = data.P
+	if typeof(position) ~= "Vector3" then
+		return
+	end
+	local radius = if typeof(data.R) == "number" then data.R else 18
+	local ground = groundAt(position + Vector3.new(0, 2, 0))
+	local ring = makeRing(Color3.fromRGB(130, 118, 104), 40, 2, 0.8, 0.45)
+	local startClock = os.clock()
+	addUpdater(function()
+		local a = (os.clock() - startClock) / 0.9
+		if a >= 1 then
+			ring.Model:Destroy()
+			return false
+		end
+		placeRing(ring, ground, math.max(1, radius * a), nil, nil)
+		setRingTransparency(ring, 0.45 + 0.55 * a)
+		return true
+	end)
+	burstParticles(ground + Vector3.new(0, 1, 0), Color3.fromRGB(120, 108, 96), 40, 30, 2.6, SMOKE_TEXTURE)
+	playCue("Wind_Gust", ground, 1, 0.6)
+	shakeFrom(ground, 0.4, 70)
+end
+
+function Effects.DragonRoar(data)
+	local position = data.P
+	if typeof(position) == "Vector3" then
+		shakeFrom(position, 0.9, 140)
 	end
 end
 
@@ -1654,6 +2002,18 @@ function InfectedFx.init()
 			end
 		end
 	end)
+
+	-- Cindermaw's posing and flight (DragonFx).
+	local dragonModule = script.Parent:FindFirstChild("DragonFx")
+	if dragonModule and dragonModule:IsA("ModuleScript") then
+		local ok, dragonFx = pcall(require, dragonModule)
+		if ok and typeof(dragonFx) == "table" and typeof(dragonFx.init) == "function" then
+			local okInit, err = pcall(dragonFx.init)
+			if not okInit then
+				warn("[InfectedFx] DragonFx: " .. tostring(err))
+			end
+		end
+	end
 
 	-- Our own camera shake (only when the core's isn't there), after the match camera.
 	RunService:BindToRenderStep("InfectedFxShake", Enum.RenderPriority.Camera.Value + 3, function(dt)

@@ -76,11 +76,7 @@ local function notifySquad(squad: Squad, text: string, color: Color3?, duration:
 end
 
 local function classOf(player: Player): string
-	local classId = player:GetAttribute("Class")
-	if Classes.get(classId) then
-		return classId
-	end
-	return Classes.Order[1]
+	return Classes.resolve(player:GetAttribute("Class")) or Classes.Order[1]
 end
 
 local function isDifficulty(value: any): boolean
@@ -132,7 +128,7 @@ local function refresh(squad: Squad)
 	if state == "Open" then
 		pad.Sub.Text = string.format("Step on to join · %d/%d", count, Config.MaxPlayers)
 	elseif state == "Deploying" then
-		pad.Sub.Text = "Deploying…"
+		pad.Sub.Text = "Setting out…"
 	elseif state == "WaitingForHost" then
 		pad.Sub.Text = string.format("%d/%d · %s · waiting for host", count, Config.MaxPlayers, bots)
 	else
@@ -389,7 +385,7 @@ local function quickDeploy(player: Player)
 			current.Paused = false
 			launch(current)
 		else
-			notify(player, "You're in a squad: it deploys when the countdown ends.", GLOW_IDLE, 2.5)
+			notify(player, "You're in a squad: it sets out when the countdown ends.", GLOW_IDLE, 2.5)
 		end
 		return
 	end
@@ -399,7 +395,7 @@ local function quickDeploy(player: Player)
 	end
 	local squad = openSquad()
 	if not squad then
-		notify(player, "Every squad is deploying. Try again in a moment.", GLOW_LAUNCHING, 3)
+		notify(player, "Every squad is setting out. Try again in a moment.", GLOW_LAUNCHING, 3)
 		return
 	end
 	-- Stand them on the pad, so the stand-on-a-pad membership keeps them in.

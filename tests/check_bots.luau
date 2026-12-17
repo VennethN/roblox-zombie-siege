@@ -56,24 +56,27 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		return string.format("(%.1f, %.1f)", v.X, v.Z)
 	end
 
+	-- The heroes' weapons as BotService describes them to the brain: a bow is a gun whose magazine is its
+	-- quiver (no reserve), a staff a full-auto gun whose magazine is the bolts its mana pays for (its
+	-- reserve standing for the refill).
 	local WEAPONS = {
-		R7 = { Kind = "Gun", Type = "Rifle", Auto = true, MagSize = 30, ReserveFull = 108, Range = 100, Velocity = 2200 },
-		Vesper = { Kind = "Gun", Type = "SMG", Auto = true, MagSize = 30, ReserveFull = 150, Range = 100, Velocity = 1600 },
-		P9 = { Kind = "Gun", Type = "Pistol", Auto = false, MagSize = 15, ReserveFull = 75, Range = 100, Velocity = 1500 },
-		Warden12 = { Kind = "Gun", Type = "Shotgun", Auto = false, MagSize = 6, ReserveFull = 36, Range = 36, Velocity = 1200, Pellets = 9 },
-		Anvil = { Kind = "Gun", Type = "LMG", Auto = true, MagSize = 100, ReserveFull = 300, Range = 100, Velocity = 2200 },
-		L308 = { Kind = "Gun", Type = "Bolt", Auto = false, MagSize = 5, ReserveFull = 30, Range = 125, Velocity = 2600 },
-		FireAxe = { Kind = "Melee", Type = "Axe", MeleeRange = 8 },
-		Knife = { Kind = "Melee", Type = "Knife", MeleeRange = 6 },
-		Machete = { Kind = "Melee", Type = "Blade", MeleeRange = 7 },
+		TwinFlintlocks = { Kind = "Gun", Type = "Twin", Auto = false, MagSize = 2, ReserveFull = 72, Range = 100, Velocity = 1000 },
+		Flintlock = { Kind = "Gun", Type = "Pistol", Auto = false, MagSize = 1, ReserveFull = 20, Range = 100, Velocity = 900 },
+		HandCrossbow = { Kind = "Gun", Type = "Crossbow", Auto = false, MagSize = 1, ReserveFull = 36, Range = 100, Velocity = 650, HealAllies = true },
+		Longbow = { Kind = "Gun", Type = "Bow", Auto = false, MagSize = 40, ReserveFull = 0, Range = 110, Velocity = 480 },
+		RuneStaff = { Kind = "Gun", Type = "Staff", Auto = true, MagSize = 20, ReserveFull = 20, Range = 100, Velocity = 700 },
+		BusterSword = { Kind = "Melee", Type = "Greatsword", MeleeRange = 9 },
+		ArmingSword = { Kind = "Melee", Type = "Sword", MeleeRange = 7.5 },
+		Mace = { Kind = "Melee", Type = "Mace", MeleeRange = 7 },
+		HuntingKnife = { Kind = "Melee", Type = "Knife", MeleeRange = 6 },
 	}
 	local KITS = {
-		Rifleman = { "R7", "P9", "Knife", Q = { Kind = "Throw", Item = "Frag" }, F = { Kind = "SelfBuff" } },
-		Medic = { "Vesper", "P9", "Knife", Q = { Kind = "ThrowHeal", Params = { Radius = 12 } }, F = { Kind = "Deploy", Prop = "TraumaStation", Params = { Radius = 14 } } },
-		Breacher = { "Warden12", "P9", "Machete", Q = { Kind = "Throw", Item = "PipeBomb" }, F = { Kind = "Throw", Item = "Flashbang" } },
-		Gunner = { "Anvil", "P9", "Knife", Q = { Kind = "Deploy", Prop = "AmmoCrate", Params = {} }, F = { Kind = "Deploy", Prop = "SandbagWall", Params = {} } },
-		Scout = { "L308", "P9", "Machete", Q = { Kind = "Mine", Params = {} }, F = { Kind = "ThrowMark", Params = { Radius = 26 } } },
-		Vanguard = { "FireAxe", "P9", nil, Q = { Kind = "Cone", Params = { Range = 10 } }, F = { Kind = "Aura", Params = { Radius = 25 } } },
+		Gunslinger = { "TwinFlintlocks", nil, nil, Q = { Id = "PowderBomb", Kind = "Throw", Item = "PipeBomb" }, F = { Id = "Quickdraw", Kind = "SelfBuff" } },
+		Cleric = { "HandCrossbow", nil, "Mace", Q = { Id = "MendingLight", Kind = "ThrowHeal", Params = { Radius = 12 } }, F = { Id = "Sanctuary", Kind = "Deploy", Prop = "SanctuaryWard", Params = { Radius = 14 } } },
+		Knight = { "ArmingSword", "Flintlock", nil, Q = { Id = "ShieldCharge", Kind = "Dash", Params = { Distance = 18, Width = 5 } }, F = { Id = "RallyBanner", Kind = "Deploy", Prop = "RallyBanner", Params = { Radius = 18 } } },
+		Arcanist = { "RuneStaff", "Flintlock", nil, Q = { Id = "Fireball", Kind = "Bolt", Params = { Radius = 14 } }, F = { Id = "FrostNova", Kind = "Nova", Params = { Radius = 16 } } },
+		Ranger = { "Longbow", "Flintlock", "HuntingKnife", Q = { Id = "Volley", Kind = "Barrage", Params = { Radius = 10, Range = 90 } }, F = { Id = "Snare", Kind = "Mine", Prop = "Snare", Params = {} } },
+		Breaker = { "BusterSword", "Flintlock", nil, Q = { Id = "Earthsplitter", Kind = "Cone", Params = { Range = 26, Width = 6 } }, F = { Id = "Unbreakable", Kind = "SelfBuff" } },
 	}
 
 	local function weapon(slot: number, id: string, mag: number?, reserve: number?): any
@@ -148,7 +151,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		for _, s in { "Q", "F" } do
 			local a = kit[s]
 			if a then
-				abilities[s] = { Kind = a.Kind, Item = a.Item, Prop = a.Prop, Params = a.Params or {}, Ready = opts.Ready == s or opts.Ready == true }
+				abilities[s] = { Id = a.Id, Kind = a.Kind, Item = a.Item, Prop = a.Prop, Params = a.Params or {}, Ready = opts.Ready == s or opts.Ready == true }
 			end
 		end
 		return {
@@ -238,9 +241,9 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		world.Site = site(0, 0)
 		local p1 = player(world, "P1", -5, 6)
 		local bots = {
-			bot(world, "B1", 1, "Rifleman", 1, 0),
-			bot(world, "B2", 2, "Medic", 2, 1),
-			bot(world, "B3", 3, "Gunner", 1.5, -1),
+			bot(world, "B1", 1, "Gunslinger", 1, 0),
+			bot(world, "B2", 2, "Cleric", 2, 1),
+			bot(world, "B3", 3, "Arcanist", 1.5, -1),
 		}
 		for i = 1, 8 do
 			enemy(world, "E" .. i, "Shambler", 70 + i * 2, (i - 4.5) * 4, { Velocity = V(-8, 0, 0) })
@@ -280,7 +283,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 	scenario("defend two sides", function()
 		local world = newWorld("Wave")
 		world.Site = site(0, 0)
-		local bots = { bot(world, "B1", 1, "Rifleman", 0, 0), bot(world, "B2", 2, "Medic", 2, 0), bot(world, "B3", 3, "Scout", -2, 0) }
+		local bots = { bot(world, "B1", 1, "Gunslinger", 0, 0), bot(world, "B2", 2, "Cleric", 2, 0), bot(world, "B3", 3, "Ranger", -2, 0) }
 		for i = 1, 5 do
 			enemy(world, "E" .. i, "Runner", 80, (i - 3) * 5)
 			enemy(world, "W" .. i, "Runner", -80, (i - 3) * 5)
@@ -302,7 +305,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 	scenario("defend shift", function()
 		local world = newWorld("Wave")
 		world.Site = site(0, 0)
-		local bots = { bot(world, "B1", 1, "Rifleman", 0, 0), bot(world, "B2", 2, "Medic", 3, 0), bot(world, "B3", 3, "Gunner", -3, 0) }
+		local bots = { bot(world, "B1", 1, "Gunslinger", 0, 0), bot(world, "B2", 2, "Cleric", 3, 0), bot(world, "B3", 3, "Arcanist", -3, 0) }
 		for i = 1, 8 do
 			enemy(world, "E" .. i, "Shambler", 80, (i - 4.5) * 4)
 		end
@@ -346,7 +349,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 	scenario("spacing", function()
 		local world = newWorld("Wave")
 		world.Site = site(0, 0)
-		local bots = { bot(world, "B1", 1, "Rifleman", 0, 0), bot(world, "B2", 2, "Medic", 3, 0), bot(world, "B3", 3, "Gunner", -3, 0) }
+		local bots = { bot(world, "B1", 1, "Gunslinger", 0, 0), bot(world, "B2", 2, "Cleric", 3, 0), bot(world, "B3", 3, "Arcanist", -3, 0) }
 		for i = 1, 6 do
 			enemy(world, "E" .. i, "Shambler", 80, (i - 3.5) * 4)
 		end
@@ -367,7 +370,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		local leader = player(crowd, "P1", 0, 0)
 		player(crowd, "P2", 2, 1)
 		player(crowd, "P3", -1, 2)
-		local stacked = { bot(crowd, "B1", 1, "Rifleman", 0.5, 0.5), bot(crowd, "B2", 2, "Medic", 1, 0), bot(crowd, "B3", 3, "Scout", 0, 1) }
+		local stacked = { bot(crowd, "B1", 1, "Gunslinger", 0.5, 0.5), bot(crowd, "B2", 2, "Cleric", 1, 0), bot(crowd, "B3", 3, "Ranger", 0, 1) }
 		local _, crowdIntents = think(crowd, stacked)
 		local others = {}
 		for _, m in crowd.Members do
@@ -389,7 +392,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		-- Strafing at a post with a player standing just beside it: never onto the player.
 		local strafeWorld = newWorld("Wave")
 		strafeWorld.Site = site(0, 0)
-		local s1 = bot(strafeWorld, "B1", 1, "Rifleman", 0, 0)
+		local s1 = bot(strafeWorld, "B1", 1, "Gunslinger", 0, 0)
 		enemy(strafeWorld, "E1", "Shambler", 80, 0)
 		local strafePlan = BotBrain.plan(strafeWorld, { s1 }, nil)
 		local post = strafePlan.Posts.B1.Position
@@ -408,7 +411,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		-- Backing off from an infected with a teammate right behind.
 		local backWorld = newWorld("Wave")
 		backWorld.Site = site(0, 0, 80)
-		local front = bot(backWorld, "B1", 1, "Rifleman", 0, 0)
+		local front = bot(backWorld, "B1", 1, "Gunslinger", 0, 0)
 		local behind = player(backWorld, "P1", -5, 0)
 		enemy(backWorld, "Close", "Shambler", 3, 0)
 		local backPlan = BotBrain.plan(backWorld, { front }, nil)
@@ -422,7 +425,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		world.Dark = false
 		world.Armed = { Center = V(0, 0, -300), Radius = 50, Spawns = {} }
 		local leader = player(world, "P1", 0, 0, { Velocity = V(0, 0, -14) })
-		local bots = { bot(world, "B1", 1, "Rifleman", 2, 1), bot(world, "B2", 2, "Medic", 1, 2), bot(world, "B3", 3, "Gunner", 3, 0) }
+		local bots = { bot(world, "B1", 1, "Gunslinger", 2, 1), bot(world, "B2", 2, "Cleric", 1, 2), bot(world, "B3", 3, "Arcanist", 3, 0) }
 		local plan, intents = think(world, bots)
 		local heading = V(0, 0, -1)
 		local points = { leader.Position }
@@ -447,7 +450,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		local farWorld = newWorld("Travel")
 		farWorld.Dark = false
 		player(farWorld, "P1", 0, 0, { Velocity = V(0, 0, -14) })
-		local far = bot(farWorld, "B1", 1, "Rifleman", 0, 45)
+		local far = bot(farWorld, "B1", 1, "Gunslinger", 0, 45)
 		local _, farIntents = think(farWorld, { far })
 		check(farIntents.B1.Speed == "Sprint", "formation: a bot 45 studs behind should sprint, got " .. tostring(farIntents.B1.Speed))
 		check(intents.B1.Speed == "Walk", "formation: a bot near its slot should walk, got " .. tostring(intents.B1.Speed))
@@ -458,7 +461,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		local world = newWorld("Travel")
 		world.Dark = false
 		local leader = player(world, "P1", 0, 0, { Velocity = V(0, 0, -14) })
-		local bots = { bot(world, "B1", 1, "Rifleman", 0, 6), bot(world, "B2", 2, "Medic", 4, 6) }
+		local bots = { bot(world, "B1", 1, "Gunslinger", 0, 6), bot(world, "B2", 2, "Cleric", 4, 6) }
 		local plan = think(world, bots)
 		leader.Velocity = Vector3.zero
 		leader.Look = V(1, 0, 0)
@@ -492,7 +495,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		world.Dark = false
 		world.Armed = { Center = V(100, 0, -100), Radius = 50, Spawns = {} }
 		world.Route = { V(0, 0, 0), V(0, 0, -100), V(100, 0, -100) }
-		local bots = { bot(world, "B1", 1, "Rifleman", 0, -10), bot(world, "B2", 2, "Medic", 0, -4), bot(world, "B3", 3, "Gunner", 2, 0) }
+		local bots = { bot(world, "B1", 1, "Gunslinger", 0, -10), bot(world, "B2", 2, "Cleric", 0, -4), bot(world, "B3", 3, "Arcanist", 2, 0) }
 		local plan, intents = think(world, bots)
 		check(plan.Posts.B1 and plan.Posts.B1.Kind == "Lead", "lead: the first bot should lead")
 		check(intents.B1.Goal and intents.B1.Goal.Z < -25, "lead: the lead should head on along the route, goal " .. fmt(intents.B1.Goal))
@@ -515,7 +518,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		world.Armed = { Center = V(0, 0, -300), Radius = 50, Spawns = {} }
 		world.Route = { V(0, 0, 0), V(0, 0, -300) }
 		local p1 = player(world, "P1", 0, 0, { Downed = true, DownedUntil = T0 + 25 })
-		local bots = { bot(world, "B1", 1, "Rifleman", 0, 12), bot(world, "B2", 2, "Medic", 6, 12), bot(world, "B3", 3, "Gunner", -6, 12) }
+		local bots = { bot(world, "B1", 1, "Gunslinger", 0, 12), bot(world, "B2", 2, "Cleric", 6, 12), bot(world, "B3", 3, "Arcanist", -6, 12) }
 		local plan, intents = think(world, bots)
 		local revivers = 0
 		for _, b in bots do
@@ -535,7 +538,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		local world = newWorld("Travel")
 		world.Site = site(0, 0)
 		player(world, "P1", 2, 3)
-		local bots = { bot(world, "B1", 1, "Rifleman", 60, 0), bot(world, "B2", 2, "Medic", 62, 5), bot(world, "B3", 3, "Gunner", 64, -5) }
+		local bots = { bot(world, "B1", 1, "Gunslinger", 60, 0), bot(world, "B2", 2, "Cleric", 62, 5), bot(world, "B3", 3, "Arcanist", 64, -5) }
 		local plan, intents = think(world, bots)
 		for _, b in bots do
 			check(plan.Posts[b.Key].Kind == "Defend", "lit beacon: " .. b.Key .. " should take a defence post")
@@ -553,7 +556,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		local function base(): (any, any)
 			local world = newWorld("Wave")
 			world.Site = site(0, 0, 80)
-			local b = bot(world, "B1", 1, "Rifleman", 0, 0)
+			local b = bot(world, "B1", 1, "Gunslinger", 0, 0)
 			return world, b
 		end
 		local world, b = base()
@@ -609,7 +612,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 	scenario("line of fire", function()
 		local world = newWorld("Wave")
 		world.Site = site(0, 0, 80)
-		local b = bot(world, "B1", 1, "Rifleman", 0, 0)
+		local b = bot(world, "B1", 1, "Gunslinger", 0, 0)
 		local p1 = player(world, "P1", 15, 0.5)
 		enemy(world, "E1", "Shambler", 30, 0)
 		local plan = BotBrain.plan(world, { b }, nil)
@@ -627,7 +630,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 	scenario("bloater", function()
 		local world = newWorld("Wave")
 		world.Site = site(0, 0, 80)
-		local v = bot(world, "V1", 1, "Vanguard", 0, 0)
+		local v = bot(world, "V1", 1, "Breaker", 0, 0)
 		local bloater = enemy(world, "Bloater", "Bloater", 3, 0)
 		table.insert(world.Hazards, { Kind = "Bloater", Position = V(3, 0, 0), Radius = 8.5 })
 		local plan = BotBrain.plan(world, { v }, nil)
@@ -635,17 +638,17 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		check(not intent.Melee, "bloater: never melee a Bloater")
 		check(not intent.Fire, "bloater: don't pop a Bloater in your own face")
 		check(intent.Goal and flatDist(intent.Goal, bloater.Position) >= 9, "bloater: back away out of its burst, goal " .. fmt(intent.Goal))
-		-- At range: the Vanguard takes the pistol to it.
+		-- At range: the Breaker takes the flintlock to it.
 		bloater.Position = V(16, 3, 0)
 		bloater.Aim = V(16, 3.5, 0)
 		world.Hazards = { { Kind = "Bloater", Position = V(16, 0, 0), Radius = 8.5 } }
 		intent = BotBrain.decide(world, v, plan, {})
-		check(intent.Equip == 2 and not intent.Melee, "bloater: the Vanguard should draw the pistol for a Bloater at range")
+		check(intent.Equip == 2 and not intent.Melee, "bloater: the Breaker should draw the flintlock for a Bloater at range")
 		v.Weapon = v.Slots[2]
 		world.Time = T0 + 0.6
 		intent = BotBrain.decide(world, v, plan, {})
 		check(intent.Fire and not intent.Melee, "bloater: then shoot it from range")
-		-- Pistol dry: the axe stays off it, the Vanguard keeps away.
+		-- Flintlock dry: the blade stays off it, the Breaker keeps away.
 		v.Weapon = v.Slots[1]
 		v.Slots[2].Mag, v.Slots[2].Reserve = 0, 0
 		bloater.Position = V(6, 3, 0)
@@ -662,8 +665,8 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		local world = newWorld("Wave")
 		world.Site = site(0, 0)
 		local p1 = player(world, "P1", 20, 0, { Downed = true, DownedUntil = T0 + 25 })
-		local b1 = bot(world, "B1", 1, "Rifleman", -12, 6)
-		local b3 = bot(world, "B3", 3, "Gunner", -8, 0, { Downed = true, DownedUntil = T0 + 10 })
+		local b1 = bot(world, "B1", 1, "Gunslinger", -12, 6)
+		local b3 = bot(world, "B3", 3, "Arcanist", -8, 0, { Downed = true, DownedUntil = T0 + 10 })
 		local plan = BotBrain.plan(world, { b1, b3 }, nil)
 		check(plan.Revives.B1 == p1, "revive: the player should be revived before a downed bot")
 
@@ -671,8 +674,8 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		world = newWorld("Wave")
 		world.Site = site(0, 0)
 		p1 = player(world, "P1", 0, 0, { Downed = true, DownedUntil = T0 + 25 })
-		local a = bot(world, "B1", 1, "Rifleman", 6, 0)
-		local c = bot(world, "B2", 2, "Gunner", -6, 0)
+		local a = bot(world, "B1", 1, "Gunslinger", 6, 0)
+		local c = bot(world, "B2", 2, "Arcanist", -6, 0)
 		plan = BotBrain.plan(world, { a, c }, nil)
 		local count = (if plan.Revives.B1 == p1 then 1 else 0) + (if plan.Revives.B2 == p1 then 1 else 0)
 		check(count == 1, "revive: exactly one bot should take the revive, got " .. count)
@@ -681,7 +684,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		world = newWorld("Wave")
 		world.Site = site(0, 0)
 		p1 = player(world, "P1", 10, 0, { Downed = true, DownedUntil = T0 + 25 })
-		a = bot(world, "B1", 1, "Rifleman", 12.5, 0)
+		a = bot(world, "B1", 1, "Gunslinger", 12.5, 0)
 		plan = BotBrain.plan(world, { a }, nil)
 		local intent = BotBrain.decide(world, a, plan, {})
 		check(intent.Revive == p1 and not intent.Fire and intent.Speed == "Still", "revive: an adjacent bot should revive (mode " .. tostring(intent.Mode) .. ")")
@@ -690,7 +693,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		world = newWorld("Wave")
 		world.Site = site(0, 0)
 		p1 = player(world, "P1", 10, 0, { Downed = true, DownedUntil = T0 + 25 })
-		a = bot(world, "B1", 1, "Rifleman", -15, 0)
+		a = bot(world, "B1", 1, "Gunslinger", -15, 0)
 		for i, offset in { V(2, 0, 1), V(1, 0, -2), V(-2, 0, 2), V(-1, 0, -1) } do
 			enemy(world, "S" .. i, "Shambler", 10 + offset.X, offset.Z)
 		end
@@ -708,7 +711,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		world = newWorld("Wave")
 		world.Site = site(0, 0)
 		player(world, "P1", 60, 0, { Downed = true, DownedUntil = T0 + 25 })
-		a = bot(world, "B1", 1, "Rifleman", 40, 0)
+		a = bot(world, "B1", 1, "Gunslinger", 40, 0)
 		plan = BotBrain.plan(world, { a }, nil)
 		check(plan.Revives.B1 == nil, "revive: never out of the light during a wave")
 	end)
@@ -717,7 +720,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		local function base(): (any, any)
 			local world = newWorld("Wave")
 			world.Site = site(0, 0)
-			local b = bot(world, "B1", 1, "Rifleman", 10, 0)
+			local b = bot(world, "B1", 1, "Gunslinger", 10, 0)
 			return world, b
 		end
 		local function inside(world: any, point: Vector3?): boolean
@@ -781,7 +784,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 			end
 			return V(p.X, 0, p.Z)
 		end
-		local b = bot(world, "B1", 1, "Rifleman", 0, 0)
+		local b = bot(world, "B1", 1, "Gunslinger", 0, 0)
 		for i = 1, 6 do
 			enemy(world, "E" .. i, "Shambler", 80, (i - 3.5) * 3)
 		end
@@ -792,7 +795,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		local backWorld = newWorld("Wave")
 		backWorld.Site = site(0, 0, 80)
 		backWorld.Ground = world.Ground
-		local front = bot(backWorld, "B1", 1, "Rifleman", 17, 0)
+		local front = bot(backWorld, "B1", 1, "Gunslinger", 17, 0)
 		enemy(backWorld, "Close", "Shambler", 14, 0)
 		local backPlan = BotBrain.plan(backWorld, { front }, nil)
 		local intent = BotBrain.decide(backWorld, front, backPlan, {})
@@ -800,10 +803,11 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 	end)
 
 	scenario("weapons", function()
+		-- The Arcanist: a full-auto staff (its mana as a magazine) and a flintlock sidearm.
 		local function base(): (any, any)
 			local world = newWorld("Wave")
 			world.Site = site(0, 0, 80)
-			local b = bot(world, "B1", 1, "Rifleman", 0, 0)
+			local b = bot(world, "B1", 1, "Arcanist", 0, 0)
 			return world, b
 		end
 		local world, b = base()
@@ -824,14 +828,14 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		check(intent.Equip == nil and intent.Fire, "weapons: keep shooting the sidearm while it's close")
 		-- Low magazine: reload in a lull, not with infected close.
 		world, b = base()
-		b.Weapon.Mag = 8
+		b.Weapon.Mag = 5
 		enemy(world, "Mid", "Shambler", 30, 0)
 		plan = BotBrain.plan(world, { b }, nil)
 		intent = BotBrain.decide(world, b, plan, {})
-		check(intent.Reload, "weapons: 8 of 30 with the nearest at 30 studs should reload")
+		check(intent.Reload, "weapons: 5 of 20 with the nearest at 30 studs should hold for mana")
 		world.Enemies[1].Position = V(15, 3, 0)
 		intent = BotBrain.decide(world, b, plan, {})
-		check(not intent.Reload, "weapons: 8 of 30 with an infected at 15 studs should keep shooting")
+		check(not intent.Reload, "weapons: 5 of 20 with an infected at 15 studs should keep shooting")
 		-- Dry primary: the sidearm.
 		world, b = base()
 		b.Weapon.Mag, b.Weapon.Reserve = 0, 0
@@ -847,79 +851,154 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		world.Time = T0 + 0.6
 		intent = BotBrain.decide(world, b, plan, {})
 		check(intent.Mode == "BackOff" and intent.Goal and flatDist(intent.Goal, close.Position) > 6, "weapons: back off from an infected at arm's length, goal " .. fmt(intent.Goal))
-		check(intent.Fire and not intent.Melee, "weapons: and keep shooting (no knife)")
-		-- The Vanguard closes on what is near and swings.
+		check(intent.Fire and not intent.Melee, "weapons: and keep shooting (no blade)")
+		-- A melee hero (the Breaker) closes on what is near and swings.
 		world = newWorld("Wave")
 		world.Site = site(0, 0, 80)
-		local v = bot(world, "V1", 1, "Vanguard", 0, 0)
+		local v = bot(world, "V1", 1, "Breaker", 0, 0)
 		local near = enemy(world, "Near", "Shambler", 6, 0)
 		plan = BotBrain.plan(world, { v }, nil)
 		BotBrain.decide(world, v, plan, {})
 		world.Time = T0 + 0.6
 		intent = BotBrain.decide(world, v, plan, {})
-		check(intent.Mode == "Engage" and intent.Goal and flatDist(intent.Goal, near.Position) < 5, "weapons: the Vanguard should close on an infected 6 studs away")
+		check(intent.Mode == "Engage" and intent.Goal and flatDist(intent.Goal, near.Position) < 5, "weapons: the Breaker should close on an infected 6 studs away")
 		check(intent.Melee, "weapons: and swing at it")
+		-- The heavy (it staggers) on one winding up.
+		near.Telegraph = "Lunge"
+		near.TelegraphEnds = T0 + 1.5
+		world.Time = T0 + 1.2
+		intent = BotBrain.decide(world, v, plan, {})
+		check(intent.Melee and intent.Heavy, "weapons: the Breaker should swing the heavy at an infected winding up")
+		-- Lying down, the Cleric and the Gunslinger fight with their primaries; the Ranger with the flintlock.
+		for _, entry in { { "Cleric", 1 }, { "Gunslinger", 1 }, { "Ranger", 2 } } do
+			world = newWorld("Wave")
+			world.Site = site(0, 0, 80)
+			local down = bot(world, "D1", 1, entry[1], 0, 0, { Downed = true, DownedUntil = T0 + 20 })
+			enemy(world, "Close", "Shambler", 10, 0)
+			-- Holding something else where there is something else to hold.
+			down.Weapon = down.Slots[if entry[2] == 1 then 3 else 1] or down.Slots[1]
+			plan = BotBrain.plan(world, { down }, nil)
+			intent = BotBrain.decide(world, down, plan, {})
+			local holds = if intent.Equip then intent.Equip else down.Weapon.Slot
+			check(holds == entry[2], string.format("weapons: a downed %s should fight from slot %d, got %s", entry[1], entry[2], tostring(holds)))
+			if not intent.Equip then
+				check(intent.Fire, "weapons: a downed " .. entry[1] .. " should shoot back")
+			end
+		end
+		-- The Cleric puts a healing bolt into a hurt squadmate when nothing presses.
+		world = newWorld("Wave")
+		world.Site = site(0, 0, 80)
+		local cleric = bot(world, "C1", 1, "Cleric", 0, 0)
+		local hurt = player(world, "P1", 18, 0, { Health = 35 })
+		plan = BotBrain.plan(world, { cleric }, nil)
+		intent = BotBrain.decide(world, cleric, plan, {})
+		check(intent.HealShot == hurt and intent.Aim ~= nil, "weapons: the Cleric should shoot a healing bolt into a hurt squadmate")
 	end)
 
 	scenario("meds", function()
 		local world = newWorld("Wave")
 		world.Site = site(0, 0)
-		local b = bot(world, "B1", 1, "Rifleman", 0, 0, { Health = 30 })
+		local b = bot(world, "B1", 1, "Gunslinger", 0, 0, { Health = 30 })
 		local plan = BotBrain.plan(world, { b }, nil)
 		check(BotBrain.decide(world, b, plan, {}).UseItem == "Bandage", "meds: hurt with nothing near should bandage")
 		world = newWorld("Wave")
 		world.Site = site(0, 0)
-		b = bot(world, "B1", 1, "Rifleman", 0, 0, { Health = 80, Bleed = 2 })
+		b = bot(world, "B1", 1, "Gunslinger", 0, 0, { Health = 80, Bleed = 2 })
 		plan = BotBrain.plan(world, { b }, nil)
 		local item = BotBrain.decide(world, b, plan, {}).UseItem
 		check(item == "TraumaPad" or item == "Bandage", "meds: bleeding with nothing near should stop the bleeding")
 		world = newWorld("Wave")
 		world.Site = site(0, 0)
-		b = bot(world, "B1", 1, "Rifleman", 0, 0, { Health = 30 })
+		b = bot(world, "B1", 1, "Gunslinger", 0, 0, { Health = 30 })
 		enemy(world, "Runner", "Runner", 4, 0)
 		plan = BotBrain.plan(world, { b }, nil)
 		check(BotBrain.decide(world, b, plan, {}).UseItem == nil, "meds: not with a Runner at 4 studs")
 	end)
 
 	scenario("abilities", function()
-		-- A frag into a pack.
+		local function aimedEast(ability: any): boolean
+			return ability ~= nil and ability.Direction ~= nil and Vector3.new(ability.Direction.X, 0, ability.Direction.Z).Unit.X > 0.95
+		end
+		-- A powder bomb into a pack.
 		local world = newWorld("Wave")
 		world.Site = site(0, 0, 80)
-		local b = bot(world, "B1", 1, "Rifleman", 0, 0, { Ready = "Q" })
+		local b = bot(world, "B1", 1, "Gunslinger", 0, 0, { Ready = "Q" })
 		for i = 1, 5 do
 			enemy(world, "E" .. i, "Shambler", 25 + (i % 2) * 2, (i - 3) * 1.5)
 		end
 		local plan = BotBrain.plan(world, { b }, nil)
 		local intent = BotBrain.decide(world, b, plan, {})
 		local ability = intent.Ability
-		check(ability and ability.Slot == "Q" and ability.Direction and Vector3.new(ability.Direction.X, 0, ability.Direction.Z).Unit.X > 0.95, "abilities: the Rifleman should frag the pack to the east")
-		-- A med pack to a hurt player.
+		check(ability and ability.Slot == "Q" and aimedEast(ability), "abilities: the Gunslinger should throw a powder bomb into the pack to the east")
+		-- Quickdraw with a pack on the squad.
+		b = bot(world, "B2", 2, "Gunslinger", 2, 6, { Ready = "F" })
+		plan = BotBrain.plan(world, { b }, nil)
+		ability = BotBrain.decide(world, b, plan, {}).Ability
+		check(ability and ability.Slot == "F", "abilities: the Gunslinger should quickdraw with a pack in reach")
+		-- Mending light to a hurt player.
 		world = newWorld("Wave")
 		world.Site = site(0, 0, 80)
-		local medic = bot(world, "M1", 1, "Medic", 0, 0, { Ready = "Q" })
+		local cleric = bot(world, "M1", 1, "Cleric", 0, 0, { Ready = "Q" })
 		local hurt = player(world, "P1", 15, 0, { Health = 40 })
-		plan = BotBrain.plan(world, { medic }, nil)
-		ability = BotBrain.decide(world, medic, plan, {}).Ability
-		check(ability and ability.Slot == "Q" and ability.Point and flatDist(ability.Point, hurt.Position) < 2, "abilities: the Medic should throw a med pack to the hurt player")
-		-- A flashbang on a Ripper about to lunge at a player.
+		plan = BotBrain.plan(world, { cleric }, nil)
+		ability = BotBrain.decide(world, cleric, plan, {}).Ability
+		check(ability and ability.Slot == "Q" and ability.Point and flatDist(ability.Point, hurt.Position) < 2, "abilities: the Cleric should throw mending light to the hurt player")
+		-- A sanctuary by a downed teammate.
+		world = newWorld("Break")
+		world.Site = site(0, 0, 80)
+		cleric = bot(world, "M1", 1, "Cleric", 0, 0, { Ready = "F" })
+		player(world, "P1", 6, 0, { Downed = true, DownedUntil = T0 + 20 })
+		plan = BotBrain.plan(world, { cleric }, nil)
+		ability = BotBrain.decide(world, cleric, plan, {}).Ability
+		check(ability and ability.Slot == "F", "abilities: the Cleric should raise a sanctuary by a downed teammate")
+		-- Frost nova on a Ravager (Ripper) winding up next to the Arcanist.
 		world = newWorld("Wave")
 		world.Site = site(0, 0, 80)
-		local breacher = bot(world, "R1", 1, "Breacher", 0, 0, { Ready = "F" })
-		player(world, "P1", 15, 5)
-		enemy(world, "Ripper", "Ripper", 18, 5, { Telegraph = "Lunge", TelegraphEnds = T0 + 0.6 })
-		plan = BotBrain.plan(world, { breacher }, nil)
-		ability = BotBrain.decide(world, breacher, plan, {}).Ability
-		check(ability and ability.Slot == "F", "abilities: the Breacher should flashbang a Ripper winding up on a player")
-		-- A shove into a crowd.
+		local arcanist = bot(world, "A1", 1, "Arcanist", 0, 0, { Ready = "F" })
+		enemy(world, "Ripper", "Ripper", 6, 2, { Telegraph = "Lunge", TelegraphEnds = T0 + 0.6 })
+		plan = BotBrain.plan(world, { arcanist }, nil)
+		ability = BotBrain.decide(world, arcanist, plan, {}).Ability
+		check(ability and ability.Slot == "F", "abilities: the Arcanist should frost-nova a Ripper winding up beside it")
+		-- A fireball into a pack.
 		world = newWorld("Wave")
 		world.Site = site(0, 0, 80)
-		local vanguard = bot(world, "V1", 1, "Vanguard", 0, 0, { Ready = "Q" })
+		arcanist = bot(world, "A1", 1, "Arcanist", 0, 0, { Ready = "Q" })
+		for i = 1, 5 do
+			enemy(world, "E" .. i, "Shambler", 30 + (i % 2) * 2, (i - 3) * 1.5)
+		end
+		plan = BotBrain.plan(world, { arcanist }, nil)
+		ability = BotBrain.decide(world, arcanist, plan, {}).Ability
+		check(ability and ability.Slot == "Q" and aimedEast(ability), "abilities: the Arcanist should hurl a fireball into the pack to the east")
+		-- A volley on a pack.
+		local ranger = bot(world, "R1", 2, "Ranger", 0, 6, { Ready = "Q" })
+		plan = BotBrain.plan(world, { ranger }, nil)
+		ability = BotBrain.decide(world, ranger, plan, {}).Ability
+		check(ability and ability.Slot == "Q" and ability.Point and flatDist(ability.Point, V(31, 0, 0)) < 6, "abilities: the Ranger should loose a volley on the pack")
+		-- Earthsplitter along a file in front.
+		world = newWorld("Wave")
+		world.Site = site(0, 0, 80)
+		local breaker = bot(world, "V1", 1, "Breaker", 0, 0, { Ready = "Q" })
 		enemy(world, "A", "Shambler", 3, 0)
-		enemy(world, "B", "Shambler", 4, 1)
-		enemy(world, "C", "Shambler", 3, -1)
-		plan = BotBrain.plan(world, { vanguard }, nil)
-		ability = BotBrain.decide(world, vanguard, plan, {}).Ability
-		check(ability and ability.Slot == "Q", "abilities: the Vanguard should shove a crowd in front of it")
+		enemy(world, "B", "Shambler", 8, 1)
+		enemy(world, "C", "Shambler", 14, -1)
+		plan = BotBrain.plan(world, { breaker }, nil)
+		ability = BotBrain.decide(world, breaker, plan, {}).Ability
+		check(ability and ability.Slot == "Q", "abilities: the Breaker should split the earth along a file in front of it")
+		-- Unbreakable when the crowd is on it.
+		breaker = bot(world, "V2", 2, "Breaker", 1, 1, { Ready = "F" })
+		enemy(world, "D", "Shambler", 2, 3)
+		plan = BotBrain.plan(world, { breaker }, nil)
+		ability = BotBrain.decide(world, breaker, plan, {}).Ability
+		check(ability and ability.Slot == "F", "abilities: the Breaker should stand unbreakable with the crowd on it")
+		-- A shield charge through a knot in front.
+		world = newWorld("Wave")
+		world.Site = site(0, 0, 80)
+		local knight = bot(world, "K1", 1, "Knight", 0, 0, { Ready = "Q" })
+		enemy(world, "A", "Shambler", 5, 0)
+		enemy(world, "B", "Shambler", 9, 1)
+		plan = BotBrain.plan(world, { knight }, nil)
+		ability = BotBrain.decide(world, knight, plan, {}).Ability
+		check(ability and ability.Slot == "Q", "abilities: the Knight should charge through the Hollow in front")
 	end)
 
 	scenario("supply", function()
@@ -927,7 +1006,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		world.Site = site(0, 0)
 		world.Supply = V(20, 0, 0)
 		world.SupplyKey = "drop1"
-		local bots = { bot(world, "B1", 1, "Rifleman", -10, 0), bot(world, "B2", 2, "Medic", -12, 4), bot(world, "B3", 3, "Gunner", -8, -4) }
+		local bots = { bot(world, "B1", 1, "Gunslinger", -10, 0), bot(world, "B2", 2, "Cleric", -12, 4), bot(world, "B3", 3, "Arcanist", -8, -4) }
 		local plan, intents = think(world, bots)
 		local points = {}
 		for _, b in bots do
@@ -959,7 +1038,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		local world = newWorld("Boarding")
 		world.Dark = false
 		world.Evac = { Center = V(0, 0, 200), Radius = 18 }
-		local bots = { bot(world, "B1", 1, "Rifleman", 0, 170), bot(world, "B2", 2, "Medic", 5, 172), bot(world, "B3", 3, "Gunner", -5, 168) }
+		local bots = { bot(world, "B1", 1, "Gunslinger", 0, 170), bot(world, "B2", 2, "Cleric", 5, 172), bot(world, "B3", 3, "Arcanist", -5, 168) }
 		local plan, intents = think(world, bots)
 		local points = {}
 		for _, b in bots do
@@ -973,7 +1052,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 
 	scenario("results", function()
 		local world = newWorld("Results")
-		local b = bot(world, "B1", 1, "Rifleman", 0, 0)
+		local b = bot(world, "B1", 1, "Gunslinger", 0, 0)
 		enemy(world, "E", "Shambler", 10, 0)
 		local plan = BotBrain.plan(world, { b }, nil)
 		local intent = BotBrain.decide(world, b, plan, {})
@@ -1018,7 +1097,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		local world = newWorld("Wave")
 		world.Site = site(0, 0)
 		local p1 = player(world, "P1", -4, 4)
-		local bots = { bot(world, "B1", 1, "Rifleman", 0, 0), bot(world, "B2", 2, "Medic", 1, 0), bot(world, "B3", 3, "Gunner", 0, 1) }
+		local bots = { bot(world, "B1", 1, "Gunslinger", 0, 0), bot(world, "B2", 2, "Cleric", 1, 0), bot(world, "B3", 3, "Arcanist", 0, 1) }
 		for i = 1, 10 do
 			local a = math.rad(-25 + i * 5)
 			enemy(world, "E" .. i, if i % 3 == 0 then "Runner" else "Shambler", math.cos(a) * 110, math.sin(a) * 110)
@@ -1085,7 +1164,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 		local world = newWorld("Travel")
 		world.Dark = false
 		local p1 = player(world, "P1", 0, 0)
-		local bots = { bot(world, "B1", 1, "Rifleman", 1, 1), bot(world, "B2", 2, "Medic", 0, 2), bot(world, "B3", 3, "Scout", 2, 0) }
+		local bots = { bot(world, "B1", 1, "Gunslinger", 1, 1), bot(world, "B2", 2, "Cleric", 0, 2), bot(world, "B3", 3, "Ranger", 2, 0) }
 		local plan = nil
 		local farthest, closest, ahead = 0, math.huge, 0
 		for n = 1, 100 do
@@ -1135,7 +1214,7 @@ local function pureChecks(BotBrain: any, check: (any, string) -> boolean, report
 			return seed / 2147483647
 		end
 		local kinds = { "Shambler", "Runner", "Bloater", "Howler", "Spitter", "Binder", "Ripper", "Brute", "Leech" }
-		local classes = { "Rifleman", "Medic", "Breacher", "Gunner", "Scout", "Vanguard" }
+		local classes = { "Gunslinger", "Cleric", "Knight", "Arcanist", "Ranger", "Breaker" }
 		local worst = 0
 		local outside, crowded, thinks = 0, 0, 0
 		local started = os.clock()
@@ -1414,7 +1493,7 @@ local function standIn(name: string, feet: Vector3): Model
 	model:PivotTo(CFrame.new(feet + Vector3.new(0, 3, 0)))
 	model.Parent = workspace
 	local owner = { Name = name }
-	PlayerStats.setClass(owner, "Rifleman")
+	PlayerStats.setClass(owner, "Gunslinger")
 	HealthService.setup(model, owner, false)
 	table.insert(standIns, model)
 	return model
@@ -1500,7 +1579,7 @@ step("spawn", function()
 	check(closest >= 4, "spawn: bots spawned within 4 studs of each other: " .. closest)
 	for _, model in bots do
 		local loadout = WeaponService.botLoadout(model)
-		check(loadout and loadout.Slots[1] and loadout.MagSize[2], "spawn: botLoadout should describe " .. model.Name)
+		check(loadout and loadout.Slots[1] and (loadout.MagSize[1] or loadout.MagSize[2] or loadout.Mana), "spawn: botLoadout should describe " .. model.Name)
 		check(model.Parent and model.Parent.Name == "Bots", "spawn: bots live in workspace.Bots")
 	end
 	report.botClasses = string.format("%s %s %s", tostring(bots[1]:GetAttribute("Class")), tostring(bots[2]:GetAttribute("Class")), tostring(bots[3]:GetAttribute("Class")))

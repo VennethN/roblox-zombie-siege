@@ -16,6 +16,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AssetIds = require(Shared.Generated.AssetIds)
 local Weapons = require(Shared.Config.Weapons)
+local Classes = require(Shared.Config.Classes)
 local NpcFactory = require(script.Parent.NpcFactory)
 
 local okStyles, ModelStyles = pcall(function()
@@ -57,13 +58,24 @@ local PROP_SIZE: { [string]: number } = {
 	SandbagWall = 10,
 	EvacBoat = 30,
 	Chopper = 18,
+	-- The fantasy props (docs/FANTASY.md): the code places these and falls back to the old ones above.
+	Wardfire = 11,
+	WayfarerCache = 4,
+	SpeakingStone = 2.6,
+	Airship = 30,
 	Frag = 0.45,
 	PipeBomb = 0.7,
 	Flashbang = 0.5,
 	Molotov = 0.8,
+	-- The heroes' skill props (docs/FANTASY.md; part-built here until made in Blender).
+	Snare = 1.4,
+	RallyBanner = 7.2,
+	SanctuaryWard = 4,
+	MendingLight = 0.8,
+	Fireball = 1.2,
 }
-local TALL = { Beacon = true, Pustule = true, TraumaStation = true }
-local CENTRED = { MedPack = true, Flare = true, Frag = true, PipeBomb = true, Flashbang = true, Molotov = true }
+local TALL = { Beacon = true, Pustule = true, TraumaStation = true, Wardfire = true, SpeakingStone = true, RallyBanner = true, SanctuaryWard = true }
+local CENTRED = { MedPack = true, Flare = true, Frag = true, PipeBomb = true, Flashbang = true, Molotov = true, MendingLight = true, Fireball = true }
 
 local GLOW: { [string]: Color3 } = {
 	Beacon = Color3.fromRGB(255, 236, 200),
@@ -74,10 +86,74 @@ local GLOW: { [string]: Color3 } = {
 	Tripwire = Color3.fromRGB(255, 60, 50),
 	Flare = Color3.fromRGB(255, 80, 60),
 	C5 = Color3.fromRGB(255, 40, 40),
+	Hero_RuneStaff = Color3.fromRGB(120, 214, 255),
+	RallyBanner = Color3.fromRGB(255, 214, 140),
+	SanctuaryWard = Color3.fromRGB(255, 226, 150),
+	MendingLight = Color3.fromRGB(255, 238, 176),
+	Fireball = Color3.fromRGB(255, 140, 60),
 	EvacBoat = Color3.fromRGB(255, 230, 190),
 	Chopper = Color3.fromRGB(255, 80, 60),
+	Wardfire = Color3.fromRGB(255, 190, 110),
+	WayfarerCache = Color3.fromRGB(255, 196, 128),
+	SpeakingStone = Color3.fromRGB(120, 214, 255),
+	Airship = Color3.fromRGB(255, 160, 80),
 }
 local ORGANIC_GLOW = Color3.fromRGB(200, 225, 110)
+
+-- Colours and materials of the fantasy props' stand-in parts (as ModelStyles gives them for uploads):
+-- weathered stone, wood and iron, canvas; the Glow parts take GLOW above.
+local STANDIN_STYLES: { [string]: { [string]: { any } } } = {
+	Wardfire = {
+		Plinth = { 104, 98, 88, "Cobblestone" },
+		Stone = { 84, 87, 92, "Slate" },
+		StoneTop = { 78, 81, 86, "Slate" },
+		BrazierStem = { 50, 45, 41, "CorrodedMetal" },
+		Brazier = { 56, 49, 43, "CorrodedMetal" },
+	},
+	WayfarerCache = {
+		Chest = { 104, 74, 46, "WoodPlanks" },
+		ChestBand = { 58, 52, 46, "CorrodedMetal" },
+		Lid = { 96, 68, 42, "WoodPlanks" },
+		Goods = { 128, 108, 80, "Fabric" },
+		LanternPost = { 78, 58, 40, "Wood" },
+		LanternArm = { 52, 46, 42, "Metal" },
+		LanternCap = { 46, 42, 38, "Metal" },
+	},
+	SpeakingStone = {
+		Base = { 100, 96, 88, "Cobblestone" },
+		Stone = { 78, 82, 90, "Slate" },
+	},
+	Airship = {
+		Envelope = { 168, 152, 124, "Fabric" },
+		EnvelopeCap = { 160, 144, 116, "Fabric" },
+		Gondola = { 92, 66, 44, "WoodPlanks" },
+		GondolaRail = { 70, 52, 36, "Wood" },
+		Rope = { 120, 104, 78, "Fabric" },
+		Fin = { 122, 64, 48, "WoodPlanks" },
+		Propeller = { 70, 52, 36, "Wood" },
+	},
+}
+
+-- The heroes' weapons and skill props as part-built stand-ins (until the Blender models are uploaded):
+-- worn steel, dark wood and leather, a little gold.
+local HERO_STANDIN_STYLES: { [string]: { [string]: { any } } } = {
+	Hero_BusterSword = { Blade = { 150, 152, 156, "Metal" }, Guard = { 58, 54, 50, "Metal" }, Handle = { 70, 46, 30, "Leather" }, Pommel = { 58, 54, 50, "Metal" } },
+	Hero_ArmingSword = { Blade = { 170, 172, 176, "Metal" }, Guard = { 150, 120, 60, "Metal" }, Handle = { 80, 52, 32, "Leather" }, Pommel = { 150, 120, 60, "Metal" } },
+	Hero_KiteShield = { Face = { 36, 54, 94, "Wood" }, Rim = { 54, 54, 56, "Metal" }, Emblem = { 204, 158, 72, "Metal" }, Straps = { 70, 46, 30, "Leather" } },
+	Hero_Longbow = { Riser = { 54, 34, 22, "Wood" }, Limbs = { 158, 100, 54, "Wood" }, Handle = { 56, 64, 38, "Leather" }, String = { 214, 204, 174, "Fabric" }, Nocks = { 34, 26, 20, "Leather" } },
+	Hero_Arrow = { Shaft = { 184, 150, 102, "Wood" }, Head = { 120, 122, 126, "Metal" }, Fletching = { 84, 118, 70, "Fabric" }, Nock = { 34, 26, 20, "Leather" } },
+	Hero_RuneStaff = { Shaft = { 54, 34, 22, "Wood" }, Handle = { 70, 46, 30, "Leather" }, Bands = { 44, 44, 46, "Metal" }, Prongs = { 54, 34, 22, "Wood" }, Fittings = { 204, 158, 72, "Metal" } },
+	Hero_Mace = { Shaft = { 54, 34, 22, "Wood" }, Handle = { 70, 46, 30, "Leather" }, Head = { 120, 122, 126, "Metal" }, Fittings = { 204, 158, 72, "Metal" } },
+	Hero_HandCrossbow = { Stock = { 96, 56, 30, "Wood" }, Prod = { 110, 112, 116, "Metal" }, String = { 214, 204, 174, "Fabric" }, Bolt = { 184, 150, 102, "Wood" }, Fittings = { 204, 158, 72, "Metal" }, Sights = { 44, 44, 46, "Metal" } },
+	Hero_Flintlock = { Stock = { 96, 56, 30, "Wood" }, Barrel = { 40, 42, 48, "Metal" }, Lock = { 76, 78, 82, "Metal" }, Hammer = { 76, 78, 82, "Metal" }, Furniture = { 178, 136, 66, "Metal" }, Sights = { 44, 44, 46, "Metal" } },
+	Hero_HuntingKnife = { Blade = { 160, 162, 166, "Metal" }, Guard = { 44, 44, 46, "Metal" }, Handle = { 120, 98, 70, "Wood" } },
+	Snare = { Jaws = { 60, 58, 56, "CorrodedMetal" }, Teeth = { 84, 82, 80, "CorrodedMetal" }, Stake = { 70, 52, 36, "Wood" } },
+	RallyBanner = { Pole = { 70, 52, 36, "Wood" }, Crossbar = { 70, 52, 36, "Wood" }, Cloth = { 120, 36, 32, "Fabric" }, Emblem = { 204, 158, 72, "Metal" }, Spike = { 60, 58, 56, "Metal" } },
+	SanctuaryWard = { Plinth = { 100, 96, 88, "Cobblestone" }, Stone = { 150, 146, 136, "Limestone" } },
+}
+for name, styles in HERO_STANDIN_STYLES do
+	STANDIN_STYLES[name] = styles
+end
 
 -- Every model the game uses (the old sci-fi ones stay uploaded but aren't loaded).
 local function neededModels(): { string }
@@ -90,8 +166,28 @@ local function neededModels(): { string }
 	for name in PROP_SIZE do
 		set[name] = true
 	end
-	for _, class in { "Rifleman", "Medic", "Scout", "Breacher", "Gunner", "Vanguard" } do
-		set["Kit_" .. class] = true
+	-- Second models the heroes hold (the kite shield, the second pistol) and the arrow drawn on a bow.
+	for _, weapon in Weapons do
+		if typeof(weapon) == "table" then
+			if weapon.OffHand then
+				set[weapon.OffHand] = true
+			end
+			if weapon.Arrow then
+				set[weapon.Arrow] = true
+			end
+		end
+	end
+	-- The heroes' kits. Until a hero's own kit is uploaded, the kit of the class it replaced still loads (only
+	-- tools and tests use it: tests/check_viewarms.luau dresses arms in one); no hero wears another's kit.
+	for old, heroId in Classes.Legacy do
+		local hero = Classes.get(heroId)
+		if hero then
+			set[hero.Kit] = true
+			local uploaded = AssetIds.Models and (AssetIds.Models :: any)[hero.Kit]
+			if not (typeof(uploaded) == "number" and uploaded > 0) then
+				set["Kit_" .. old] = true
+			end
+		end
 	end
 	for _, name in { "Bloater", "Howler", "Spitter", "Binder", "Ripper", "Brute", "Leech", "Stalker" } do
 		set["Inf_" .. name] = true
@@ -177,6 +273,9 @@ local function applyStyle(inst: BasePart, modelName: string)
 	local styles = (ModelStyles :: any)[modelName]
 	local partKey = baseName(inst.Name)
 	local style = styles and (styles[partKey] or styles[inst.Name])
+	if style == nil and STANDIN_STYLES[modelName] then
+		style = STANDIN_STYLES[modelName][partKey]
+	end
 	local color: Color3, material: Enum.Material
 	if typeof(style) == "table" and typeof(style[1]) == "number" then
 		color = Color3.fromRGB(style[1], style[2], style[3])
@@ -236,7 +335,7 @@ local function findMarkers(model: Model, names: { string }): { [string]: BasePar
 end
 
 -- The biggest part that isn't a marker or a moving part: anchors attachments and welds.
-local MOVING = { Magazine = true, Slide = true, Bolt = true, Pump = true, Cover = true }
+local MOVING = { Magazine = true, Slide = true, Bolt = true, Pump = true, Cover = true, String = true, Hammer = true }
 local function mainPart(model: Model, skip: { [Instance]: boolean }?): BasePart?
 	local anchor: BasePart? = nil
 	local biggest = -1
@@ -472,6 +571,120 @@ local function buildMelee(model: Model, name: string)
 	end
 end
 
+-- A box between two points of the weapon frame (s, f, u), `thickness` across.
+local function gseg(model: Model, name: string, a: Vector3, b: Vector3, thickness: number): Part
+	local pa = Vector3.new(a.X, -a.Y, -a.Z)
+	local pb = Vector3.new(b.X, -b.Y, -b.Z)
+	local direction = pb - pa
+	local up = if math.abs(direction.Unit.Y) > 0.9 then Vector3.xAxis else Vector3.yAxis
+	return piece(model, name, Vector3.new(thickness, thickness, direction.Magnitude), CFrame.lookAt((pa + pb) / 2, pb, up))
+end
+
+-- The heroes' weapons (docs/FANTASY.md) with the markers and moving parts of the Blender models
+-- (blender/scripts/heroes_fantasy.py): Grip at the origin of the hand that holds them, forward f, up u.
+local HERO_WEAPONS: { [string]: (Model) -> () } = {
+	-- Two-handed: Grip is the upper (right) hand under the guard, Support the lower hand on the long grip.
+	["Hero_BusterSword"] = function(m)
+		local handle = gbox(m, "Handle", 0, -0.35, 0, 0.16, 1.1, 0.19)
+		gbox(m, "Pommel", 0, -0.95, 0, 0.26, 0.2, 0.26)
+		gbox(m, "Guard", 0, 0.32, 0, 0.2, 0.2, 1.3)
+		gbox(m, "Blade", 0, 2.95, -0.02, 0.12, 5.1, 0.95)
+		gpoint(handle, "Support", 0, -0.62, 0)
+	end,
+	["Hero_ArmingSword"] = function(m)
+		gbox(m, "Handle", 0, -0.08, 0, 0.12, 0.6, 0.14)
+		gbox(m, "Pommel", 0, -0.44, 0, 0.17, 0.14, 0.17)
+		gbox(m, "Guard", 0, 0.27, 0, 0.12, 0.1, 0.78)
+		gbox(m, "Blade", 0, 1.75, 0, 0.06, 2.85, 0.22)
+	end,
+	-- On the left forearm: Grip at the handle, f along the forearm, u to the shield's top; the face looks
+	-- towards -s, out from the arm.
+	["Hero_KiteShield"] = function(m)
+		gbox(m, "Face", -0.62, -0.42, -0.05, 0.09, 2.0, 2.3)
+		gbox(m, "Face", -0.62, -0.42, -1.45, 0.09, 1.35, 0.55)
+		gbox(m, "Face", -0.62, -0.42, -1.95, 0.09, 0.6, 0.45)
+		gbox(m, "Rim", -0.63, -0.42, 1.12, 0.12, 1.4, 0.1)
+		gbox(m, "Emblem", -0.68, -0.42, 0.05, 0.03, 0.55, 0.55)
+		gbox(m, "Straps", -0.45, -0.5, 0, 0.12, 0.95, 0.14)
+		gbox(m, "Straps", -0.3, 0, 0, 0.08, 0.12, 0.34)
+	end,
+	-- Held in the left hand: Grip in the middle of the handle, f the arrow's way, u the upper limb. The
+	-- String (straight at brace) is the moving part the view model hides while drawing.
+	["Hero_Longbow"] = function(m)
+		local riser = gbox(m, "Riser", 0, 0, 0, 0.16, 0.2, 1.4)
+		gbox(m, "Handle", 0, 0, -0.05, 0.2, 0.24, 0.55)
+		for _, sign in { 1, -1 } do
+			gseg(m, "Limbs", Vector3.new(0, 0, 0.62 * sign), Vector3.new(0, -0.12, 1.4 * sign), 0.11)
+			gseg(m, "Limbs", Vector3.new(0, -0.12, 1.4 * sign), Vector3.new(0, -0.42, 2.16 * sign), 0.09)
+			gseg(m, "Nocks", Vector3.new(0, -0.42, 2.16 * sign), Vector3.new(0, -0.45, 2.32 * sign), 0.07)
+		end
+		gbox(m, "String", 0, -0.5, 0, 0.03, 0.03, 4.5)
+		gpoint(riser, "Muzzle", 0, 0.1, 0.33)
+		gpoint(riser, "Sight", 0, -2.1, 0.33)
+		gpoint(riser, "Support", 0, -0.5, 0.33)
+	end,
+	-- One arrow, 2.4 long: Grip at the nock, Muzzle at the head's tip.
+	["Hero_Arrow"] = function(m)
+		local shaft = gbox(m, "Shaft", 0, 1.15, 0, 0.05, 2.3, 0.05)
+		gbox(m, "Head", 0, 2.3, 0, 0.03, 0.22, 0.13)
+		gbox(m, "Fletching", 0, 0.28, 0, 0.02, 0.42, 0.16)
+		gbox(m, "Nock", 0, 0.02, 0, 0.06, 0.06, 0.06)
+		gpoint(shaft, "Muzzle", 0, 2.4, 0)
+	end,
+	-- 5.7 long: the right hand at Grip, the left above it at Support, the crystal (Glow) at the head.
+	["Hero_RuneStaff"] = function(m)
+		local shaft = gbox(m, "Shaft", 0, 0.68, 0, 0.16, 5.25, 0.16)
+		gbox(m, "Handle", 0, 0, 0, 0.19, 0.72, 0.19)
+		gbox(m, "Handle", 0, 1.0, 0, 0.19, 0.44, 0.19)
+		gbox(m, "Bands", 0, 3.05, 0, 0.26, 0.2, 0.26)
+		for _, sign in { 1, -1 } do
+			gseg(m, "Prongs", Vector3.new(0.1 * sign, 3.12, 0), Vector3.new(0.24 * sign, 3.55, 0), 0.06)
+			gseg(m, "Prongs", Vector3.new(0.24 * sign, 3.55, 0), Vector3.new(0.08 * sign, 3.95, 0), 0.05)
+		end
+		gbox(m, "Glow", 0, 3.62, 0, 0.22, 0.62, 0.22)
+		gpoint(shaft, "Muzzle", 0, 3.62, 0)
+		gpoint(shaft, "Support", 0, 1.0, 0)
+	end,
+	["Hero_Mace"] = function(m)
+		gbox(m, "Shaft", 0, 0.56, 0, 0.13, 2.1, 0.13)
+		gbox(m, "Handle", 0, -0.07, 0, 0.17, 0.74, 0.17)
+		gbox(m, "Head", 0, 1.95, 0, 0.52, 0.7, 0.52)
+		gbox(m, "Fittings", 0, 2.34, 0, 0.2, 0.1, 0.2)
+	end,
+	-- Cocked and loaded: the String drawn back, the Bolt in the groove.
+	["Hero_HandCrossbow"] = function(m)
+		local stock = gbox(m, "Stock", 0, 0.44, 0.32, 0.15, 1.48, 0.2)
+		gbox(m, "Stock", 0, -0.02, -0.04, 0.13, 0.26, 0.52)
+		gbox(m, "Prod", 0, 1.04, 0.38, 1.5, 0.08, 0.08)
+		gbox(m, "String", 0, 0.55, 0.43, 1.05, 0.03, 0.03)
+		gbox(m, "Bolt", 0, 0.78, 0.46, 0.04, 1.1, 0.04)
+		gbox(m, "Fittings", 0, 1.1, 0.3, 0.18, 0.12, 0.22)
+		gbox(m, "Sights", 0, -0.02, 0.55, 0.06, 0.04, 0.07)
+		gpoint(stock, "Muzzle", 0, 1.33, 0.45)
+		gpoint(stock, "Sight", 0, -0.02, 0.585)
+		gpoint(stock, "Support", 0, 0.66, 0.1)
+	end,
+	-- The Hammer (cock) is the moving part; Eject is the priming pan's flash.
+	["Hero_Flintlock"] = function(m)
+		local barrel = gbox(m, "Barrel", 0, 0.76, 0.34, 0.1, 1.08, 0.1)
+		gbox(m, "Stock", 0, 0.42, 0.22, 0.13, 1.0, 0.15)
+		gbox(m, "Stock", 0, -0.12, -0.12, 0.12, 0.22, 0.52)
+		gbox(m, "Lock", 0.08, 0.3, 0.3, 0.03, 0.36, 0.1)
+		gbox(m, "Hammer", 0.1, 0.13, 0.44, 0.04, 0.1, 0.16)
+		gbox(m, "Furniture", 0, -0.22, -0.4, 0.14, 0.12, 0.08)
+		gbox(m, "Sights", 0, 0.06, 0.42, 0.04, 0.04, 0.04)
+		gpoint(barrel, "Muzzle", 0, 1.3, 0.34)
+		gpoint(barrel, "Sight", 0, 0.06, 0.44)
+		gpoint(barrel, "Support", -0.13, -0.02, -0.06)
+		gpoint(barrel, "Eject", 0.1, 0.33, 0.37)
+	end,
+	["Hero_HuntingKnife"] = function(m)
+		gbox(m, "Handle", 0, 0, 0, 0.1, 0.4, 0.13)
+		gbox(m, "Guard", 0, 0.22, 0, 0.08, 0.04, 0.25)
+		gbox(m, "Blade", 0, 0.6, 0.02, 0.03, 0.72, 0.14)
+	end,
+}
+
 local function propBuilders(): { [string]: (Model) -> () }
 	local function box(m: Model, name: string, size: Vector3, pos: Vector3): Part
 		return piece(m, name, size, CFrame.new(pos))
@@ -558,6 +771,65 @@ local function propBuilders(): { [string]: (Model) -> () }
 			box(m, "Skids", Vector3.new(0.5, 0.5, 11), Vector3.new(-2.6, 0.25, 0))
 			box(m, "Skids", Vector3.new(0.5, 0.5, 11), Vector3.new(2.6, 0.25, 0))
 		end,
+		-- The fantasy props (docs/FANTASY.md), stand-ins for the Blender models of the same names.
+		-- A wardfire: a rune-cut standing stone with an open iron brazier on top. The runes and the coals are
+		-- the Glow parts BeaconService kindles. The brazier is a ring of bars round the coals, so nothing
+		-- solid sits right under the beacon's light (at 10.5) to shadow it.
+		Wardfire = function(m)
+			box(m, "Plinth", Vector3.new(3.6, 0.8, 3.6), Vector3.new(0, 0.4, 0))
+			piece(m, "Stone", Vector3.new(1.9, 5.4, 1.5), CFrame.new(0, 3.5, 0) * CFrame.Angles(0, math.rad(4), 0))
+			piece(m, "StoneTop", Vector3.new(1.6, 2.6, 1.3), CFrame.new(0.04, 7.5, 0) * CFrame.Angles(0, math.rad(-3), math.rad(2)))
+			box(m, "RuneGlow", Vector3.new(0.3, 4.2, 0.06), Vector3.new(0, 4.3, -0.79))
+			box(m, "RuneGlowMark", Vector3.new(1, 0.16, 0.06), Vector3.new(0, 5.4, -0.79))
+			box(m, "RuneGlowBack", Vector3.new(0.3, 3.4, 0.06), Vector3.new(0, 4.1, 0.79))
+			box(m, "BrazierStem", Vector3.new(0.4, 1.3, 0.4), Vector3.new(0, 9.45, 0))
+			for _, s in { -1, 1 } do
+				box(m, "Brazier", Vector3.new(2.2, 0.25, 0.25), Vector3.new(0, 10.15, s * 1))
+				box(m, "Brazier", Vector3.new(0.25, 0.25, 2.2), Vector3.new(s * 1, 10.15, 0))
+			end
+			box(m, "FireGlow", Vector3.new(1.7, 0.5, 1.7), Vector3.new(0, 10.35, 0))
+		end,
+		-- A wayfarer's cache: an iron-bound chest, lid open, under a lantern on a post.
+		WayfarerCache = function(m)
+			box(m, "Chest", Vector3.new(3.6, 1.6, 2.4), Vector3.new(0, 0.8, 0))
+			for _, x in { -1.2, 1.2 } do
+				box(m, "ChestBand", Vector3.new(0.25, 1.7, 2.5), Vector3.new(x, 0.85, 0))
+			end
+			local lid = box(m, "Lid", Vector3.new(3.6, 0.22, 2.4), Vector3.new(0, 2.1, 1.3))
+			lid.CFrame = CFrame.new(0, 2.1, 1.3) * CFrame.Angles(math.rad(70), 0, 0)
+			box(m, "Goods", Vector3.new(3, 0.4, 1.8), Vector3.new(0, 1.65, 0))
+			box(m, "LanternPost", Vector3.new(0.35, 4.2, 0.35), Vector3.new(1.95, 2.1, 1))
+			box(m, "LanternArm", Vector3.new(0.2, 0.2, 1), Vector3.new(1.95, 4.05, 0.55))
+			box(m, "LanternCap", Vector3.new(0.6, 0.22, 0.6), Vector3.new(1.95, 3.85, 0.1))
+			box(m, "LanternGlow", Vector3.new(0.45, 0.6, 0.45), Vector3.new(1.95, 3.45, 0.1))
+		end,
+		-- A speaking stone: a squat rune stone on a base, its face and a crystal on top glowing.
+		SpeakingStone = function(m)
+			box(m, "Base", Vector3.new(1.8, 0.4, 1.4), Vector3.new(0, 0.2, 0))
+			piece(m, "Stone", Vector3.new(1.2, 2, 0.8), CFrame.new(0, 1.4, 0) * CFrame.Angles(0, 0, math.rad(3)))
+			box(m, "RuneGlow", Vector3.new(0.7, 0.9, 0.05), Vector3.new(0, 1.5, -0.42))
+			piece(m, "CrystalGlow", Vector3.new(0.32, 0.5, 0.32), CFrame.new(0, 2.6, 0) * CFrame.Angles(0, math.rad(45), 0))
+		end,
+		-- An airship: a canvas envelope over a wooden gondola, a burner between them, fins at the tail.
+		-- The pivot is the gondola's keel; the bow points along -Z.
+		Airship = function(m)
+			piece(m, "Envelope", Vector3.new(20, 9, 9), CFrame.new(0, 11, 0) * CFrame.Angles(0, math.rad(90), 0), Enum.PartType.Cylinder)
+			for _, z in { -10, 10 } do
+				piece(m, "EnvelopeCap", Vector3.new(9, 9, 9), CFrame.new(0, 11, z), Enum.PartType.Ball)
+			end
+			box(m, "Gondola", Vector3.new(3.6, 2.4, 12), Vector3.new(0, 1.2, 0))
+			box(m, "GondolaRail", Vector3.new(3.8, 0.3, 12.2), Vector3.new(0, 2.55, 0))
+			for _, x in { -1.7, 1.7 } do
+				for _, z in { -5, 5 } do
+					local from, to = Vector3.new(x, 2.6, z), Vector3.new(x * 1.6, 7, z * 1.3)
+					piece(m, "Rope", Vector3.new(0.12, 0.12, (to - from).Magnitude), CFrame.lookAt((from + to) / 2, to))
+				end
+			end
+			box(m, "Fin", Vector3.new(0.3, 5, 4), Vector3.new(0, 14.5, 13))
+			box(m, "Fin", Vector3.new(8, 0.3, 3.5), Vector3.new(0, 11, 13.5))
+			box(m, "Propeller", Vector3.new(0.2, 3.2, 0.5), Vector3.new(0, 1.6, 6.3))
+			box(m, "BurnerGlow", Vector3.new(0.8, 0.8, 0.8), Vector3.new(0, 4.6, 0))
+		end,
 		Frag = function(m)
 			piece(m, "Body", Vector3.new(0.4, 0.4, 0.4), CFrame.identity, Enum.PartType.Ball)
 			box(m, "Lever", Vector3.new(0.06, 0.3, 0.1), Vector3.new(0.18, 0.1, 0))
@@ -577,11 +849,57 @@ local function propBuilders(): { [string]: (Model) -> () }
 end
 local PROPS = propBuilders()
 
+-- The heroes' skill props, part-built (pivot at the bottom centre; thrown ones at their centre).
+local function heroPropBuilders(): { [string]: (Model) -> () }
+	local function box(m: Model, name: string, size: Vector3, pos: Vector3): Part
+		return piece(m, name, size, CFrame.new(pos))
+	end
+	return {
+		-- The Ranger's snare: iron jaws open on the ground round a stake.
+		Snare = function(m)
+			box(m, "Jaws", Vector3.new(1.4, 0.12, 1.4), Vector3.new(0, 0.06, 0))
+			for _, z in { -0.55, 0.55 } do
+				box(m, "Teeth", Vector3.new(1.2, 0.28, 0.08), Vector3.new(0, 0.26, z))
+			end
+			box(m, "Stake", Vector3.new(0.12, 0.45, 0.12), Vector3.new(0, 0.22, 0))
+		end,
+		-- The Knight's rally banner: a pole driven into the ground, a red banner on a crossbar, a gold star.
+		RallyBanner = function(m)
+			box(m, "Spike", Vector3.new(0.3, 0.6, 0.3), Vector3.new(0, 0.3, 0))
+			box(m, "Pole", Vector3.new(0.22, 6.6, 0.22), Vector3.new(0, 3.6, 0))
+			box(m, "Crossbar", Vector3.new(2.3, 0.16, 0.16), Vector3.new(0, 6.5, -0.12))
+			box(m, "Cloth", Vector3.new(2.1, 3.1, 0.08), Vector3.new(0, 4.9, -0.18))
+			box(m, "Emblem", Vector3.new(0.8, 0.8, 0.05), Vector3.new(0, 5.2, -0.24))
+			piece(m, "Glow", Vector3.new(0.34, 0.34, 0.34), CFrame.new(0, 7.05, 0), Enum.PartType.Ball)
+		end,
+		-- The Cleric's sanctuary: a pale ward stone with glowing runes and a crystal.
+		SanctuaryWard = function(m)
+			box(m, "Plinth", Vector3.new(2.2, 0.4, 2.2), Vector3.new(0, 0.2, 0))
+			piece(m, "Stone", Vector3.new(1.0, 2.9, 0.8), CFrame.new(0, 1.85, 0) * CFrame.Angles(0, math.rad(8), 0))
+			box(m, "RuneGlow", Vector3.new(0.4, 1.7, 0.05), Vector3.new(0, 1.9, -0.43))
+			piece(m, "CrystalGlow", Vector3.new(0.4, 0.7, 0.4), CFrame.new(0, 3.65, 0) * CFrame.Angles(0, math.rad(45), 0))
+		end,
+		-- A mote of mending light (thrown).
+		MendingLight = function(m)
+			piece(m, "Glow", Vector3.new(0.7, 0.7, 0.7), CFrame.identity, Enum.PartType.Ball)
+		end,
+		-- A fireball (thrown spell).
+		Fireball = function(m)
+			piece(m, "Glow", Vector3.new(1.1, 1.1, 1.1), CFrame.identity, Enum.PartType.Ball)
+		end,
+	}
+end
+for name, build in heroPropBuilders() do
+	PROPS[name] = build
+end
+
 local function buildFallback(name: string): Model
 	local model = Instance.new("Model")
 	model.Name = name
 	if GUNS[name] then
 		buildGun(model, GUNS[name])
+	elseif HERO_WEAPONS[name] then
+		HERO_WEAPONS[name](model)
 	elseif name == "FireAxe" or name == "Machete" or name == "Knife" then
 		buildMelee(model, name)
 	elseif PROPS[name] then
@@ -806,6 +1124,19 @@ function AssetLoader.mountWeapon(character: Model, modelName: string, handName: 
 	weapon:SetAttribute("Hand", handName or "RightHand")
 	weapon.Parent = character
 	return weapon
+end
+
+-- Mounts what a weapon (a Config.Weapons entry) puts in the hands: its model in its hand (the bow in the
+-- left), and its OffHand model in the left hand (the kite shield, the second pistol, marked OffHand).
+function AssetLoader.mountWeaponSet(character: Model, weapon: any): Model?
+	local main = AssetLoader.mountWeapon(character, weapon.Model, weapon.Hand or "RightHand")
+	if weapon.OffHand then
+		local off = AssetLoader.mountWeapon(character, weapon.OffHand, "LeftHand")
+		if off then
+			off:SetAttribute("OffHand", true)
+		end
+	end
+	return main
 end
 
 function AssetLoader.removeWeapons(character: Model)

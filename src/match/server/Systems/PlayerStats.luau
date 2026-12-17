@@ -1,5 +1,5 @@
--- Stat tables per squad member (a Player, or a bot's Model): the class's innate stats, the field upgrades
--- they took this run and timed buffs, combined by Shared.Combat.Stats. Perk hooks (effects that need
+-- Stat tables per squad member (a Player, or a bot's Model): the hero's innate stats, the power cards
+-- they took this run and timed buffs, combined by Shared.Combat.Stats. Card hooks (effects that need
 -- code) are looked up here too.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -55,6 +55,12 @@ local CLIENT_STATS = {
 	"MedSpeed",
 	"Pellets",
 	"MagSize",
+	"BlockCost",
+	"DrawSpeed",
+	"DrawSteady",
+	"ManaRegen",
+	"ManaMax",
+	"ReserveAmmo",
 }
 
 local function changed(owner: Owner)
@@ -87,9 +93,10 @@ function PlayerStats.ownerOf(character: Instance?): Owner?
 	return nil
 end
 
+-- The hero (old class ids resolve to their hero, so cards and innates always see the hero id).
 function PlayerStats.setClass(owner: Owner, classId: string)
 	local e = entry(owner)
-	e.Class = classId
+	e.Class = Classes.resolve(classId) or classId
 	changed(owner)
 end
 

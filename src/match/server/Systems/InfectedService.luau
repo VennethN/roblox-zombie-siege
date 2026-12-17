@@ -1,5 +1,13 @@
--- The infected: spawning, AI, special attacks and damage (docs/CODE_CONTRACT.md "Infected API",
--- docs/DESIGN.md "The infected"). Stats live in Shared/Config/Enemies.
+-- The Hollow ("the infected" in code): spawning, AI, special attacks and damage (docs/CODE_CONTRACT.md
+-- "Infected API", docs/DESIGN.md "The Hollow", docs/FANTASY.md). Stats and looks live in
+-- Shared/Config/Enemies; players only see each kind's DisplayName there.
+--
+-- Look. Every kind is an R15 rig from NpcFactory in its Enemies colours, restyled here for weathered
+-- dark fantasy: its Materials (leather skin, cloth, the Troll's stone, the Wight's spectral skin, the
+-- Pale Knight's steel), a face of sunken sockets with an ember in each (Face, EyeGlow) instead of a
+-- zombie mouth, and its Blender gear set (Accessory: Inf_<Kind>, Boss_<Kind>) once uploaded. The newer
+-- sets AssetLoader doesn't list are loaded by HollowAssets. The dragon is not a template: BossService
+-- builds it (DragonBoss).
 --
 -- Spawning. Waves spawn at the current site's spawn points (map.RoamSpawns between acts), preferring
 -- points no player can see and that are not too close, until the kill quota is met, keeping at most
@@ -54,6 +62,7 @@ end
 
 local AnimLibrary = optionalRequire(Shared:FindFirstChild("AnimLibrary"))
 local AssetLoader = optionalRequire(script.Parent:FindFirstChild("AssetLoader"))
+local HollowAssets = optionalRequire(script.Parent:FindFirstChild("HollowAssets"))
 optionalRequire(Shared:FindFirstChild("Remotes")) -- creates ReplicatedStorage.Remotes and its events
 
 local InfectedService = {}
@@ -615,6 +624,86 @@ local function mountGear(model: Model, cfg: any): boolean
 	return mounted > 0
 end
 
+-- Body colours are stored as bytes, so compare them in 0-255 steps.
+local function sameColor(a: Color3, b: Color3): boolean
+	return math.abs(a.R - b.R) < 0.006 and math.abs(a.G - b.G) < 0.006 and math.abs(a.B - b.B) < 0.006
+end
+
+local MATERIALS: { [string]: Enum.Material } = {}
+for _, item in Enum.Material:GetEnumItems() do
+	MATERIALS[item.Name] = item
+end
+
+-- The kind's materials on the body parts of each colour (Skin, Shirt, Pants), never SmoothPlastic.
+local function restyle(model: Model, cfg: any)
+	local colors, materials = cfg.Colors, cfg.Materials
+	if typeof(colors) ~= "table" or typeof(materials) ~= "table" then
+		return
+	end
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+			for key, color in colors do
+				local material = MATERIALS[materials[key] or ""]
+				if material and typeof(color) == "Color3" and sameColor(part.Color, color) then
+					part.Material = material
+					break
+				end
+			end
+			if part.Material == Enum.Material.SmoothPlastic then
+				part.Material = Enum.Material.Plastic
+			end
+		end
+	end
+end
+
+-- The Hollow's face: dark sunken sockets, each with an ember of light (a soft halo round a small bright
+-- core); "Wide" sockets for the gaunt ones, "Small" deep-set eyes under a heavy brow, "Slits" for a
+-- visor. No mouth: the jaws, veils and helms of the gear do that.
+local FACES = {
+	Sockets = { Socket = Vector2.new(0.24, 0.17), Eye = Vector2.new(0.085, 0.07), Y = 0.42, X = 0.19 },
+	Wide = { Socket = Vector2.new(0.28, 0.22), Eye = Vector2.new(0.1, 0.085), Y = 0.43, X = 0.2 },
+	Small = { Socket = Vector2.new(0.19, 0.12), Eye = Vector2.new(0.07, 0.055), Y = 0.46, X = 0.17 },
+	Slits = { Socket = Vector2.new(0.26, 0.07), Eye = Vector2.new(0.22, 0.035), Y = 0.42, X = 0.18 },
+}
+
+local function hollowFace(head: BasePart, cfg: any)
+	for _, child in head:GetChildren() do
+		if child:IsA("Decal") or (child:IsA("SurfaceGui") and (child.Name == "ZombieFace" or child.Name == "HollowFace")) then
+			child:Destroy()
+		end
+	end
+	local style = FACES[cfg.Face or "Sockets"] or FACES.Sockets
+	local eye = if typeof(cfg.Eyes) == "Color3" then cfg.Eyes else Color3.fromRGB(220, 180, 110)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "HollowFace"
+	gui.Face = Enum.NormalId.Front
+	gui.LightInfluence = 0
+	gui.Brightness = cfg.EyeGlow or 2
+	gui.CanvasSize = Vector2.new(100, 100)
+	gui.Parent = head
+	local function oval(x: number, y: number, size: Vector2, color: Color3, transparency: number, z: number)
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromScale(x, y)
+		f.Size = UDim2.fromScale(size.X, size.Y)
+		f.BackgroundColor3 = color
+		f.BackgroundTransparency = transparency
+		f.BorderSizePixel = 0
+		f.ZIndex = z
+		f.Parent = gui
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = f
+	end
+	local socket = Color3.fromRGB(14, 11, 10)
+	for _, side in { -1, 1 } do
+		local x = 0.5 + side * style.X
+		oval(x, style.Y, style.Socket, socket, 0.12, 1)
+		oval(x, style.Y, style.Eye * 2.2, eye, 0.72, 2) -- the halo
+		oval(x, style.Y, style.Eye, eye, 0, 3)
+	end
+end
+
 local function prepareTemplate(model: Model, kind: string, cfg: any)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
@@ -649,14 +738,25 @@ local function prepareTemplate(model: Model, kind: string, cfg: any)
 			end
 		end
 	end
+	restyle(model, cfg)
+	local head = model:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		hollowFace(head, cfg)
+	end
 	model:SetAttribute("Infected", true)
 	model:SetAttribute("Kind", kind)
 	model:SetAttribute("Gear", mountGear(model, cfg))
 end
 
+-- Kinds InfectedService builds from an R15 template (every kind but the dragon, which BossService builds).
+local function usesTemplate(kind: string): boolean
+	local cfg = Enemies[kind]
+	return typeof(cfg) == "table" and not cfg.Dragon
+end
+
 local function buildTemplate(kind: string)
 	local cfg = Enemies[kind]
-	if building[kind] or templates:FindFirstChild(kind) or typeof(cfg) ~= "table" then
+	if building[kind] or templates:FindFirstChild(kind) or typeof(cfg) ~= "table" or cfg.Dragon then
 		return
 	end
 	building[kind] = true
@@ -676,7 +776,9 @@ function InfectedService.buildTemplates()
 		task.spawn(buildTemplate, kind)
 	end
 	for _, kind in Enemies.BossOrder do
-		task.spawn(buildTemplate, kind)
+		if usesTemplate(kind) then
+			task.spawn(buildTemplate, kind)
+		end
 	end
 end
 
@@ -691,7 +793,7 @@ function InfectedService.waitForTemplates(timeout: number?): boolean
 			end
 		end
 		for _, kind in Enemies.BossOrder do
-			if not templates:FindFirstChild(kind) then
+			if usesTemplate(kind) and not templates:FindFirstChild(kind) then
 				ready = false
 			end
 		end
@@ -861,6 +963,7 @@ local function register(model: Model, kind: string, cfg: any, opts: { [string]: 
 		OnDamage = opts.OnDamage,
 		OnDeath = opts.OnDeath,
 		OnRemoved = opts.OnRemoved,
+		OnCorpse = opts.OnCorpse, -- replaces the usual topple-and-fade (the dragon falls and lies)
 	}
 	if humanoid then
 		humanoid.MaxHealth = health
@@ -2076,6 +2179,12 @@ local function die(entry: Entry, info: { [string]: any }?)
 		task.delay(0.05, function()
 			entry.Model:Destroy()
 		end)
+	elseif entry.OnCorpse then
+		local ok, err = pcall(entry.OnCorpse, entry)
+		if not ok then
+			warn("[InfectedService] OnCorpse: " .. tostring(err))
+			corpse(entry)
+		end
 	elseif entry.Brain ~= "Pustule" then
 		corpse(entry)
 	end
@@ -3142,6 +3251,9 @@ function InfectedService.init(context: any)
 	end
 	initialized = true
 	InfectedService.buildTemplates()
+	if HollowAssets and HollowAssets.ensureAll then
+		HollowAssets.ensureAll() -- Inf_Shambler, Inf_Runner, Boss_Dragon once they are uploaded
+	end
 	local spawnerClock = 0
 	RunService.Heartbeat:Connect(function(dt)
 		local t = now()
@@ -3261,7 +3373,7 @@ function InfectedService.setTrickle(perMinute: number)
 end
 
 function InfectedService.spawn(kind: string, position: Vector3): Model?
-	if not Enemies.isKind(kind) or typeof(position) ~= "Vector3" then
+	if not Enemies.isKind(kind) or typeof(position) ~= "Vector3" or not usesTemplate(kind) then
 		return nil
 	end
 	if kind == "Stalker" then

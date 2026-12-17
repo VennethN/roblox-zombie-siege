@@ -19,6 +19,10 @@ ClientState.Scope = false -- the equipped weapon has a scope (it aims in first p
 ClientState.ThirdPerson = false -- the camera is behind you (no arms or weapon in front of it)
 ClientState.FreeMouse = false -- third person with shift lock off: you aim with the mouse cursor
 ClientState.AimPitch = 0 -- your camera's pitch (radians), for your own character's upper body
+ClientState.Draw = 0 -- the bow's draw, 0-1 (the HUD's draw meter)
+ClientState.Charge = 0 -- the staff's heavy bolt charging, 0-1
+ClientState.Mana = nil :: number? -- the staff's mana as this client predicts it (nil without a staff)
+ClientState.ManaMax = nil :: number?
 -- Fires { Kill: boolean, Headshot: boolean } when one of your hits lands (the HUD shows a hit marker).
 ClientState.HitMarker = Instance.new("BindableEvent")
 ClientState.Changed = Instance.new("BindableEvent")

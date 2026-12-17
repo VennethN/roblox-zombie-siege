@@ -4,7 +4,7 @@
     python3 audio/build_lmms.py              # write the projects, render, pack, check (a few minutes)
     python3 audio/build_lmms.py --projects   # only (re)write audio/lmms/projects/*.mmp
 
-1. The Python descriptions in audio/lmms/ (music.py, ambience.py, weapons.py, world.py) write one LMMS
+1. The Python descriptions in audio/lmms/ (music.py, ambience.py, weapons.py, world.py, fantasy.py) write one LMMS
    project per cue family to audio/lmms/projects/ (plain .mmp XML: open them in LMMS to listen or tweak).
 2. LMMS renders each project headless (audio/lmms/render.py; renders are cached by project content in
    audio/.cache/, so an unchanged project is not rendered again).
@@ -45,7 +45,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 
-from lmms import ambience, music, weapons, world  # noqa: E402
+from lmms import ambience, fantasy, music, weapons, world  # noqa: E402
 from lmms.mmp import Project  # noqa: E402
 from lmms.render import CACHE, SR, lmms_version, read, render  # noqa: E402
 from lmms.sheet import Cue  # noqa: E402
@@ -101,7 +101,7 @@ class Job:
 
 def collect() -> list[Job]:
     jobs: list[Job] = []
-    for module in (music, ambience, weapons, world):
+    for module in (music, ambience, weapons, world, fantasy):
         for project, cues in module.build():
             cycles = max([c.cycles for c in cues if c.loop] + [1])
             jobs.append(Job(project.name, project, cues, cycles))

@@ -113,7 +113,7 @@ local function buildHeroMenu()
 	-- Active: the menu takes the clicks that land on it, so none fall through to the lobby buttons behind
 	-- it (QUICK DEPLOY sits under it).
 	heroMenu = UIKit.frame(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(2, 8, 12), BackgroundTransparency = 0.25, Visible = false, ZIndex = 5, Active = true })
-	UIKit.label(heroMenu, "CHOOSE YOUR CLASS", {
+	UIKit.label(heroMenu, "CHOOSE YOUR HERO", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 34),
 		Size = UDim2.fromOffset(800, 44),
@@ -127,7 +127,7 @@ local function buildHeroMenu()
 		BackgroundColor3 = UIKit.Colors.Accent,
 		BackgroundTransparency = 0.2,
 	})
-	UIKit.label(heroMenu, "Your class comes with you into the run. Levels unlock a second primary and more upgrade capacity.", {
+	UIKit.label(heroMenu, "Your hero comes with you into the run. Levels unlock a second weapon and more power card capacity.", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 88),
 		Size = UDim2.fromOffset(700, 22),
@@ -277,7 +277,7 @@ local function buildDeployCard()
 		Position = UDim2.new(0.5, 0, 1, -18),
 		Size = UDim2.fromOffset(440, 156),
 	}, UIKit.Colors.Good)
-	quickButton = UIKit.button(deployCard, "QUICK DEPLOY", {
+	quickButton = UIKit.button(deployCard, "SET OUT", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 12),
 		Size = UDim2.new(1, -28, 0, 58),
@@ -319,7 +319,7 @@ end
 
 local function updateDeployCard(folder: Instance?)
 	if not folder then
-		quickButton.Text = "QUICK DEPLOY"
+		quickButton.Text = "SET OUT"
 		quickButton.Active = true
 		quickButton.AutoButtonColor = true
 		quickButton.BackgroundTransparency = 0
@@ -335,7 +335,7 @@ local function updateDeployCard(folder: Instance?)
 	preferenceRow.Visible = false
 	deployCard.Size = UDim2.fromOffset(440, 104)
 	local ready = isHost and status ~= "Deploying"
-	quickButton.Text = if status == "Deploying" then "DEPLOYING…" elseif isHost then "DEPLOY NOW" else "WAITING FOR THE SQUAD"
+	quickButton.Text = if status == "Deploying" then "SETTING OUT…" elseif isHost then "SET OUT NOW" else "WAITING FOR THE SQUAD"
 	quickButton.Active = ready
 	quickButton.AutoButtonColor = ready
 	quickButton.BackgroundTransparency = if ready then 0 else 0.5
@@ -366,7 +366,7 @@ local function updateSquad()
 		squadStatus.Text = if isHost then "Press Start when you're ready" else "Waiting for the host to start"
 		squadStatus.TextColor3 = UIKit.Colors.Muted
 	elseif endsAt > 0 then
-		squadStatus.Text = "Deploying in " .. Util.formatTime(endsAt - ClientState.serverNow())
+		squadStatus.Text = "Setting out in " .. Util.formatTime(endsAt - ClientState.serverNow())
 		squadStatus.TextColor3 = UIKit.Colors.Good
 	else
 		squadStatus.Text = ""
@@ -427,13 +427,13 @@ function LobbyUI.init()
 		Position = UDim2.new(0.5, 0, 0, 12),
 		Size = UDim2.fromOffset(620, 58),
 	})
-	UIKit.label(header, "ZOMBIE SIEGE  ·  THE SAFEHOUSE", {
+	UIKit.label(header, "ZOMBIE SIEGE  ·  THE KILN WAYSTATION", {
 		Position = UDim2.fromOffset(0, 6),
 		Size = UDim2.new(1, 0, 0, 24),
 		TextSize = 16,
 		Font = UIKit.Fonts.Title,
 	})
-	UIKit.label(header, "1 · Pick a class (H)     2 · QUICK DEPLOY     — or step onto a squad pad with friends.", {
+	UIKit.label(header, "1 · Choose a hero (H)     2 · SET OUT     — or step onto a squad pad with friends.", {
 		Position = UDim2.fromOffset(0, 32),
 		Size = UDim2.new(1, 0, 0, 18),
 		TextSize = 13,
@@ -449,7 +449,7 @@ function LobbyUI.init()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextStrokeTransparency = 0.5,
 	})
-	heroButton = UIKit.button(gui, "CLASSES (H)", {
+	heroButton = UIKit.button(gui, "HEROES (H)", {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -16, 0, 16),
 		Size = UDim2.fromOffset(140, 34),
@@ -503,7 +503,7 @@ function LobbyUI.init()
 	-- The class menu stays closed until asked for (H or CLASSES); arriving shows the safehouse and a hint.
 	task.delay(1.5, function()
 		if not heroMenu.Visible then
-			showBanner("Press H to choose your class, then QUICK DEPLOY or step onto a squad pad", UIKit.Colors.Text, 6)
+			showBanner("Press H to choose your hero, then SET OUT or step onto a squad pad", UIKit.Colors.Text, 6)
 		end
 	end)
 
@@ -518,7 +518,7 @@ function LobbyUI.init()
 		local class = Classes.get(classId)
 		cards.setSelected(if class then classId else nil)
 		cards.refresh()
-		heroLabel.Text = if class then string.format("CLASS: %s  ·  LEVEL %d", string.upper(class.Name), LocalPlayer:GetAttribute("ClassLevel_" .. classId) or 1) else "CLASS: NONE"
+		heroLabel.Text = if class then string.format("HERO: %s  ·  LEVEL %d", string.upper(class.Name), LocalPlayer:GetAttribute("ClassLevel_" .. classId) or 1) else "HERO: NONE"
 		heroLabel.TextColor3 = if class then class.Color else UIKit.Colors.Muted
 		heroButton.Visible = not heroMenu.Visible
 		updateSquad()

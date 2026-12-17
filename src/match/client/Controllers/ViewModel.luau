@@ -1,11 +1,20 @@
--- The first-person view model: your gun (cloned from ReplicatedStorage.Assets) and your arms (copies of
--- your character's own R15 upper arms, lower arms and hands, wearing your shirt and the class kit's
--- sleeves), drawn in front of the camera every frame. Aiming lines the gun's own Sight marker up with the
--- centre of the screen; the palms reach the Grip and Support markers with two-bone IK (the hand runs on
+-- The first-person view model: your weapon (cloned from ReplicatedStorage.Assets) and your arms (copies of
+-- your character's own R15 upper arms, lower arms and hands, wearing your shirt and the hero kit's
+-- sleeves), drawn in front of the camera every frame. Aiming lines the weapon's own Sight marker up with
+-- the centre of the screen; the palms reach the Grip and Support markers with two-bone IK (the hand runs on
 -- straight from the forearm, and a shoulder reaches forward rather than overstretch the arm). Everything
--- moves procedurally: mouse sway, walk bob, the sprint pose, recoil springs, equip, reloads (magazine,
--- shell by shell, bolt, belt box), melee swings, blocking, medical items and throws, and the gun's moving
--- parts (slide, bolt, pump, magazine, cover). In third person only the flashlight is used (from your head).
+-- moves procedurally: mouse sway, walk bob, the sprint pose, recoil springs, equip, reloads, melee swings,
+-- blocking, medical items and throws, and the weapon's moving parts.
+--
+-- The heroes' weapons (docs/FANTASY.md) have poses of their own: the buster sword rests on the right
+-- shoulder in both hands (Grip and Support) and sweeps wide or comes down overhead; the longbow sits in the
+-- LEFT hand at its grip while the right hand draws the string (the String part gives way to two strands
+-- pulled to the nock) with an arrow nocked, coming up to the eye as it is drawn; the rune staff is held in
+-- both hands, its crystal brightening as a heavy bolt charges; the arming sword is in the right hand and the
+-- kite shield on the left forearm, raised in front while blocking and thrust out for the bash; the twin
+-- flintlocks are one per hand, fired hand over hand; the hand crossbow is in the right hand with the left
+-- under its fore-stock, its string snapping forward when it shoots and spanned again on the reload. In
+-- third person only the flashlight is used (from your head).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Debris = game:GetService("Debris")
@@ -45,6 +54,10 @@ local DEFAULT_HIP: { [string]: Vector3 } = {
 	Knife = Vector3.new(0.7, -0.75, -1.25),
 	Blade = Vector3.new(0.7, -0.78, -1.2),
 	Axe = Vector3.new(0.55, -1.05, -1.05),
+	Sword = Vector3.new(0.68, -0.8, -1.2),
+	Mace = Vector3.new(0.68, -0.8, -1.2),
+	Crossbow = Vector3.new(0.4, -0.56, -1.5),
+	Twin = Vector3.new(0.42, -0.58, -1.5),
 }
 local DEFAULT_RELIEF: { [string]: number } = {
 	Pistol = 1.55,
@@ -54,10 +67,51 @@ local DEFAULT_RELIEF: { [string]: number } = {
 	Bolt = 0.45,
 	DMR = 0.45,
 	LMG = 1.3,
+	Crossbow = 1.45,
+	Twin = 1.6,
+	Bow = 0.45,
 }
 
 type Motor = { Motor: Motor6D, Base: CFrame, Rot: CFrame }
 type Action = { Kind: string, Start: number, Duration: number, Data: { [string]: any } }
+
+-- Pose helpers for the heroes' weapons: a weapon frame in camera space whose forward is `forward` and whose
+-- up is `up` (orthogonalised), at `position`.
+local function pose(position: Vector3, forward: Vector3, up: Vector3): CFrame
+	return CFrame.new(position) * CFrame.lookAt(Vector3.zero, forward, up).Rotation
+end
+
+-- The buster sword: resting on the right shoulder, the light swings sweeping wide (right to left, then
+-- back), the overhead heavy, and a guard across the body.
+local GS_IDLE = pose(Vector3.new(0.6, -0.78, -0.95), Vector3.new(0.15, 0.8, 0.55), Vector3.new(-0.1, -0.55, 0.8))
+local GS_SPRINT = pose(Vector3.new(0.55, -0.95, -0.8), Vector3.new(0.25, 0.75, 0.6), Vector3.new(-0.1, -0.6, 0.8))
+local GS_GUARD = pose(Vector3.new(0.2, -0.38, -1.2), Vector3.new(-1, 0.25, -0.1), Vector3.new(0, 0, 1))
+local GS_LIGHT = {
+	{ pose(Vector3.new(0.85, -0.5, -0.75), Vector3.new(0.9, 0.3, 0.3), Vector3.new(0, 0.1, 1)),
+		pose(Vector3.new(0.2, -0.5, -1.3), Vector3.new(0.15, 0.1, -1), Vector3.new(1, 0, 0.15)),
+		pose(Vector3.new(-0.45, -0.6, -1.0), Vector3.new(-0.95, -0.05, -0.2), Vector3.new(0.2, 0, -1)) },
+	{ pose(Vector3.new(-0.5, -0.45, -0.8), Vector3.new(-0.9, 0.3, 0.3), Vector3.new(0, 0.1, 1)),
+		pose(Vector3.new(0.1, -0.5, -1.3), Vector3.new(-0.15, 0.1, -1), Vector3.new(-1, 0, 0.15)),
+		pose(Vector3.new(0.8, -0.6, -0.95), Vector3.new(0.95, -0.05, -0.2), Vector3.new(-0.2, 0, -1)) },
+}
+local GS_HEAVY = {
+	pose(Vector3.new(0.25, 0.05, -0.55), Vector3.new(0.05, 0.65, 0.75), Vector3.new(0, -0.75, 0.65)),
+	pose(Vector3.new(0.15, -0.35, -1.25), Vector3.new(0, -0.34, -0.94), Vector3.new(0, 0.94, -0.34)),
+	pose(Vector3.new(0.15, -0.75, -1.1), Vector3.new(0, -0.87, -0.5), Vector3.new(0, 0.5, -0.87)),
+}
+-- The kite shield on the left forearm: carried low at the left, raised in front, thrust out.
+local SHIELD_LOW = pose(Vector3.new(-0.45, -1.4, -1.35), Vector3.new(0.85, 0.2, -0.45), Vector3.new(0, 1, 0))
+local SHIELD_UP = pose(Vector3.new(-0.05, -1.15, -1.45), Vector3.new(1, 0.12, 0.2), Vector3.new(0, 1, 0))
+local SHIELD_BASH = pose(Vector3.new(0.0, -1.05, -2.1), Vector3.new(1, 0.12, 0.1), Vector3.new(0, 1, 0))
+-- The longbow in the left hand, canted a little, and the rune staff in both hands.
+local BOW_HIP = pose(Vector3.new(-0.32, -0.5, -2.0), Vector3.new(0.08, 0.06, -1), Vector3.new(-0.22, 1, 0))
+local BOW_NOCK_HAND = Vector3.new(0.55, -1.0, -0.7) -- where the right hand fetches the next arrow
+local STAFF_HIP = pose(Vector3.new(0.45, -0.95, -1.1), Vector3.new(-0.25, 0.75, -0.6), Vector3.new(0, 0, 1))
+local STAFF_FOCUS = pose(Vector3.new(0.22, -0.85, -1.3), Vector3.new(-0.1, 0.8, -0.58), Vector3.new(0, 0, 1))
+-- The second flintlock of the pair, mirrored at the left.
+local TWIN_LEFT_HIP = Vector3.new(-0.42, -0.58, -1.5)
+local TWIN_LEFT_ADS = Vector3.new(-0.2, -0.44, -1.42)
+local TWIN_RIGHT_ADS = Vector3.new(0.2, -0.44, -1.42)
 
 local container: Model? = nil
 local gun: Model? = nil
@@ -70,6 +124,29 @@ local muzzle: Attachment? = nil
 local eject: Attachment? = nil
 local motors: { [string]: Motor } = {}
 local hiddenParts: { [BasePart]: number } = {}
+-- A second model in the left hand (the kite shield, the left flintlock), with its own moving parts.
+local offGun: Model? = nil
+local offMain: BasePart? = nil
+local offMainOffset = CFrame.identity
+local offMuzzle: Attachment? = nil
+local offMotors: { [string]: Motor } = {}
+-- The bow: the arrow on the string, the string's two strands while drawn, the String part they replace,
+-- the string's ends and the nock at brace (template space).
+local arrowModel: Model? = nil
+local arrowMain: BasePart? = nil
+local arrowOffset = CFrame.identity
+local strands: { Part } = {}
+local stringPart: BasePart? = nil
+local stringEnds: { Vector3 } = {}
+local braceNock = Vector3.zero
+local glowLight: PointLight? = nil
+-- Driven by WeaponController each frame.
+local drawShare = 0 -- the bow's draw, 0-1
+local nocked = true -- an arrow is on the string
+local chargeShare = 0 -- the staff's heavy bolt charging, 0-1
+local nextHand = "Right" -- the pistol of the pair that fires next
+local rounds = 1 -- rounds loaded (the crossbow's bolt, the flintlocks' charges)
+local kickLeft = Spring.new(Vector3.zero, 220, 0.6)
 -- First-person arms (see Shared.UI.ViewArms): per side the upper arm, lower arm and hand.
 local segments: { [string]: ViewArms.Segment } = {}
 local itemModel: Model? = nil
@@ -121,6 +198,32 @@ local function rotDeg(v: Vector3): CFrame
 	return CFrame.Angles(math.rad(v.X), math.rad(v.Y), math.rad(v.Z))
 end
 
+-- Piecewise poses: { {time 0-1, CFrame}, ... } → eased pose at t.
+local function keyedPose(keys: { any }, t: number): CFrame
+	if t <= keys[1][1] then
+		return keys[1][2]
+	end
+	for i = 1, #keys - 1 do
+		local a, b = keys[i], keys[i + 1]
+		if t <= b[1] then
+			local u = ease((t - a[1]) / math.max(1e-3, b[1] - a[1]))
+			return (a[2] :: CFrame):Lerp(b[2], u)
+		end
+	end
+	return keys[#keys][2]
+end
+
+local function setModelHidden(model: Model?, hidden: boolean)
+	if model then
+		local value = if hidden then 1 else 0
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = value
+			end
+		end
+	end
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Building
 
@@ -151,9 +254,66 @@ local function clearGun()
 	if gun then
 		gun:Destroy()
 	end
+	if offGun then
+		offGun:Destroy()
+	end
+	if arrowModel then
+		arrowModel:Destroy()
+	end
+	for _, strand in strands do
+		strand:Destroy()
+	end
 	gun, main, muzzle, eject, supportInGun = nil, nil, nil, nil, nil
+	offGun, offMain, offMuzzle, arrowModel, arrowMain, stringPart, glowLight = nil, nil, nil, nil, nil, nil, nil
 	motors = {}
+	offMotors = {}
 	hiddenParts = {}
+	strands = {}
+	stringEnds = {}
+	drawShare, chargeShare = 0, 0
+	nextHand = "Right"
+end
+
+-- Clones a weapon template into the view model: its main part (anchored, moved every frame), the offset of
+-- that part from the grip, its point markers and its moving parts' motors.
+local function cloneWeapon(name: string): (Model?, BasePart?, CFrame, { [string]: Attachment }, { [string]: Motor })
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local template = assets and assets:FindFirstChild(name)
+	if not template then
+		return nil, nil, CFrame.identity, {}, {}
+	end
+	local model = (template :: Model):Clone()
+	local primary = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart")
+	if not primary then
+		model:Destroy()
+		return nil, nil, CFrame.identity, {}, {}
+	end
+	local markers: { [string]: Attachment } = {}
+	local found: { [string]: Motor } = {}
+	for _, inst in model:GetDescendants() do
+		if inst:IsA("BasePart") then
+			inst.CanCollide = false
+			inst.CanQuery = false
+			inst.CanTouch = false
+			inst.CastShadow = false
+			inst.Massless = true
+			inst.Anchored = inst == primary
+		elseif inst:IsA("Attachment") then
+			markers[inst.Name] = inst
+		elseif inst:IsA("Motor6D") then
+			found[inst.Name] = { Motor = inst, Base = inst.C0, Rot = inst.C0 - inst.C0.Position }
+		end
+	end
+	return model, primary, primary.CFrame, markers, found
+end
+
+-- The template-space end points of a straight part along the template's up axis (a bow's string).
+local function endsAlongUp(part: BasePart): { Vector3 }
+	local axis = Vector3.new(0, 0, -1)
+	local cf = part.CFrame
+	local extent = math.abs(cf.RightVector:Dot(axis)) * part.Size.X / 2 + math.abs(cf.UpVector:Dot(axis)) * part.Size.Y / 2 + math.abs(cf.LookVector:Dot(axis)) * part.Size.Z / 2
+	extent = math.max(0.5, extent - 0.06)
+	return { cf.Position + axis * extent, cf.Position - axis * extent }
 end
 
 -- Shows `weaponId` in your hands (nil for empty hands).
@@ -208,7 +368,82 @@ function ViewModel.setWeapon(weaponId: string?)
 	main = primary
 	model.Parent = container
 	gun = model
+	-- The left hand's model: the kite shield, the second flintlock.
+	if weapon.OffHand then
+		local off, offPrimary, offset, markers, offFound = cloneWeapon(weapon.OffHand)
+		if off and offPrimary then
+			off.Name = "OffHand"
+			off.Parent = container
+			offGun, offMain, offMainOffset, offMotors = off, offPrimary, offset, offFound
+			offMuzzle = markers.Muzzle
+		end
+	end
+	-- The bow: the arrow on the string, the string strands, the String part they replace while drawn.
+	if weapon.Kind == "Bow" then
+		local string = motors.String and motors.String.Motor.Part1
+		if string and string:IsA("BasePart") then
+			stringPart = string
+			stringEnds = endsAlongUp(string)
+		end
+		braceNock = supportInGun or Vector3.new(0, 0.5, -0.33)
+		if weapon.Arrow then
+			local arrow, arrowPrimary, offset = cloneWeapon(weapon.Arrow)
+			if arrow and arrowPrimary then
+				arrow.Name = "Arrow"
+				arrow.Parent = container
+				arrowModel, arrowMain, arrowOffset = arrow, arrowPrimary, offset
+			end
+		end
+		for i = 1, 2 do
+			local strand = Instance.new("Part")
+			strand.Name = "Strand"
+			strand.Anchored = true
+			strand.CanCollide = false
+			strand.CanQuery = false
+			strand.CanTouch = false
+			strand.CastShadow = false
+			strand.Material = Enum.Material.Fabric
+			strand.Color = if stringPart then stringPart.Color else Color3.fromRGB(214, 204, 174)
+			strand.Size = Vector3.new(0.025, 0.025, 1)
+			strand.Transparency = 1
+			strand.Parent = container
+			strands[i] = strand
+		end
+	end
+	-- The staff's crystal brightens as a heavy bolt charges.
+	if weapon.Kind == "Staff" then
+		local glow = model:FindFirstChild("Glow", true)
+		if glow and glow:IsA("BasePart") then
+			local light = Instance.new("PointLight")
+			light.Color = glow.Color
+			light.Range = 8
+			light.Brightness = 0.6
+			light.Shadows = false
+			light.Parent = glow
+			glowLight = light
+		end
+	end
 	ViewModel.updateMagVisibility()
+end
+
+-- Hero weapon state, from WeaponController each frame: the bow's draw (0-1) and whether an arrow is on the
+-- string; the staff's charge (0-1); which pistol of a pair fires next; whether a single-shot weapon is
+-- loaded.
+function ViewModel.setDraw(share: number, arrowOn: boolean)
+	drawShare = math.clamp(share, 0, 1)
+	nocked = arrowOn
+end
+
+function ViewModel.setCharge(share: number)
+	chargeShare = math.clamp(share, 0, 1)
+end
+
+function ViewModel.setNextHand(hand: string)
+	nextHand = if hand == "Left" then "Left" else "Right"
+end
+
+function ViewModel.setRounds(count: number)
+	rounds = count
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -217,21 +452,33 @@ end
 function ViewModel.fire(recoil: any, adsScale: number)
 	local r = recoil or { Up = 1, Side = 0.3, Kick = 0.1, Roll = 1 }
 	local s = adsScale
-	kickPos:impulse(Vector3.new(0, 0, (r.Kick or 0.1) * 60 * s))
-	kickRot:impulse(Vector3.new(math.rad(r.Up or 1) * 26 * s, math.rad((math.random() - 0.5) * 2 * (r.Side or 0.3)) * 22, math.rad((math.random() - 0.5) * 2 * (r.Roll or 1)) * 18))
+	local left = weapon ~= nil and weapon.Type == "Twin" and nextHand == "Left"
+	if left then
+		-- The left pistol of the pair kicks on its own.
+		kickLeft:impulse(Vector3.new(0, math.rad(r.Up or 1) * 1.2 * s, (r.Kick or 0.1) * 60 * s))
+	else
+		kickPos:impulse(Vector3.new(0, 0, (r.Kick or 0.1) * 60 * s))
+		kickRot:impulse(Vector3.new(math.rad(r.Up or 1) * 26 * s, math.rad((math.random() - 0.5) * 2 * (r.Side or 0.3)) * 22, math.rad((math.random() - 0.5) * 2 * (r.Roll or 1)) * 18))
+	end
 	fireAnim = os.clock()
 	if weapon and weapon.Cycle then
 		cycleUntil = os.clock() + weapon.Cycle
 	end
-	-- Muzzle flash (at your character's own weapon in third person)
+	-- Muzzle flash (at your character's own weapon in third person): powder flashes warm, a staff's
+	-- crystal flares cyan, a string or a crossbow's prod doesn't flash at all.
 	local flashAt = ViewModel.muzzlePosition()
+	local projectile = weapon and weapon.Projectile
+	local arcane = projectile == "Arcane"
+	if projectile == "Arrow" or projectile == "Bolt" then
+		flashAt = nil
+	end
 	if flashAt and container then
 		local flash = Instance.new("Part")
 		flash.Name = "Flash"
 		flash.Shape = Enum.PartType.Ball
 		flash.Size = Vector3.new(0.35, 0.35, 0.35)
 		flash.Material = Enum.Material.Neon
-		flash.Color = Color3.fromRGB(255, 200, 120)
+		flash.Color = if arcane then Color3.fromRGB(120, 214, 255) else Color3.fromRGB(255, 200, 120)
 		flash.Anchored = true
 		flash.CanCollide = false
 		flash.CanQuery = false
@@ -239,15 +486,15 @@ function ViewModel.fire(recoil: any, adsScale: number)
 		flash.Transparency = 0.15
 		flash.CFrame = CFrame.new(flashAt)
 		local light = Instance.new("PointLight")
-		light.Color = Color3.fromRGB(255, 190, 120)
+		light.Color = if arcane then Color3.fromRGB(120, 214, 255) else Color3.fromRGB(255, 190, 120)
 		light.Range = 14
-		light.Brightness = 4
+		light.Brightness = if arcane then 2 else 4
 		light.Parent = flash
 		flash.Parent = container
-		Debris:AddItem(flash, 0.045)
+		Debris:AddItem(flash, if arcane then 0.08 else 0.045)
 	end
-	-- A casing flies out of the port.
-	if eject and weapon and weapon.Type ~= "Shotgun" and weapon.Type ~= "Bolt" and not ClientState.ThirdPerson then
+	-- A casing flies out of the port (lead balls, bolts and arrows leave none).
+	if eject and weapon and weapon.Type ~= "Shotgun" and weapon.Type ~= "Bolt" and not weapon.Projectile and not ClientState.ThirdPerson then
 		ViewModel.casing()
 	end
 end
@@ -304,13 +551,15 @@ end
 -- Where shots leave the weapon: the view model's muzzle, or in third person the Muzzle of the weapon your
 -- character holds (its head without one).
 function ViewModel.muzzlePosition(): Vector3?
+	local twinLeft = weapon ~= nil and weapon.Type == "Twin" and nextHand == "Left"
 	if ClientState.ThirdPerson then
 		local character = LocalPlayer.Character
 		if not character then
 			return nil
 		end
+		-- The weapon in the hand that shoots (the left pistol of a pair when it is its turn).
 		for _, child in character:GetChildren() do
-			if child:IsA("Model") and child:GetAttribute("Weapon") then
+			if child:IsA("Model") and child:GetAttribute("Weapon") and (child:GetAttribute("OffHand") == true) == twinLeft then
 				local found = child:FindFirstChild("Muzzle", true)
 				if found and found:IsA("Attachment") then
 					return found.WorldPosition
@@ -319,6 +568,9 @@ function ViewModel.muzzlePosition(): Vector3?
 		end
 		local head = character:FindFirstChild("Head")
 		return if head and head:IsA("BasePart") then head.Position else nil
+	end
+	if twinLeft and offMuzzle then
+		return offMuzzle.WorldPosition
 	end
 	return muzzle and muzzle.WorldPosition
 end
@@ -356,6 +608,19 @@ local function resetMotors()
 	for _, m in motors do
 		m.Motor.C0 = m.Base
 	end
+	for _, m in offMotors do
+		m.Motor.C0 = m.Base
+	end
+end
+
+-- The same for the left hand's model.
+local function moveOffMotor(name: string, offset: Vector3, rotation: CFrame?)
+	local m = offMotors[name]
+	if not m then
+		return
+	end
+	local localOffset = offMainOffset.Rotation:VectorToObjectSpace(offset)
+	m.Motor.C0 = (m.Base + localOffset) * (rotation or CFrame.identity)
 end
 
 local function makeItem(kind: string): Model
@@ -481,6 +746,11 @@ function ViewModel.update(dt: number, camera: CFrame, third: boolean?)
 	local t = os.clock()
 	if third then
 		setGunHidden(true)
+		setModelHidden(offGun, true)
+		setModelHidden(arrowModel, true)
+		for _, strand in strands do
+			strand.Transparency = 1
+		end
 		setArmsVisible(false)
 		if itemModel then
 			for _, part in itemModel:GetDescendants() do
@@ -543,31 +813,95 @@ function ViewModel.update(dt: number, camera: CFrame, third: boolean?)
 	local adsPos = Vector3.new(0, 0, -relief) - sightCam
 	local pos = if isMelee then hip else hip:Lerp(adsPos, adsA)
 	local rot = if isMelee then hipRot else hipRot:Lerp(CFrame.identity, adsA)
+	-- The heroes' weapons pose by whole frames (see the constants at the top).
+	local framed = false -- sprint and guard are part of the frame
+	local twinLeft: CFrame? = nil -- the left pistol of a pair (camera space)
+	local shieldPose: CFrame? = nil -- the kite shield's grip frame (camera space)
+	if wtype == "Greatsword" then
+		local base = GS_IDLE:Lerp(GS_SPRINT, sprint):Lerp(GS_GUARD, block)
+		pos, rot = base.Position, base.Rotation
+		framed = true
+	elseif wtype == "Bow" then
+		-- Drawing brings the bow up to the eye: the arrow on the sight line, just under the crosshair.
+		local aim = CFrame.new(adsPos + Vector3.new(0, -0.06, 0)) * CFrame.lookAt(Vector3.zero, Vector3.new(0, 0, -1), Vector3.new(-0.08, 1, 0)).Rotation
+		local raise = math.max(adsA, ease(drawShare) * 0.92)
+		local base = BOW_HIP:Lerp(aim, raise)
+		pos, rot = base.Position, base.Rotation
+	elseif wtype == "Staff" then
+		local base = STAFF_HIP:Lerp(STAFF_FOCUS, adsA)
+		pos = base.Position + Vector3.new(0.02, -0.06, 0.2) * ease(chargeShare)
+		rot = base.Rotation * rotDeg(Vector3.new(-8 * chargeShare, 0, 0))
+	elseif wtype == "Twin" then
+		pos = hip:Lerp(TWIN_RIGHT_ADS, adsA)
+		twinLeft = CFrame.new(TWIN_LEFT_HIP:Lerp(TWIN_LEFT_ADS, adsA)) * rotDeg(Vector3.new(0, -2.5, 2)):Lerp(CFrame.identity, adsA)
+	end
+	if weapon and weapon.Shield then
+		shieldPose = SHIELD_LOW:Lerp(SHIELD_UP, ease(block))
+	end
 	-- Sprint: muzzle down and across
-	if sprint > 0.001 then
-		local sprintPos = if isMelee then Vector3.new(0.05, -0.1, 0.15) elseif wtype == "Pistol" then Vector3.new(-0.1, -0.25, 0.25) else Vector3.new(-0.2, -0.12, 0.25)
-		local sprintRot = if isMelee then Vector3.new(-25, 10, 10) elseif wtype == "Pistol" then Vector3.new(-45, 10, 0) else Vector3.new(-18, 40, 18)
+	if sprint > 0.001 and not framed then
+		local sprintPos = if isMelee then Vector3.new(0.05, -0.1, 0.15) elseif wtype == "Pistol" or wtype == "Twin" or wtype == "Crossbow" then Vector3.new(-0.1, -0.25, 0.25) elseif wtype == "Bow" or wtype == "Staff" then Vector3.new(0.05, -0.3, 0.25) else Vector3.new(-0.2, -0.12, 0.25)
+		local sprintRot = if isMelee then Vector3.new(-25, 10, 10) elseif wtype == "Pistol" or wtype == "Twin" or wtype == "Crossbow" then Vector3.new(-45, 10, 0) elseif wtype == "Bow" or wtype == "Staff" then Vector3.new(-15, 10, 8) else Vector3.new(-18, 40, 18)
 		pos += sprintPos * sprint
 		rot = rot * rotDeg(sprintRot * sprint)
+		if twinLeft then
+			twinLeft = CFrame.new(Vector3.new(0.1, -0.25, 0.25) * sprint) * twinLeft * rotDeg(Vector3.new(-45, -10, 0) * sprint)
+		end
 	end
-	-- Block: weapon across the face
-	if block > 0.001 then
-		pos += Vector3.new(-0.35, 0.35, 0.25) * block
-		rot = rot * rotDeg(Vector3.new(10, 20, -70) * block)
+	-- Block: weapon across the face (with a shield up, the sword drops back out of its way)
+	if block > 0.001 and not framed then
+		if shieldPose then
+			pos += Vector3.new(0.15, -0.3, 0.3) * block
+			rot = rot * rotDeg(Vector3.new(-25, 0, 10) * block)
+		else
+			pos += Vector3.new(-0.35, 0.35, 0.25) * block
+			rot = rot * rotDeg(Vector3.new(10, 20, -70) * block)
+		end
 	end
 	-- Downed: low and canted
 	if downed then
 		pos += Vector3.new(0.05, -0.2, 0.1)
 		rot = rot * rotDeg(Vector3.new(-5, 0, -25))
+		if twinLeft then
+			twinLeft = CFrame.new(-0.05, -0.2, 0.1) * twinLeft * rotDeg(Vector3.new(-5, 0, 25))
+		end
 	end
 	-- Equip: rise from below
 	pos += Vector3.new(0, -0.9 * (1 - equip), 0.2 * (1 - equip))
 	rot = rot * rotDeg(Vector3.new(-55 * (1 - equip), 0, 15 * (1 - equip)))
+	local equipDrop = CFrame.new(0, -0.9 * (1 - equip), 0.2 * (1 - equip))
+	if twinLeft then
+		twinLeft = equipDrop * twinLeft * rotDeg(Vector3.new(-55 * (1 - equip), 0, -15 * (1 - equip)))
+	end
+	if shieldPose then
+		shieldPose = equipDrop * shieldPose
+	end
+	local fetchBlend = 0 -- the bow's right hand: 0 on the string, 1 at the quiver fetching an arrow
+	local arrowShown = nocked
 	-- Actions
 	local leftOverride: CFrame? = nil
 	local rightHidden = false
 	local gunHidden = false
 	resetMotors()
+	-- Loaded or not: a spent crossbow has its string forward and no bolt; a fired flintlock its hammer down
+	-- (the pair: the right pistol fires first).
+	if weapon and weapon.Type == "Crossbow" and rounds <= 0 then
+		moveMotor("String", Vector3.new(0, -0.5, 0))
+		setPartTransparency("Bolt", 1)
+	elseif weapon and weapon.Type == "Crossbow" then
+		setPartTransparency("Bolt", 0)
+	end
+	local hammerDown = CFrame.Angles(math.rad(-45), 0, 0)
+	if motors.Hammer and weapon and weapon.Type == "Pistol" and rounds <= 0 then
+		moveMotor("Hammer", Vector3.zero, hammerDown)
+	elseif weapon and weapon.Type == "Twin" then
+		if rounds < 2 then
+			moveMotor("Hammer", Vector3.zero, hammerDown)
+		end
+		if rounds < 1 then
+			moveOffMotor("Hammer", Vector3.zero, hammerDown)
+		end
+	end
 	-- Moving parts after shots
 	local sinceShot = t - fireAnim
 	if motors.Slide then
@@ -689,6 +1023,35 @@ function ViewModel.update(dt: number, camera: CFrame, third: boolean?)
 					local phase = ((u - 0.2) / 0.58 * 5) % 1
 					leftOverride = main.CFrame * CFrame.new(0.05, -0.35 - 0.1 * math.sin(phase * math.pi), -0.45)
 				end
+			elseif (kind == "MeleeLight" or kind == "MeleeLight2" or kind == "MeleeHeavy") and wtype == "Greatsword" then
+				-- The buster sword: wide sweeps from the shoulder, the overhead coming down through the middle.
+				local impact = a.Data.Impact or 0.4
+				local base = CFrame.new(pos) * rot
+				local frames = if kind == "MeleeHeavy" then GS_HEAVY elseif kind == "MeleeLight2" then GS_LIGHT[2] else GS_LIGHT[1]
+				local cf = keyedPose({
+					{ 0, base },
+					{ impact * (if kind == "MeleeHeavy" then 0.7 else 0.55), frames[1] },
+					{ impact, frames[2] },
+					{ math.min(0.92, impact + 0.22), frames[3] },
+					{ 1, base },
+				}, u)
+				pos, rot = cf.Position, cf.Rotation
+			elseif kind == "MeleeHeavy" and shieldPose then
+				-- The shield bash: the shield goes out in front and comes back; the sword stays down.
+				local impact = a.Data.Impact or 0.3
+				shieldPose = keyedPose({
+					{ 0, shieldPose :: CFrame },
+					{ impact * 0.6, SHIELD_UP },
+					{ impact, SHIELD_BASH },
+					{ math.min(0.9, impact + 0.3), SHIELD_UP },
+					{ 1, shieldPose :: CFrame },
+				}, u)
+				local p = keyed({
+					{ 0, Vector3.zero, Vector3.zero },
+					{ impact, Vector3.new(0.1, -0.2, 0.2), Vector3.new(-15, 0, 5) },
+					{ 1, Vector3.zero, Vector3.zero },
+				}, u)
+				pos += p
 			elseif kind == "MeleeLight" or kind == "MeleeLight2" then
 				local mirror = if kind == "MeleeLight2" then -1 else 1
 				local impact = a.Data.Impact or 0.4
@@ -712,6 +1075,61 @@ function ViewModel.update(dt: number, camera: CFrame, third: boolean?)
 				}, u)
 				pos += p
 				rot = rot * rotDeg(r)
+			elseif kind == "Nock" then
+				-- The right hand fetches the next arrow from the quiver and sets it on the string.
+				fetchBlend = keyed({
+					{ 0, Vector3.zero, Vector3.zero },
+					{ 0.45, Vector3.new(1, 0, 0), Vector3.zero },
+					{ 1, Vector3.zero, Vector3.zero },
+				}, u).X
+				arrowShown = nocked and u > 0.6
+				rot = rot * rotDeg(Vector3.new(0, 0, -4 * math.sin(u * math.pi)))
+			elseif kind == "StaffHeavy" or kind == "Cast" then
+				-- A thrust of the staff: the charged bolt, or a spell.
+				local p, r = keyed({
+					{ 0, Vector3.zero, Vector3.zero },
+					{ 0.25, Vector3.new(-0.05, 0.08, -0.45), Vector3.new(-12, 0, 0) },
+					{ 1, Vector3.zero, Vector3.zero },
+				}, u)
+				pos += p
+				rot = rot * rotDeg(r)
+			elseif kind == "ReloadCrossbow" then
+				-- Muzzle up, the left hand spans the string back to the nut, a bolt goes in the groove.
+				local p, r = keyed({
+					{ 0, Vector3.zero, Vector3.zero },
+					{ 0.15, Vector3.new(-0.05, 0.12, 0.15), Vector3.new(35, 0, 15) },
+					{ 0.85, Vector3.new(-0.05, 0.12, 0.15), Vector3.new(35, 0, 15) },
+					{ 1, Vector3.zero, Vector3.zero },
+				}, u)
+				pos += p
+				rot = rot * rotDeg(r)
+				local span = math.clamp((u - 0.2) / 0.35, 0, 1)
+				moveMotor("String", Vector3.new(0, -0.5 * (1 - ease(span)), 0))
+				setPartTransparency("Bolt", if u < 0.62 then 1 else 0)
+				if main and u > 0.15 and u < 0.85 then
+					local stringAt = motors.String and motors.String.Motor.Part1
+					leftOverride = if u < 0.6 and stringAt then (stringAt :: BasePart).CFrame * CFrame.new(0, 0, 0.1) else main.CFrame * CFrame.new(0.05, 0, -0.9)
+				end
+			elseif kind == "ReloadPowder" or kind == "ReloadPair" then
+				-- Muzzles up: powder, ball and the rammer, then the hammers back to full cock.
+				local p, r = keyed({
+					{ 0, Vector3.zero, Vector3.zero },
+					{ 0.15, Vector3.new(0, 0.15, 0.2), Vector3.new(50, 0, 10) },
+					{ 0.85, Vector3.new(0, 0.15, 0.2), Vector3.new(50, 0, 10) },
+					{ 1, Vector3.zero, Vector3.zero },
+				}, u)
+				pos += p
+				rot = rot * rotDeg(r)
+				if twinLeft then
+					twinLeft = CFrame.new(Vector3.new(0, 0.15, 0.2) * (p.Y / 0.15)) * twinLeft * rotDeg(Vector3.new(r.X, 0, -r.Z))
+				elseif main and u > 0.25 and u < 0.8 then
+					-- One hand rams the charge home in the lone pistol.
+					local ram = math.abs(math.sin((u - 0.25) / 0.55 * math.pi * 2))
+					leftOverride = main.CFrame * CFrame.new(0.05, -1.3 - 0.25 * ram, -0.35)
+				end
+				if u > 0.88 then
+					rounds = math.max(rounds, if weapon and weapon.Type == "Twin" then 2 else 1)
+				end
 			elseif kind == "UseItem" then
 				gunHidden = true
 				rightHidden = false
@@ -785,6 +1203,56 @@ function ViewModel.update(dt: number, camera: CFrame, third: boolean?)
 		main.CFrame = gunWorld * mainOffset
 		setGunHidden(gunHidden)
 	end
+	-- The left hand's model: the kite shield on the forearm, the left pistol of a pair (it kicks on its
+	-- own spring, and sways and bobs with the right).
+	local swayRot = CFrame.Angles(swayV.X * 0.06 + math.rad(drift.Y), swayV.Y * 0.06 + math.rad(drift.X), swayV.Z * 0.05 + math.rad(bobRoll))
+	local kl = kickLeft:step(dt)
+	local offWorld: CFrame? = nil
+	if offMain and offGun then
+		local offFinal: CFrame? = nil
+		if shieldPose then
+			offFinal = CFrame.new(bob + breath) * shieldPose
+		elseif twinLeft then
+			offFinal = CFrame.new(bob + breath + Vector3.new(0, 0, kl.Z * 0.02)) * twinLeft * CFrame.Angles(kl.Y * 0.6, 0, 0) * swayRot
+		end
+		if offFinal then
+			offWorld = camera * offFinal * GUN_ROT
+			offMain.CFrame = (offWorld :: CFrame) * offMainOffset
+		end
+		setModelHidden(offGun, gunHidden or offFinal == nil)
+	end
+	-- The bow: the nock point follows the draw, the string's two strands run to it from the limbs' tips
+	-- (the straight String part hides meanwhile), and the arrow sits on it.
+	local nockWorld: CFrame? = nil
+	if weapon and weapon.Kind == "Bow" then
+		local drawLength = math.max(0.5, sightInGun.Y - braceNock.Y)
+		local nock = braceNock + Vector3.new(0, drawLength * ease(drawShare), 0)
+		nockWorld = gunWorld * CFrame.new(nock)
+		local drawn = drawShare > 0.02 and not gunHidden and #stringEnds == 2
+		if stringPart then
+			stringPart.LocalTransparencyModifier = if drawn or gunHidden then 1 else 0
+		end
+		for i, strand in strands do
+			if drawn then
+				local from = gunWorld:PointToWorldSpace(stringEnds[i])
+				local to = (nockWorld :: CFrame).Position
+				strand.Size = Vector3.new(0.025, 0.025, math.max(0.05, (to - from).Magnitude))
+				strand.CFrame = CFrame.lookAt((from + to) / 2, to)
+				strand.Transparency = 0
+			else
+				strand.Transparency = 1
+			end
+		end
+		if arrowMain and arrowModel then
+			arrowMain.CFrame = (nockWorld :: CFrame) * arrowOffset
+			setModelHidden(arrowModel, gunHidden or not arrowShown)
+		end
+	end
+	-- The staff's crystal brightens as the heavy bolt charges.
+	if glowLight then
+		glowLight.Brightness = 0.6 + 4 * chargeShare
+		glowLight.Range = 8 + 8 * chargeShare
+	end
 	-- Arms
 	if scopedIn or (not weapon and not (a and a.Kind == "UseItem")) then
 		setArmsVisible(false)
@@ -803,7 +1271,19 @@ function ViewModel.update(dt: number, camera: CFrame, third: boolean?)
 		rightHand = camera * CFrame.new(0.5, -0.95, -1.0)
 	end
 	local leftHand: CFrame
-	if leftOverride then
+	if weapon and weapon.Kind == "Bow" and not gunHidden and nockWorld then
+		-- The bow's grip is the left hand's; the right draws the string (or fetches the next arrow).
+		leftHand = gunWorld * CFrame.new(0, 0.02, 0)
+		local fetch = camera * CFrame.new(BOW_NOCK_HAND) * rotDeg(Vector3.new(-30, 10, 0))
+		rightHand = (nockWorld :: CFrame):Lerp(fetch, ease(fetchBlend))
+	elseif wtype == "Greatsword" and not gunHidden then
+		-- Both hands on the long grip.
+		rightHand = gunWorld * CFrame.new(0, 0, 0.04)
+		leftHand = leftOverride or gunWorld * CFrame.new(supportInGun or Vector3.new(0, 0.62, 0)) * CFrame.new(0, 0, 0.04)
+	elseif offWorld and not gunHidden then
+		-- The shield's handle, or the left pistol's grip.
+		leftHand = leftOverride or (offWorld :: CFrame) * CFrame.new(if shieldPose then Vector3.zero else Vector3.new(-0.02, 0.08, 0.12))
+	elseif leftOverride then
 		leftHand = leftOverride
 	elseif supportInGun and not gunHidden then
 		leftHand = gunWorld * CFrame.new(supportInGun) * CFrame.new(0, 0, 0.12)

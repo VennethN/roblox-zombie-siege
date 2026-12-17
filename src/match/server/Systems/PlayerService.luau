@@ -22,13 +22,15 @@ local kills: { [Player]: number } = {}
 PlayerService.Spawned = Instance.new("BindableEvent") -- (player, character)
 
 function PlayerService.classOf(player: Player): string
-	return chosen[player] or player:GetAttribute("Class") or Classes.Order[1]
+	return chosen[player] or Classes.resolve(player:GetAttribute("Class")) or Classes.Order[1]
 end
 
+-- Picks a hero (an old class id picks the hero that replaced it).
 function PlayerService.setClass(player: Player, classId: string)
-	if Classes.get(classId) then
-		chosen[player] = classId
-		player:SetAttribute("Class", classId)
+	local hero = Classes.resolve(classId)
+	if hero then
+		chosen[player] = hero
+		player:SetAttribute("Class", hero)
 	end
 end
 
@@ -155,7 +157,7 @@ function PlayerService.init(context: any)
 		local character = player.Character
 		local alive = character and ctx.Health.isAlive(character)
 		if alive and ctx.Run.inProgress() then
-			Remotes.get("Notify"):FireClient(player, "You can switch class when you next spawn", Color3.fromRGB(230, 210, 150), 2)
+			Remotes.get("Notify"):FireClient(player, "You can switch hero when you next spawn", Color3.fromRGB(230, 210, 150), 2)
 		end
 		PlayerService.setClass(player, classId)
 	end)

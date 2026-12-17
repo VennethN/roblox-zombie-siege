@@ -3,13 +3,15 @@
 -- Weather (rain, snow, drifting spores) is a set of particle emitters over the map; setWeather scales it
 -- and storm() gives the look of the Act II weather threat (rising tide, whiteout, spore drift).
 --
--- The look is built for Future lighting (Lighting.Technology = Future in the project file; LightingStyle
--- and PrioritizeLightingQuality can only be set by plugins and Open Cloud, not by game scripts, and Rojo
--- 7.4 can't write them into the place) and the 2022 materials (MaterialService
--- .Use2022Materials in the project file): the environment's diffuse light and reflections at full
--- strength so the physically based materials read, flat ambient kept low (darker at night) so the lamps
--- and the moon shape the scene, the exposure carrying the overall level, mild desaturation and contrast
--- with a tint per campaign, a bloom that only catches the lamps, and a slight depth of field far away.
+-- The look (docs/FANTASY.md "Look") is built for Future lighting (Lighting.Technology = Future in the
+-- project file; LightingStyle and PrioritizeLightingQuality can only be set by plugins and Open Cloud,
+-- not by game scripts, and Rojo 7.4 can't write them into the place) and the 2022 materials
+-- (MaterialService.Use2022Materials in the project file): the environment's diffuse light and
+-- reflections at full strength so the materials read; a warm golden key light at dusk with cool violet
+-- shadows away from the sun; blue-violet moonlit nights with enough moon and ambient to stay readable,
+-- against which the wardfires and lanterns read warm orange and the runes cool; a gentle bloom that only
+-- catches fires, lanterns and runes; atmosphere set back (offset) so it gives depth to the distance
+-- without hiding the play space; colour saturated just enough to feel fantastical; a sky per place.
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
@@ -38,113 +40,116 @@ local function rgb(r: number, g: number, b: number): Color3
 end
 
 StageLighting.Presets = {
-	-- Low Tide: a wet harbour under a low, unbroken overcast. Grey-blue rain haze that swallows the far
-	-- side of the harbour, soft shadows, no stars; sodium lamps and wet reflections do the work.
+	-- Low Tide: a harbour under a rain front. At dusk the low sun breaks golden under the edge of the
+	-- cloud across wet stone, with blue-grey rain haze over the water; at night a violet overcast lit
+	-- from behind by the moon, a few stars in the breaks, the lanterns warm on the wet quays.
 	LowTideDusk = {
-		ClockTime = 18.6,
-		Brightness = 1.5,
-		ExposureCompensation = 0.15,
-		Ambient = rgb(40, 44, 52),
-		OutdoorAmbient = rgb(84, 90, 104),
-		EnvironmentDiffuseScale = 1,
-		EnvironmentSpecularScale = 1,
-		ShadowSoftness = 0.65,
-		Atmosphere = { Density = 0.38, Offset = 0.18, Color = rgb(122, 132, 148), Decay = rgb(82, 86, 102), Glare = 0.05, Haze = 2.6 },
-		ColorCorrection = { TintColor = rgb(232, 238, 248), Contrast = 0.08, Saturation = -0.18, Brightness = 0 },
-		Bloom = { Intensity = 0.32, Size = 22, Threshold = 1.5 },
-		SunRays = { Intensity = 0.03, Spread = 0.45 },
-		Clouds = { Cover = 0.9, Density = 0.72, Color = rgb(102, 108, 122) },
-		Sky = { StarCount = 0, MoonAngularSize = 9, SunAngularSize = 14, CelestialBodiesShown = true },
-		DepthOfField = { FarIntensity = 0.06, FocusDistance = 120, InFocusRadius = 170, NearIntensity = 0 },
-	} :: Preset,
-	LowTideNight = {
-		ClockTime = 22.3,
-		Brightness = 1,
-		ExposureCompensation = 0.35,
-		Ambient = rgb(20, 24, 32),
-		OutdoorAmbient = rgb(46, 52, 66),
-		EnvironmentDiffuseScale = 1,
-		EnvironmentSpecularScale = 1,
-		ShadowSoftness = 0.65,
-		Atmosphere = { Density = 0.42, Offset = 0.2, Color = rgb(56, 66, 82), Decay = rgb(24, 30, 42), Glare = 0, Haze = 2.8 },
-		ColorCorrection = { TintColor = rgb(214, 224, 244), Contrast = 0.12, Saturation = -0.22, Brightness = 0.01 },
-		Bloom = { Intensity = 0.4, Size = 22, Threshold = 1.3 },
-		SunRays = { Intensity = 0, Spread = 0.4 },
-		Clouds = { Cover = 0.93, Density = 0.78, Color = rgb(42, 48, 60) },
-		Sky = { StarCount = 0, MoonAngularSize = 9, SunAngularSize = 14, CelestialBodiesShown = true },
-		DepthOfField = { FarIntensity = 0.08, FocusDistance = 100, InFocusRadius = 150, NearIntensity = 0 },
-	} :: Preset,
-	-- Cold Iron: thin, clear alpine air. The last sun on the snow with a violet sky away from it, crisp
-	-- shadows; then a moonlit night with a high, broken cloud deck and a lot of stars.
-	ColdIronDusk = {
-		ClockTime = 18.1,
-		Brightness = 2.2,
-		ExposureCompensation = -0.05,
-		Ambient = rgb(50, 58, 78),
-		OutdoorAmbient = rgb(100, 112, 142),
-		EnvironmentDiffuseScale = 1,
-		EnvironmentSpecularScale = 1,
-		ShadowSoftness = 0.25,
-		Atmosphere = { Density = 0.3, Offset = 0.12, Color = rgb(178, 190, 216), Decay = rgb(112, 106, 140), Glare = 0.45, Haze = 1.3 },
-		ColorCorrection = { TintColor = rgb(234, 240, 255), Contrast = 0.1, Saturation = -0.08, Brightness = 0 },
-		Bloom = { Intensity = 0.3, Size = 22, Threshold = 1.6 },
-		SunRays = { Intensity = 0.12, Spread = 0.7 },
-		Clouds = { Cover = 0.55, Density = 0.4, Color = rgb(196, 204, 228) },
-		Sky = { StarCount = 2500, MoonAngularSize = 13, SunAngularSize = 16, CelestialBodiesShown = true },
-		DepthOfField = { FarIntensity = 0.04, FocusDistance = 160, InFocusRadius = 220, NearIntensity = 0 },
-	} :: Preset,
-	ColdIronNight = {
-		ClockTime = 22.8,
-		Brightness = 1.5,
-		ExposureCompensation = 0.15,
-		Ambient = rgb(26, 32, 48),
-		OutdoorAmbient = rgb(56, 68, 96),
-		EnvironmentDiffuseScale = 1,
-		EnvironmentSpecularScale = 1,
-		ShadowSoftness = 0.3,
-		Atmosphere = { Density = 0.36, Offset = 0.15, Color = rgb(82, 98, 132), Decay = rgb(28, 38, 64), Glare = 0.05, Haze = 1.6 },
-		ColorCorrection = { TintColor = rgb(208, 222, 255), Contrast = 0.12, Saturation = -0.15, Brightness = 0.01 },
-		Bloom = { Intensity = 0.38, Size = 22, Threshold = 1.4 },
-		SunRays = { Intensity = 0, Spread = 0.4 },
-		Clouds = { Cover = 0.5, Density = 0.4, Color = rgb(60, 72, 98) },
-		Sky = { StarCount = 5000, MoonAngularSize = 13, SunAngularSize = 16, CelestialBodiesShown = true },
-		DepthOfField = { FarIntensity = 0.05, FocusDistance = 140, InFocusRadius = 200, NearIntensity = 0 },
-	} :: Preset,
-	-- Green Silence: heavy, humid air. A low yellow-green haze close to the ground, sun shafts through it
-	-- at dusk; a dark green night with a veiled sky and work lights and lanterns.
-	GreenSilenceDusk = {
-		ClockTime = 18.4,
+		ClockTime = 17.9,
 		Brightness = 1.9,
-		ExposureCompensation = 0.1,
-		Ambient = rgb(44, 48, 38),
-		OutdoorAmbient = rgb(92, 100, 80),
-		EnvironmentDiffuseScale = 1,
-		EnvironmentSpecularScale = 1,
-		ShadowSoftness = 0.45,
-		Atmosphere = { Density = 0.42, Offset = 0.08, Color = rgb(146, 156, 118), Decay = rgb(88, 98, 62), Glare = 0.25, Haze = 2.6 },
-		ColorCorrection = { TintColor = rgb(242, 246, 226), Contrast = 0.08, Saturation = -0.06, Brightness = 0 },
-		Bloom = { Intensity = 0.32, Size = 22, Threshold = 1.5 },
-		SunRays = { Intensity = 0.08, Spread = 0.75 },
-		Clouds = { Cover = 0.72, Density = 0.55, Color = rgb(150, 152, 128) },
-		Sky = { StarCount = 600, MoonAngularSize = 10, SunAngularSize = 18, CelestialBodiesShown = true },
-		DepthOfField = { FarIntensity = 0.07, FocusDistance = 100, InFocusRadius = 140, NearIntensity = 0 },
-	} :: Preset,
-	GreenSilenceNight = {
-		ClockTime = 22.2,
-		Brightness = 1,
-		ExposureCompensation = 0.35,
-		Ambient = rgb(20, 28, 24),
-		OutdoorAmbient = rgb(42, 56, 50),
+		ExposureCompensation = 0.05,
+		Ambient = rgb(44, 42, 50),
+		OutdoorAmbient = rgb(92, 90, 110),
 		EnvironmentDiffuseScale = 1,
 		EnvironmentSpecularScale = 1,
 		ShadowSoftness = 0.5,
-		Atmosphere = { Density = 0.46, Offset = 0.1, Color = rgb(56, 74, 62), Decay = rgb(20, 32, 26), Glare = 0, Haze = 2.8 },
-		ColorCorrection = { TintColor = rgb(214, 234, 220), Contrast = 0.12, Saturation = -0.12, Brightness = 0.01 },
-		Bloom = { Intensity = 0.4, Size = 22, Threshold = 1.3 },
+		Atmosphere = { Density = 0.34, Offset = 0.24, Color = rgb(170, 152, 136), Decay = rgb(88, 90, 114), Glare = 0.25, Haze = 2.1 },
+		ColorCorrection = { TintColor = rgb(255, 242, 226), Contrast = 0.1, Saturation = -0.04, Brightness = 0 },
+		Bloom = { Intensity = 0.42, Size = 24, Threshold = 1.3 },
+		SunRays = { Intensity = 0.07, Spread = 0.55 },
+		Clouds = { Cover = 0.8, Density = 0.62, Color = rgb(150, 136, 128) },
+		Sky = { StarCount = 0, MoonAngularSize = 12, SunAngularSize = 16, CelestialBodiesShown = true },
+		DepthOfField = { FarIntensity = 0.05, FocusDistance = 130, InFocusRadius = 190, NearIntensity = 0 },
+	} :: Preset,
+	LowTideNight = {
+		ClockTime = 23.3,
+		Brightness = 1.5,
+		ExposureCompensation = 0.4,
+		Ambient = rgb(26, 26, 40),
+		OutdoorAmbient = rgb(58, 60, 92),
+		EnvironmentDiffuseScale = 1,
+		EnvironmentSpecularScale = 1,
+		ShadowSoftness = 0.55,
+		Atmosphere = { Density = 0.38, Offset = 0.24, Color = rgb(64, 66, 98), Decay = rgb(26, 26, 48), Glare = 0, Haze = 2.2 },
+		ColorCorrection = { TintColor = rgb(226, 226, 255), Contrast = 0.12, Saturation = -0.06, Brightness = 0.01 },
+		Bloom = { Intensity = 0.52, Size = 26, Threshold = 1.15 },
 		SunRays = { Intensity = 0, Spread = 0.4 },
-		Clouds = { Cover = 0.82, Density = 0.62, Color = rgb(44, 54, 48) },
-		Sky = { StarCount = 1500, MoonAngularSize = 10, SunAngularSize = 18, CelestialBodiesShown = true },
-		DepthOfField = { FarIntensity = 0.09, FocusDistance = 90, InFocusRadius = 130, NearIntensity = 0 },
+		Clouds = { Cover = 0.84, Density = 0.66, Color = rgb(48, 50, 74) },
+		Sky = { StarCount = 400, MoonAngularSize = 12, SunAngularSize = 16, CelestialBodiesShown = true },
+		DepthOfField = { FarIntensity = 0.06, FocusDistance = 110, InFocusRadius = 170, NearIntensity = 0 },
+	} :: Preset,
+	-- Cold Iron: thin, clear mountain air. A low golden sun on the snow, violet shadows and a violet sky
+	-- away from it; then a bright moon over the snowfields, a high broken cloud deck and a sky full of
+	-- stars, cold blue-violet everywhere the fires don't reach.
+	ColdIronDusk = {
+		ClockTime = 17.7,
+		Brightness = 2.6,
+		ExposureCompensation = -0.1,
+		Ambient = rgb(54, 56, 82),
+		OutdoorAmbient = rgb(106, 106, 148),
+		EnvironmentDiffuseScale = 1,
+		EnvironmentSpecularScale = 1,
+		ShadowSoftness = 0.22,
+		Atmosphere = { Density = 0.26, Offset = 0.26, Color = rgb(214, 188, 166), Decay = rgb(122, 106, 156), Glare = 0.6, Haze = 1.2 },
+		ColorCorrection = { TintColor = rgb(255, 244, 230), Contrast = 0.1, Saturation = 0.04, Brightness = 0 },
+		Bloom = { Intensity = 0.4, Size = 24, Threshold = 1.5 },
+		SunRays = { Intensity = 0.14, Spread = 0.7 },
+		Clouds = { Cover = 0.45, Density = 0.35, Color = rgb(222, 200, 196) },
+		Sky = { StarCount = 2500, MoonAngularSize = 15, SunAngularSize = 18, CelestialBodiesShown = true },
+		DepthOfField = { FarIntensity = 0.04, FocusDistance = 170, InFocusRadius = 230, NearIntensity = 0 },
+	} :: Preset,
+	ColdIronNight = {
+		ClockTime = 23.6,
+		Brightness = 2.1,
+		ExposureCompensation = 0.25,
+		Ambient = rgb(30, 32, 52),
+		OutdoorAmbient = rgb(66, 72, 118),
+		EnvironmentDiffuseScale = 1,
+		EnvironmentSpecularScale = 1,
+		ShadowSoftness = 0.28,
+		Atmosphere = { Density = 0.3, Offset = 0.24, Color = rgb(86, 94, 142), Decay = rgb(30, 32, 68), Glare = 0.05, Haze = 1.4 },
+		ColorCorrection = { TintColor = rgb(218, 226, 255), Contrast = 0.12, Saturation = -0.04, Brightness = 0.01 },
+		Bloom = { Intensity = 0.5, Size = 26, Threshold = 1.2 },
+		SunRays = { Intensity = 0, Spread = 0.4 },
+		Clouds = { Cover = 0.38, Density = 0.32, Color = rgb(70, 78, 112) },
+		Sky = { StarCount = 5000, MoonAngularSize = 15, SunAngularSize = 18, CelestialBodiesShown = true },
+		DepthOfField = { FarIntensity = 0.05, FocusDistance = 150, InFocusRadius = 210, NearIntensity = 0 },
+	} :: Preset,
+	-- Green Silence: heavy, humid air. A golden-green dusk with sun shafts through a warm haze that stays
+	-- off the clearings; then a deep blue-green night under a veiled moon, the canopy black, the lanterns
+	-- and the spores' faint glow picking out the paths.
+	GreenSilenceDusk = {
+		ClockTime = 17.8,
+		Brightness = 2.2,
+		ExposureCompensation = 0.05,
+		Ambient = rgb(48, 48, 36),
+		OutdoorAmbient = rgb(102, 104, 80),
+		EnvironmentDiffuseScale = 1,
+		EnvironmentSpecularScale = 1,
+		ShadowSoftness = 0.4,
+		Atmosphere = { Density = 0.36, Offset = 0.18, Color = rgb(192, 176, 120), Decay = rgb(94, 104, 78), Glare = 0.35, Haze = 2.2 },
+		ColorCorrection = { TintColor = rgb(255, 246, 222), Contrast = 0.09, Saturation = 0.06, Brightness = 0 },
+		Bloom = { Intensity = 0.42, Size = 24, Threshold = 1.3 },
+		SunRays = { Intensity = 0.12, Spread = 0.75 },
+		Clouds = { Cover = 0.6, Density = 0.5, Color = rgb(180, 166, 130) },
+		Sky = { StarCount = 600, MoonAngularSize = 12, SunAngularSize = 20, CelestialBodiesShown = true },
+		DepthOfField = { FarIntensity = 0.06, FocusDistance = 110, InFocusRadius = 150, NearIntensity = 0 },
+	} :: Preset,
+	GreenSilenceNight = {
+		ClockTime = 23.4,
+		Brightness = 1.6,
+		ExposureCompensation = 0.4,
+		Ambient = rgb(22, 28, 32),
+		OutdoorAmbient = rgb(50, 62, 82),
+		EnvironmentDiffuseScale = 1,
+		EnvironmentSpecularScale = 1,
+		ShadowSoftness = 0.45,
+		Atmosphere = { Density = 0.4, Offset = 0.16, Color = rgb(52, 68, 80), Decay = rgb(18, 26, 38), Glare = 0, Haze = 2.4 },
+		ColorCorrection = { TintColor = rgb(220, 236, 244), Contrast = 0.12, Saturation = -0.03, Brightness = 0.01 },
+		Bloom = { Intensity = 0.52, Size = 26, Threshold = 1.15 },
+		SunRays = { Intensity = 0, Spread = 0.4 },
+		Clouds = { Cover = 0.7, Density = 0.55, Color = rgb(44, 54, 66) },
+		Sky = { StarCount = 2000, MoonAngularSize = 12, SunAngularSize = 20, CelestialBodiesShown = true },
+		DepthOfField = { FarIntensity = 0.07, FocusDistance = 100, InFocusRadius = 140, NearIntensity = 0 },
 	} :: Preset,
 }
 
@@ -257,8 +262,8 @@ function StageLighting.storm(preset: Preset, kind: string): Preset
 		out.DepthOfField.InFocusRadius = preset.DepthOfField.InFocusRadius * 0.6
 	elseif kind == "Spores" then
 		out.Atmosphere.Density = math.min(0.72, preset.Atmosphere.Density + 0.2)
-		out.Atmosphere.Color = rgb(118, 142, 84)
-		out.Atmosphere.Decay = rgb(60, 80, 40)
+		out.Atmosphere.Color = rgb(124, 140, 86)
+		out.Atmosphere.Decay = rgb(58, 74, 44)
 		out.Atmosphere.Haze = preset.Atmosphere.Haze + 1.6
 		out.ColorCorrection.TintColor = preset.ColorCorrection.TintColor:Lerp(rgb(220, 240, 180), 0.5)
 		out.DepthOfField.FarIntensity = preset.DepthOfField.FarIntensity + 0.06
@@ -274,21 +279,24 @@ function StageLighting.storm(preset: Preset, kind: string): Preset
 	return out
 end
 
--- Power failure (Act III): near-black ambient, only flashlights and fires light the way.
+-- The Act III darkness (the Dark smothers the lanterns): a dim violet murk, only hand lanterns, fires and
+-- the low wardfire light the way, but shapes still read against the sky.
 function StageLighting.blackout(preset: Preset): Preset
 	local out = StageLighting.blend(preset, preset, 0)
-	out.Brightness = 0.25
-	out.ExposureCompensation = preset.ExposureCompensation - 0.2
-	out.Ambient = Color3.fromRGB(10, 12, 18)
-	out.OutdoorAmbient = Color3.fromRGB(20, 24, 34)
+	out.Brightness = 0.35
+	out.ExposureCompensation = preset.ExposureCompensation - 0.1
+	out.Ambient = Color3.fromRGB(14, 14, 24)
+	out.OutdoorAmbient = Color3.fromRGB(30, 30, 52)
 	out.Atmosphere.Density = math.min(0.7, preset.Atmosphere.Density + 0.12)
-	out.Atmosphere.Color = Color3.fromRGB(36, 44, 58)
-	out.Atmosphere.Decay = Color3.fromRGB(10, 14, 22)
-	out.ColorCorrection.Saturation = -0.28
+	out.Atmosphere.Offset = math.max(0.1, preset.Atmosphere.Offset - 0.08)
+	out.Atmosphere.Color = Color3.fromRGB(40, 38, 62)
+	out.Atmosphere.Decay = Color3.fromRGB(14, 12, 26)
+	out.Atmosphere.Glare = 0
+	out.ColorCorrection.Saturation = -0.2
 	out.ColorCorrection.Contrast = preset.ColorCorrection.Contrast + 0.08
-	-- The few lights left (flashlights, fires, the dimmed beacon) bloom a little more, without glare.
-	out.Bloom.Intensity = 0.5
-	out.Bloom.Threshold = 1.1
+	-- The few lights left (lanterns, fires, the low wardfire, runes) bloom a little more, without glare.
+	out.Bloom.Intensity = 0.58
+	out.Bloom.Threshold = 1.08
 	out.SunRays.Intensity = 0
 	return out
 end

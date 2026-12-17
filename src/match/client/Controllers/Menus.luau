@@ -70,7 +70,7 @@ local function renderDraft()
 		closeDraft()
 		return
 	end
-	draftInfo.Text = string.format("Pick a field upgrade  ·  capacity %d / %d stars  ·  %s", offer.Used or 0, offer.Capacity or 0, if (offer.Draws or 1) > 1 then string.format("%d picks left", offer.Draws) else "1 pick")
+	draftInfo.Text = string.format("Pick a power card  ·  capacity %d / %d stars  ·  %s", offer.Used or 0, offer.Capacity or 0, if (offer.Draws or 1) > 1 then string.format("%d picks left", offer.Draws) else "1 pick")
 	draftReroll.Text = string.format("REROLL (%d)", offer.RerollCost or 0)
 	for i, id in offer.Options or {} do
 		local perk = Perks.get(id)
@@ -92,7 +92,7 @@ end
 
 local function buildDraft()
 	draftFrame = UIKit.frame(gui, { Name = "Draft", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Visible = false })
-	UIKit.label(draftFrame, "FIELD UPGRADE", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.16, 0), Size = UDim2.fromOffset(600, 40), Font = F.Title, TextSize = 38, TextColor3 = C.Accent })
+	UIKit.label(draftFrame, "POWER CARD", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.16, 0), Size = UDim2.fromOffset(600, 40), Font = F.Title, TextSize = 38, TextColor3 = C.Accent })
 	draftInfo = UIKit.label(draftFrame, "", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.16, 42), Size = UDim2.fromOffset(800, 22), Font = F.Body, TextSize = 16, TextColor3 = C.Bone })
 	draftCards = UIKit.frame(draftFrame, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(860, 250), BackgroundTransparency = 1 })
 	UIKit.list(draftCards, Enum.FillDirection.Horizontal, 16, Enum.HorizontalAlignment.Center)
@@ -101,7 +101,7 @@ local function buildDraft()
 	draftReroll = UIKit.button(row, "REROLL", { Size = UDim2.fromOffset(170, 36), BackgroundColor3 = C.PanelLight, TextColor3 = C.Text }, function()
 		Remotes.get("Draft"):FireServer("Reroll")
 	end)
-	UIKit.button(row, string.format("BURN (+%d SCRIP)", 40), { Size = UDim2.fromOffset(190, 36), BackgroundColor3 = C.PanelLight, TextColor3 = C.Text }, function()
+	UIKit.button(row, string.format("BURN (+%d EMBERS)", 40), { Size = UDim2.fromOffset(190, 36), BackgroundColor3 = C.PanelLight, TextColor3 = C.Text }, function()
 		Remotes.get("Draft"):FireServer("Burn")
 	end)
 	UIKit.button(row, "LATER  [T]", { Size = UDim2.fromOffset(150, 36), BackgroundColor3 = C.PanelLight, TextColor3 = C.Muted }, closeDraft)
@@ -133,7 +133,7 @@ local function renderSupply()
 		local weapon = Weapons.get(weaponId)
 		local base = Items.WeaponPrices[weaponId]
 		if weapon and base then
-			table.insert(entries, { Id = "Weapon_" .. weaponId, Name = weapon.Name, Desc = "Replace your primary (full ammo).", Price = itemPrice(base), Icon = "Item_" .. weapon.Model })
+			table.insert(entries, { Id = "Weapon_" .. weaponId, Name = weapon.Name, Desc = "Replace your main weapon, fully stocked.", Price = itemPrice(base), Icon = "Item_" .. weapon.Model })
 		end
 	end
 	for i, entry in entries do
@@ -170,7 +170,7 @@ local function buildSupply()
 		BackgroundTransparency = 0.08,
 		Visible = false,
 	})
-	UIKit.label(supplyFrame, "SUPPLY CACHE", { Position = UDim2.fromOffset(16, 10), Size = UDim2.fromOffset(300, 34), Font = F.Title, TextSize = 30, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Left })
+	UIKit.label(supplyFrame, "WAYFARER'S CACHE", { Position = UDim2.fromOffset(16, 10), Size = UDim2.fromOffset(300, 34), Font = F.Title, TextSize = 30, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Left })
 	supplyScrip = UIKit.label(supplyFrame, "", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 14), Size = UDim2.fromOffset(240, 26), Font = F.Mono, TextSize = 20, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right })
 	supplyList = Instance.new("ScrollingFrame")
 	supplyList.Position = UDim2.fromOffset(12, 52)
@@ -232,7 +232,7 @@ local function renderStatus()
 	local lines = {}
 	planLines(lines)
 	local perks = string.split(LocalPlayer:GetAttribute("Perks") or "", ",")
-	table.insert(lines, string.format('<font color="#e8b252">FIELD UPGRADES</font>  %d / %d stars', LocalPlayer:GetAttribute("StarsUsed") or 0, LocalPlayer:GetAttribute("Capacity") or 0))
+	table.insert(lines, string.format('<font color="#e8b252">POWER CARDS</font>  %d / %d stars', LocalPlayer:GetAttribute("StarsUsed") or 0, LocalPlayer:GetAttribute("Capacity") or 0))
 	for _, id in perks do
 		local perk = Perks.get(id)
 		if perk then
@@ -243,7 +243,7 @@ local function renderStatus()
 	table.insert(lines, '<font color="#e8b252">SQUAD</font>')
 	for _, player in Players:GetPlayers() do
 		if player:GetAttribute("InRun") then
-			table.insert(lines, string.format("%s · %s · %d kills · %d scrip", player.DisplayName, tostring(player:GetAttribute("Class") or "?"), player:GetAttribute("Kills") or 0, player:GetAttribute("Scrip") or 0))
+			table.insert(lines, string.format("%s · %s · %d kills · %d embers", player.DisplayName, tostring(player:GetAttribute("Class") or "?"), player:GetAttribute("Kills") or 0, player:GetAttribute("Scrip") or 0))
 		end
 	end
 	table.insert(lines, "")
@@ -369,11 +369,11 @@ function Menus.init()
 		if kind == "OpenSupply" then
 			openSupply()
 		elseif kind == "Bought" and supplyFrame.Visible then
-			supplyScrip.Text = string.format("SCRIP %d", LocalPlayer:GetAttribute("Scrip") or 0)
+			supplyScrip.Text = string.format("EMBERS %d", LocalPlayer:GetAttribute("Scrip") or 0)
 		end
 	end)
 	LocalPlayer:GetAttributeChangedSignal("Scrip"):Connect(function()
-		supplyScrip.Text = string.format("SCRIP %d", LocalPlayer:GetAttribute("Scrip") or 0)
+		supplyScrip.Text = string.format("EMBERS %d", LocalPlayer:GetAttribute("Scrip") or 0)
 	end)
 	GameState:GetAttributeChangedSignal("SupplyVotes"):Connect(function()
 		supplySkip.Text = string.format("VOTE TO SKIP (%d)", GameState:GetAttribute("SupplyVotes") or 0)

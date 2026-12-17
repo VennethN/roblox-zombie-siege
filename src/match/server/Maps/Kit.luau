@@ -71,19 +71,23 @@ Kit.COLORS = {
 	Sandbag = rgb(118, 106, 80),
 	Paint = rgb(190, 156, 44), -- worn yellow road paint, no glow
 	White = rgb(200, 200, 194),
-	-- Lamp colours: high-pressure sodium (about 2,100 K), halogen (3,000 K), cool-white LED and
-	-- metal-halide work lights (about 6,500 K), fire. The *Light colours are the light itself; the others
-	-- are the lenses, a little paler.
+	-- Lamp colours: oil lanterns (about 2,000 K; the old "Sodium" name stays), candle and great lanterns
+	-- (2,800 K), the cool moonstone light of rune lamps, fire. The *Light colours are the light itself; the
+	-- others are the glass and the flame, a little paler.
 	Sodium = rgb(255, 170, 90),
 	SodiumLight = rgb(255, 158, 78),
 	Warm = rgb(255, 196, 128),
 	WarmLight = rgb(255, 184, 116),
-	Cold = rgb(232, 238, 255),
-	ColdLight = rgb(218, 228, 255),
+	Cold = rgb(190, 226, 255),
+	ColdLight = rgb(170, 212, 255),
 	Fire = rgb(255, 126, 46),
 	Warning = rgb(190, 28, 22),
 	-- A lit window: a room light behind glass, not a lamp, so dimmer than the lenses (it barely blooms).
 	Window = rgb(214, 152, 96),
+	-- Fantasy dressing (docs/FANTASY.md): wrought iron, dressed stone, the dim cool glow of carved runes.
+	Iron = rgb(46, 42, 40),
+	Stone = rgb(98, 94, 86),
+	Rune = rgb(66, 146, 176),
 }
 local COLORS = Kit.COLORS
 
@@ -115,7 +119,7 @@ function Kit.weather(color: Color3, at: Vector3, amount: number?): Color3
 end
 
 -- The material for a facade colour: reds are brick; with `drawn` Brick, other colours are painted brick;
--- otherwise light colours are render (plaster) and greys are concrete.
+-- otherwise light colours are render (plaster) and greys are rubble stone.
 function Kit.facade(color: Color3, drawn: Enum.Material?): Enum.Material
 	if color.R > color.G * 1.3 and color.R > color.B * 1.3 then
 		return Enum.Material.Brick
@@ -125,7 +129,7 @@ function Kit.facade(color: Color3, drawn: Enum.Material?): Enum.Material
 	end
 	if drawn == nil or drawn == Enum.Material.Concrete then
 		local _, _, v = color:ToHSV()
-		return if v > 0.44 and color.R >= color.B then Enum.Material.Plaster else Enum.Material.Concrete
+		return if v > 0.44 and color.R >= color.B then Enum.Material.Plaster else Enum.Material.Cobblestone
 	end
 	return drawn
 end
@@ -357,28 +361,31 @@ function Kit.lightColor(lens: Color3): Color3
 	return lens
 end
 
--- A sodium street lamp: pole at `base`, arm reaching towards `toward`. `off` builds a dead lamp.
+-- A lantern post (the street light of the towns and roads): a timber post on a stone foot, an iron arm
+-- reaching towards `toward` and a lantern hanging from it, its light thrown down. `Off` builds a dead one.
 function Kit.streetLamp(parent: Instance, base: Vector3, toward: Vector3, siteId: string?, options: { Off: boolean?, Height: number?, Color: Color3?, Range: number? }?): BasePart
 	local opts = options or {}
 	local height = opts.Height or 15
-	local model = Kit.model("StreetLamp", parent)
+	local model = Kit.model("LanternPost", parent)
 	local flat = Vector3.new(toward.X - base.X, 0, toward.Z - base.Z)
 	local dir = if flat.Magnitude > 0.01 then flat.Unit else Vector3.new(0, 0, -1)
-	local paint = Kit.weather(COLORS.SteelDark, base, 0.12)
-	Kit.part(model, { Name = "Pole", Size = Vector3.new(0.7, height, 0.7), CFrame = CFrame.new(base + Vector3.new(0, height / 2 - 0.5, 0)), Color = paint, Material = Enum.Material.Metal })
-	Kit.deco(model, { Name = "Foot", Size = Vector3.new(1.3, 1.4, 1.3), CFrame = CFrame.new(base + Vector3.new(0, 0.5, 0)), Color = paint:Lerp(GRIME, 0.3), Material = Enum.Material.CorrodedMetal })
-	local top = base + Vector3.new(0, height - 0.6, 0)
-	local tip = top + dir * 4 + Vector3.new(0, 0.6, 0)
-	Kit.beam(model, top, tip, 0.35, paint)
-	local headCf = CFrame.lookAt(tip + dir * 1.1, tip + dir * 3)
-	Kit.deco(model, { Name = "Head", Size = Vector3.new(1.3, 0.55, 2.6), CFrame = headCf, Color = COLORS.Steel, Material = Enum.Material.Metal })
+	local timber = Kit.weather(COLORS.TimberDark, base, 0.14)
+	Kit.part(model, { Name = "Post", Size = Vector3.new(0.8, height, 0.8), CFrame = CFrame.new(base + Vector3.new(0, height / 2 - 0.5, 0)), Color = timber, Material = Enum.Material.Wood })
+	Kit.deco(model, { Name = "Foot", Size = Vector3.new(1.5, 1.2, 1.5), CFrame = CFrame.new(base + Vector3.new(0, 0.4, 0)), Color = Kit.weather(COLORS.Stone, base, 0.1), Material = Enum.Material.Cobblestone })
+	local top = base + Vector3.new(0, height - 0.9, 0)
+	local tip = top + dir * 3.2
+	Kit.beam(model, top, tip, 0.3, COLORS.Iron, Enum.Material.Metal)
+	local hang = tip - Vector3.new(0, 1, 0)
+	local headCf = CFrame.lookAt(hang, hang + dir)
+	Kit.deco(model, { Name = "Cap", Size = Vector3.new(1.1, 0.35, 1.1), CFrame = headCf * CFrame.new(0, 0.82, 0), Color = COLORS.Iron, Material = Enum.Material.Metal })
 	local color = opts.Color or COLORS.Sodium
 	local lens = Kit.deco(model, {
 		Name = "Lens",
-		Size = Vector3.new(1, 0.12, 2),
-		CFrame = headCf * CFrame.new(0, -0.32, 0),
+		Size = Vector3.new(0.75, 1.15, 0.75),
+		CFrame = headCf,
 		Color = if opts.Off then rgb(60, 56, 50) else color,
 		Material = if opts.Off then Enum.Material.Glass else Enum.Material.Neon,
+		CastShadow = false,
 	})
 	if not opts.Off then
 		Kit.spot(lens, if opts.Color then color else COLORS.SodiumLight, opts.Range or 44, 2.4, 120, false, Enum.NormalId.Bottom)
@@ -387,27 +394,28 @@ function Kit.streetLamp(parent: Instance, base: Vector3, toward: Vector3, siteId
 	return lens
 end
 
--- A floodlight mast at `base` with `count` lamp heads aimed at `target`.
+-- A lantern mast (the sites' great lights): a tall timber mast on a stone foot, a yard across its top and
+-- `count` great shuttered lanterns hung from it, aimed at `target`.
 function Kit.floodlight(parent: Instance, base: Vector3, target: Vector3, siteId: string?, options: { Height: number?, Count: number?, Color: Color3?, Shadows: boolean?, Range: number?, Brightness: number? }?): { BasePart }
 	local opts = options or {}
 	local height = opts.Height or 22
 	local count = opts.Count or 2
 	local color = opts.Color or COLORS.Warm
-	local model = Kit.model("Floodlight", parent)
-	Kit.part(model, { Name = "Mast", Size = Vector3.new(1, height, 1), CFrame = CFrame.new(base + Vector3.new(0, height / 2 - 0.5, 0)), Color = COLORS.Steel, Material = Enum.Material.Metal })
-	Kit.part(model, { Name = "MastFoot", Size = Vector3.new(2.6, 1.2, 2.6), CFrame = CFrame.new(base + Vector3.new(0, 0.1, 0)), Color = COLORS.Concrete, Material = Enum.Material.Concrete })
+	local model = Kit.model("LanternMast", parent)
+	local timber = Kit.weather(COLORS.TimberDark, base, 0.12)
+	Kit.part(model, { Name = "Mast", Size = Vector3.new(1.2, height, 1.2), CFrame = CFrame.new(base + Vector3.new(0, height / 2 - 0.5, 0)), Color = timber, Material = Enum.Material.Wood })
+	Kit.part(model, { Name = "MastFoot", Size = Vector3.new(3, 1.6, 3), CFrame = CFrame.new(base + Vector3.new(0, 0.3, 0)), Color = Kit.weather(COLORS.Stone, base, 0.1), Material = Enum.Material.Cobblestone })
 	local top = base + Vector3.new(0, height, 0)
 	local flat = Vector3.new(target.X - base.X, 0, target.Z - base.Z)
 	local dir = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, -1)
 	local side = Vector3.new(-dir.Z, 0, dir.X)
-	Kit.deco(model, { Name = "Bar", Size = Vector3.new(count * 2.4 + 1, 0.5, 0.5), CFrame = CFrame.lookAt(top, top + dir) * CFrame.new(0, 0, -0.4), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
+	Kit.deco(model, { Name = "Yard", Size = Vector3.new(count * 2.4 + 1, 0.5, 0.5), CFrame = CFrame.lookAt(top, top + dir) * CFrame.new(0, 0, -0.4), Color = timber, Material = Enum.Material.Wood })
 	local lenses = {}
 	for i = 1, count do
 		local offset = (i - (count + 1) / 2) * 2.4
-		local at = top + side * offset + dir * 0.9 + Vector3.new(0, 0.9, 0)
-		local cf = CFrame.lookAt(at, target)
-		Kit.deco(model, { Name = "Housing", Size = Vector3.new(2, 1.5, 1.1), CFrame = cf * CFrame.new(0, 0, 0.45), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
-		local lens = Kit.deco(model, { Name = "Lens", Size = Vector3.new(1.7, 1.2, 0.2), CFrame = cf * CFrame.new(0, 0, -0.15), Color = color, Material = Enum.Material.Neon })
+		local at = top + side * offset + dir * 0.6 - Vector3.new(0, 1.1, 0)
+		Kit.deco(model, { Name = "Housing", Size = Vector3.new(1.5, 0.4, 1.5), CFrame = CFrame.new(at + Vector3.new(0, 0.95, 0)), Color = COLORS.Iron, Material = Enum.Material.Metal })
+		local lens = Kit.deco(model, { Name = "Lens", Size = Vector3.new(1.1, 1.4, 1.1), CFrame = CFrame.lookAt(at, target), Color = color, Material = Enum.Material.Neon, CastShadow = false })
 		if i == 1 or count <= 2 then
 			Kit.spot(lens, Kit.lightColor(color), opts.Range or 90, opts.Brightness or 2.8, 62, opts.Shadows == true and i == 1)
 			Kit.tagLamp(lens, siteId)
@@ -417,36 +425,41 @@ function Kit.floodlight(parent: Instance, base: Vector3, target: Vector3, siteId
 	return lenses
 end
 
--- A mobile lighting tower (trailer, mast, four lamps) aimed at `target`.
+-- A brazier tower (the sites' work lights): a braced timber mast on a stone footing carrying an iron fire
+-- basket that lights the ground all round it. With the cool colour it holds a rune crystal instead.
 function Kit.lightTower(parent: Instance, base: Vector3, target: Vector3, siteId: string?, color: Color3?): BasePart
-	local model = Kit.model("LightTower", parent)
+	local model = Kit.model("BrazierTower", parent)
 	local flat = Vector3.new(target.X - base.X, 0, target.Z - base.Z)
 	local dir = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, -1)
 	local cf = CFrame.lookAt(base, base + dir)
-	Kit.part(model, { Name = "Trailer", Size = Vector3.new(3.4, 2.4, 6), CFrame = cf * CFrame.new(0, 1.8, 0), Color = Kit.weather(rgb(170, 150, 60), base, 0.1), Material = Enum.Material.Metal })
-	for _, x in { -1.8, 1.8 } do
-		Kit.deco(model, { Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 2, 2), CFrame = cf * CFrame.new(x, 1, 0.8), Color = rgb(26, 26, 26), Material = Enum.Material.Rubber })
-	end
+	local timber = Kit.weather(COLORS.Timber, base, 0.12)
+	Kit.part(model, { Name = "Footing", Size = Vector3.new(3.6, 1.4, 3.6), CFrame = cf * CFrame.new(0, 0.5, 0), Color = Kit.weather(COLORS.Stone, base, 0.1), Material = Enum.Material.Cobblestone })
+	Kit.part(model, { Name = "Mast", Size = Vector3.new(0.9, 15, 0.9), CFrame = cf * CFrame.new(0, 8.5, 0), Color = timber, Material = Enum.Material.Wood })
 	for _, s in { -1, 1 } do
-		Kit.deco(model, { Name = "Outrigger", Size = Vector3.new(0.4, 1.4, 0.4), CFrame = cf * CFrame.new(s * 2.8, 0.7, -2.4), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
+		Kit.beam(model, (cf * CFrame.new(s * 1.6, 1.2, 0)).Position, (cf * CFrame.new(0, 9, 0)).Position, 0.4, timber, Enum.Material.Wood)
 	end
-	local mastTop = (cf * CFrame.new(0, 17, 0.6)).Position
-	Kit.part(model, { Name = "Mast", Size = Vector3.new(0.6, 14, 0.6), CFrame = cf * CFrame.new(0, 10, 0.6), Color = COLORS.Steel, Material = Enum.Material.Metal })
-	local head = CFrame.lookAt(mastTop, Vector3.new(target.X, base.Y, target.Z))
-	Kit.deco(model, { Name = "LampFrame", Size = Vector3.new(4.6, 2.6, 0.5), CFrame = head * CFrame.new(0, 0, 0.3), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
-	local glow = color or COLORS.Cold
-	-- Four lamps behind one lens: the lens is a little dimmer than a bare bulb so it doesn't glare.
-	local lens = Kit.deco(model, { Name = "Lens", Size = Vector3.new(4.2, 2.2, 0.2), CFrame = head * CFrame.new(0, 0, -0.05), Color = glow:Lerp(rgb(0, 0, 0), 0.18), Material = Enum.Material.Neon })
-	Kit.spot(lens, Kit.lightColor(glow), 80, 2.8, 75, false)
+	local headY = 16.4
+	Kit.deco(model, { Name = "Basket", Size = Vector3.new(2.8, 0.9, 2.8), CFrame = cf * CFrame.new(0, headY, 0), Color = COLORS.Iron, Material = Enum.Material.CorrodedMetal })
+	local glow = color or COLORS.Fire
+	local crystal = glow == COLORS.Cold
+	local lens = Kit.deco(model, {
+		Name = "Lens",
+		Size = if crystal then Vector3.new(1, 1.8, 1) else Vector3.new(2.3, 0.5, 2.3),
+		CFrame = cf * CFrame.new(0, headY + (if crystal then 1.3 else 0.6), 0) * (if crystal then CFrame.Angles(0, math.rad(45), 0) else CFrame.identity),
+		Color = glow:Lerp(rgb(0, 0, 0), 0.12),
+		Material = Enum.Material.Neon,
+		CastShadow = false,
+	})
+	Kit.spot(lens, Kit.lightColor(glow), 80, 2.6, 150, false, Enum.NormalId.Bottom)
 	Kit.tagLamp(lens, siteId)
 	return lens
 end
 
--- A small bulkhead lamp on a wall: `cf` at the wall surface, facing out (-Z = out of the wall).
+-- A wall lantern on an iron bracket: `cf` at the wall surface, facing out (-Z = out of the wall).
 function Kit.wallLamp(parent: Instance, cf: CFrame, siteId: string?, color: Color3?, range: number?): BasePart
 	local glow = color or COLORS.Warm
-	Kit.deco(parent, { Name = "LampBox", Size = Vector3.new(1.2, 0.8, 0.5), CFrame = cf * CFrame.new(0, 0, -0.25), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
-	local lens = Kit.deco(parent, { Name = "Lens", Size = Vector3.new(0.9, 0.5, 0.12), CFrame = cf * CFrame.new(0, 0, -0.55), Color = glow, Material = Enum.Material.Neon })
+	Kit.deco(parent, { Name = "LampBox", Size = Vector3.new(0.25, 0.25, 1.1), CFrame = cf * CFrame.new(0, 0.55, -0.55), Color = COLORS.Iron, Material = Enum.Material.Metal })
+	local lens = Kit.deco(parent, { Name = "Lens", Size = Vector3.new(0.6, 0.8, 0.6), CFrame = cf * CFrame.new(0, 0, -0.95), Color = glow, Material = Enum.Material.Neon, CastShadow = false })
 	Kit.light(lens, glow, range or 22, 1.4)
 	Kit.tagLamp(lens, siteId)
 	return lens
@@ -464,10 +477,10 @@ function Kit.lantern(parent: Instance, base: Vector3, siteId: string?, color: Co
 	return lamp
 end
 
--- A burning oil drum.
+-- A stone fire bowl (camps and yards): a squat stone pedestal with burning coals on top.
 function Kit.fireBarrel(parent: Instance, base: Vector3, siteId: string?): BasePart
-	local drum = Kit.cylinder(parent, base + Vector3.new(0, 1.7, 0), 2.4, 3.4, { Name = "FireBarrel", Color = COLORS.Rust, Material = Enum.Material.CorrodedMetal })
-	local embers = Kit.deco(parent, { Name = "Embers", Size = Vector3.new(1.8, 0.3, 1.8), CFrame = CFrame.new(base + Vector3.new(0, 3.3, 0)), Color = COLORS.Fire, Material = Enum.Material.Neon })
+	local bowl = Kit.cylinder(parent, base + Vector3.new(0, 1.3, 0), 2.8, 2.6, { Name = "FireBowl", Color = Kit.weather(COLORS.Stone, base, 0.12), Material = Enum.Material.Cobblestone })
+	local embers = Kit.deco(parent, { Name = "Embers", Size = Vector3.new(2, 0.3, 2), CFrame = CFrame.new(base + Vector3.new(0, 2.55, 0)), Color = COLORS.Fire, Material = Enum.Material.Neon, CastShadow = false })
 	local fire = Instance.new("Fire")
 	fire.Size = 4
 	fire.Heat = 7
@@ -476,7 +489,7 @@ function Kit.fireBarrel(parent: Instance, base: Vector3, siteId: string?): BaseP
 	fire.Parent = embers
 	Kit.light(embers, COLORS.Fire, 22, 2.2)
 	Kit.tagLamp(embers, siteId)
-	return drum
+	return bowl
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -1206,12 +1219,11 @@ function Kit.sandbagNest(parent: Instance, center: Vector3, radius: number, from
 	end
 end
 
--- A concrete jersey barrier, 8 long along the CFrame's X axis.
-function Kit.jersey(parent: Instance, cf: CFrame, color: Color3?)
-	local c = Kit.weather(color or COLORS.Concrete, cf.Position, 0.1)
-	local model = Kit.model("Barrier", parent)
-	Kit.part(model, { Name = "Base", Size = Vector3.new(8, 1.3, 2.4), CFrame = cf * CFrame.new(0, 0.65, 0), Color = c:Lerp(GRIME, 0.18), Material = Enum.Material.Concrete })
-	Kit.part(model, { Name = "Top", Size = Vector3.new(8, 1.8, 1.1), CFrame = cf * CFrame.new(0, 2.1, 0), Color = c, Material = Enum.Material.Concrete })
+-- A barricade 8 long along the CFrame's X axis: a stone footing with a timber breastwork on it.
+function Kit.jersey(parent: Instance, cf: CFrame, _color: Color3?)
+	local model = Kit.model("Barricade", parent)
+	Kit.part(model, { Name = "Base", Size = Vector3.new(8, 1.3, 2.4), CFrame = cf * CFrame.new(0, 0.65, 0), Color = Kit.weather(COLORS.Stone, cf.Position, 0.1):Lerp(GRIME, 0.18), Material = Enum.Material.Cobblestone })
+	Kit.part(model, { Name = "Top", Size = Vector3.new(8, 1.8, 1.1), CFrame = cf * CFrame.new(0, 2.1, 0), Color = Kit.weather(COLORS.Timber, cf.Position, 0.14), Material = Enum.Material.WoodPlanks })
 	return model
 end
 
@@ -1256,108 +1268,101 @@ function Kit.pallet(parent: Instance, cf: CFrame, load: string?)
 			Kit.part(model, { Name = "Sack", Size = Vector3.new(3.6, 0.9, 1.2), CFrame = cf * CFrame.new(0, 1.05, (i - 1) * 1.25), Color = Kit.weather(rgb(150, 140, 110), (cf * CFrame.new(0, i, 0)).Position, 0.1), Material = Enum.Material.Fabric })
 		end
 	elseif load == "Boxes" then
-		Kit.part(model, { Name = "Boxes", Size = Vector3.new(3.6, 2.6, 3.6), CFrame = cf * CFrame.new(0, 1.9, 0), Color = Kit.weather(rgb(150, 124, 86), cf.Position, 0.1), Material = Enum.Material.Cardboard })
+		Kit.part(model, { Name = "Boxes", Size = Vector3.new(3.6, 2.6, 3.6), CFrame = cf * CFrame.new(0, 1.9, 0), Color = Kit.weather(rgb(112, 86, 58), cf.Position, 0.1), Material = Enum.Material.WoodPlanks })
 	end
 	return model
 end
 
--- Oil drums in a cluster.
+-- Casks in a cluster: iron-hooped barrels of tarred oak, each with a trace of its merchant's paint.
 function Kit.drums(parent: Instance, base: Vector3, rng: Random, count: number, color: Color3?)
-	local model = Kit.model("Drums", parent)
+	local model = Kit.model("Casks", parent)
 	for i = 1, count do
 		local angle = i * 2.4
 		local r = if i == 1 then 0 else 2.4
 		local x, z = base.X + math.cos(angle) * r, base.Z + math.sin(angle) * r
 		local y = Kit.heightAt(x, z)
-		local c = color or ({ rgb(120, 52, 36), rgb(46, 66, 96), rgb(70, 78, 52), rgb(90, 90, 86) })[rng:NextInteger(1, 4)]
-		Kit.cylinder(model, Vector3.new(x, y + 1.6, z), 2.2, 3.2, { Name = "Drum", Color = Kit.weather(c, Vector3.new(x, y, z), 0.12), Material = Enum.Material.CorrodedMetal })
+		local paint = color or ({ rgb(120, 52, 36), rgb(46, 66, 96), rgb(70, 78, 52), rgb(90, 90, 86) })[rng:NextInteger(1, 4)]
+		Kit.cylinder(model, Vector3.new(x, y + 1.6, z), 2.2, 3.2, { Name = "Cask", Color = Kit.weather(rgb(92, 68, 46):Lerp(paint, 0.18), Vector3.new(x, y, z), 0.12), Material = Enum.Material.WoodPlanks })
 	end
 	return model
 end
 
--- A stack of tyres.
+-- A stack of old millstones.
 function Kit.tyres(parent: Instance, base: Vector3, count: number)
 	for i = 0, count - 1 do
-		Kit.cylinder(parent, base + Vector3.new((i % 2) * 0.3, 0.45 + i * 0.9, 0), 3, 0.9, { Name = "Tyre", Color = rgb(24, 24, 24), Material = Enum.Material.Rubber })
+		Kit.cylinder(parent, base + Vector3.new((i % 2) * 0.3, 0.45 + i * 0.9, 0), 3, 0.9, { Name = "Millstone", Color = Kit.weather(rgb(104, 100, 94), base + Vector3.new(0, i, 0), 0.1), Material = Enum.Material.Slate })
 	end
 end
 
--- A car (wrecked if `burnt`) at `cf` (its front is -Z).
+-- A farm cart at `cf`, its shafts towards -Z: a plank bed on four spoked wheels with a load under a cloth
+-- of `color`; `burnt` leaves a charred, empty one.
 function Kit.car(parent: Instance, cf: CFrame, color: Color3, burnt: boolean?)
-	local model = Kit.model("Car", parent)
-	local body = Kit.weather(if burnt then rgb(46, 40, 36) else color, cf.Position, 0.1)
-	Kit.part(model, { Name = "Body", Size = Vector3.new(6.4, 2.2, 13), CFrame = cf * CFrame.new(0, 1.7, 0), Color = body, Material = if burnt then Enum.Material.CorrodedMetal else Enum.Material.Metal })
-	Kit.part(model, { Name = "Cabin", Size = Vector3.new(5.8, 2, 6.6), CFrame = cf * CFrame.new(0, 3.8, 0.8), Color = body, Material = if burnt then Enum.Material.CorrodedMetal else Enum.Material.Metal })
-	Kit.deco(model, { Name = "Glass", Size = Vector3.new(5.9, 1.4, 6.7), CFrame = cf * CFrame.new(0, 3.9, 0.8), Color = if burnt then rgb(20, 18, 16) else COLORS.Glass, Material = Enum.Material.Glass, Transparency = if burnt then 0 else 0.2 })
-	for _, x in { -3, 3 } do
-		for _, z in { -4.2, 4.2 } do
-			Kit.deco(model, { Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 2.4, 2.4), CFrame = cf * CFrame.new(x, 1.1, z), Color = rgb(22, 22, 22), Material = Enum.Material.Rubber })
-		end
-	end
-	if not burnt then
-		for _, x in { -2.2, 2.2 } do
-			Kit.deco(model, { Name = "Lamp", Size = Vector3.new(1.2, 0.5, 0.2), CFrame = cf * CFrame.new(x, 2, -6.55), Color = rgb(60, 58, 52), Material = Enum.Material.Glass })
-		end
-	end
-	return model
-end
-
--- A forklift at `cf` (forks towards -Z), optionally carrying a pallet of boxes.
-function Kit.forklift(parent: Instance, cf: CFrame, loaded: boolean?)
-	local model = Kit.model("Forklift", parent)
-	local paint = Kit.weather(rgb(196, 150, 40), cf.Position, 0.1)
-	Kit.part(model, { Name = "Body", Size = Vector3.new(4.4, 3, 7), CFrame = cf * CFrame.new(0, 2.1, 1), Color = paint, Material = Enum.Material.Metal })
-	Kit.part(model, { Name = "Counterweight", Size = Vector3.new(4.4, 2.4, 1.6), CFrame = cf * CFrame.new(0, 2.6, 4.6), Color = rgb(50, 50, 50), Material = Enum.Material.Metal })
-	for _, x in { -1.9, 1.9 } do
-		Kit.deco(model, { Name = "Post", Size = Vector3.new(0.3, 4.6, 0.3), CFrame = cf * CFrame.new(x, 5.9, 2.6), Color = rgb(40, 40, 40), Material = Enum.Material.Metal })
-		Kit.deco(model, { Name = "Mast", Size = Vector3.new(0.5, 8, 0.5), CFrame = cf * CFrame.new(x * 0.7, 4.4, -2.6), Color = rgb(40, 40, 40), Material = Enum.Material.Metal })
-		Kit.deco(model, { Name = "Fork", Size = Vector3.new(0.5, 0.25, 4), CFrame = cf * CFrame.new(x * 0.5, 0.5, -4.8), Color = rgb(40, 40, 40), Material = Enum.Material.Metal })
-	end
-	Kit.deco(model, { Name = "Guard", Size = Vector3.new(4.2, 0.3, 5.6), CFrame = cf * CFrame.new(0, 8.2, 1.4), Color = rgb(40, 40, 40), Material = Enum.Material.Metal })
-	for _, x in { -2.3, 2.3 } do
-		for _, z in { -1.4, 3.4 } do
-			Kit.deco(model, { Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 2, 2), CFrame = cf * CFrame.new(x, 1, z), Color = rgb(22, 22, 22), Material = Enum.Material.Rubber })
-		end
-	end
-	if loaded then
-		Kit.pallet(model, cf * CFrame.new(0, 0.4, -5), "Boxes")
-	end
-	return model
-end
-
--- A box truck or military truck at `cf` (front -Z).
-function Kit.truck(parent: Instance, cf: CFrame, paint: Color3, canvas: boolean?)
-	local model = Kit.model("Truck", parent)
-	local color = Kit.weather(paint, cf.Position, 0.08)
-	Kit.part(model, { Name = "Chassis", Size = Vector3.new(6.6, 1.4, 22), CFrame = cf * CFrame.new(0, 2, 0), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
-	Kit.part(model, { Name = "Cab", Size = Vector3.new(7, 5.6, 6), CFrame = cf * CFrame.new(0, 5.2, -7.6), Color = color, Material = Enum.Material.Metal })
-	Kit.deco(model, { Name = "Windscreen", Size = Vector3.new(6.2, 2, 0.2), CFrame = cf * CFrame.new(0, 6.4, -10.65), Color = COLORS.Glass, Material = Enum.Material.Glass })
-	if canvas then
-		Kit.part(model, { Name = "Bed", Size = Vector3.new(7, 1.2, 14.4), CFrame = cf * CFrame.new(0, 3.3, 3.4), Color = color, Material = Enum.Material.Metal })
-		Kit.part(model, { Name = "Canvas", Size = Vector3.new(7.2, 5.6, 14), CFrame = cf * CFrame.new(0, 6.7, 3.4), Color = Kit.weather(COLORS.Canvas, cf.Position, 0.1), Material = Enum.Material.Fabric })
+	local model = Kit.model("Cart", parent)
+	local wood = Kit.weather(if burnt then rgb(38, 32, 28) else COLORS.Timber, cf.Position, 0.12)
+	Kit.part(model, { Name = "Bed", Size = Vector3.new(6, 1, 11), CFrame = cf * CFrame.new(0, 2.6, 0.6), Color = wood, Material = Enum.Material.WoodPlanks })
+	if burnt then
+		Kit.part(model, { Name = "Sides", Size = Vector3.new(5.6, 1.4, 9.4), CFrame = cf * CFrame.new(0, 3.8, 0.8) * CFrame.Angles(0, 0, math.rad(6)), Color = wood:Lerp(rgb(20, 18, 16), 0.4), Material = Enum.Material.WoodPlanks })
 	else
-		Kit.part(model, { Name = "Box", Size = Vector3.new(7.4, 8, 14.4), CFrame = cf * CFrame.new(0, 6.6, 3.4), Color = color:Lerp(rgb(200, 200, 196), 0.5), Material = Enum.Material.Metal })
+		Kit.part(model, { Name = "Load", Size = Vector3.new(5.4, 2.2, 8.6), CFrame = cf * CFrame.new(0, 4.2, 1), Color = Kit.weather(COLORS.Canvas:Lerp(color, 0.25), cf.Position, 0.1), Material = Enum.Material.Fabric })
 	end
-	for _, x in { -3.1, 3.1 } do
-		for _, z in { -7.2, 3, 7.6 } do
-			Kit.deco(model, { Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.1, 3.2, 3.2), CFrame = cf * CFrame.new(x, 1.6, z), Color = rgb(22, 22, 22), Material = Enum.Material.Rubber })
+	for _, x in { -3.3, 3.3 } do
+		for _, z in { -3.6, 4.6 } do
+			Kit.deco(model, { Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 3.6, 3.6), CFrame = cf * CFrame.new(x, 1.8, z), Color = wood:Lerp(rgb(40, 32, 24), 0.3), Material = Enum.Material.Wood })
 		end
+	end
+	Kit.deco(model, { Name = "Shafts", Size = Vector3.new(3.6, 0.3, 5), CFrame = cf * CFrame.new(0, 2.2, -7.2) * CFrame.Angles(math.rad(-8), 0, 0), Color = wood, Material = Enum.Material.Wood })
+	return model
+end
+
+-- A two-wheeled handcart at `cf`, its handles towards +Z, optionally loaded with a crate.
+function Kit.forklift(parent: Instance, cf: CFrame, loaded: boolean?)
+	local model = Kit.model("Handcart", parent)
+	local wood = Kit.weather(COLORS.Timber, cf.Position, 0.12)
+	Kit.part(model, { Name = "Bed", Size = Vector3.new(4.4, 0.8, 6), CFrame = cf * CFrame.new(0, 1.9, 0) * CFrame.Angles(math.rad(6), 0, 0), Color = wood, Material = Enum.Material.WoodPlanks })
+	for _, x in { -2.5, 2.5 } do
+		Kit.deco(model, { Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 3.4, 3.4), CFrame = cf * CFrame.new(x, 1.7, -0.6), Color = wood:Lerp(rgb(40, 32, 24), 0.3), Material = Enum.Material.Wood })
+	end
+	Kit.deco(model, { Name = "Handles", Size = Vector3.new(3.4, 0.3, 4), CFrame = cf * CFrame.new(0, 1.4, 4.6) * CFrame.Angles(math.rad(14), 0, 0), Color = wood, Material = Enum.Material.Wood })
+	if loaded then
+		Kit.part(model, { Name = "Crate", Size = Vector3.new(3.4, 2.4, 3.4), CFrame = cf * CFrame.new(0, 3.5, 0), Color = Kit.weather(rgb(104, 80, 52), cf.Position, 0.12), Material = Enum.Material.WoodPlanks })
 	end
 	return model
 end
 
--- A chain-link fence from a to b (ground points), `height` tall, posts every ~10 studs.
+-- A wagon at `cf`, its shafts towards -Z: with `canvas` a covered wagon under a canvas tilt, otherwise a
+-- boxed wagon with a trace of `paint`; four big spoked wheels and a driver's bench at the front.
+function Kit.truck(parent: Instance, cf: CFrame, paint: Color3, canvas: boolean?)
+	local model = Kit.model("Wagon", parent)
+	local wood = Kit.weather(COLORS.Timber, cf.Position, 0.1)
+	Kit.part(model, { Name = "Chassis", Size = Vector3.new(6.6, 1.4, 18), CFrame = cf * CFrame.new(0, 2.6, 1), Color = wood, Material = Enum.Material.WoodPlanks })
+	Kit.part(model, { Name = "Bench", Size = Vector3.new(6.4, 2.2, 3), CFrame = cf * CFrame.new(0, 4.4, -6.6), Color = wood:Lerp(rgb(40, 32, 24), 0.2), Material = Enum.Material.WoodPlanks })
+	if canvas then
+		Kit.part(model, { Name = "Canvas", Size = Vector3.new(7, 6, 13), CFrame = cf * CFrame.new(0, 6.3, 3.4), Color = Kit.weather(rgb(176, 162, 132), cf.Position, 0.1), Material = Enum.Material.Fabric })
+	else
+		Kit.part(model, { Name = "Box", Size = Vector3.new(7, 7, 13), CFrame = cf * CFrame.new(0, 6.8, 3.4), Color = Kit.weather(paint, cf.Position, 0.08):Lerp(rgb(96, 72, 50), 0.6), Material = Enum.Material.WoodPlanks })
+	end
+	for _, x in { -3.6, 3.6 } do
+		for _, z in { -4.8, 6.4 } do
+			Kit.deco(model, { Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 4.4, 4.4), CFrame = cf * CFrame.new(x, 2.2, z), Color = wood:Lerp(rgb(40, 32, 24), 0.3), Material = Enum.Material.Wood })
+		end
+	end
+	Kit.deco(model, { Name = "Shafts", Size = Vector3.new(3.8, 0.3, 5), CFrame = cf * CFrame.new(0, 2.6, -10.4) * CFrame.Angles(math.rad(-6), 0, 0), Color = wood, Material = Enum.Material.Wood })
+	return model
+end
+
+-- A wattle fence from a to b (ground points), `height` tall: timber stakes every ~10 studs with woven
+-- hurdles between them that you can just see through, and a rope along the top with `wire`.
 function Kit.fence(parent: Instance, a: Vector3, b: Vector3, height: number?, color: Color3?, wire: boolean?)
 	local h = height or 9
 	local model = Kit.model("Fence", parent)
 	local flat = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
 	local length = flat.Magnitude
 	local posts = math.max(1, math.ceil(length / 10))
-	local c = color or rgb(96, 100, 104)
+	local wicker = rgb(112, 92, 64):Lerp(color or rgb(112, 92, 64), 0.15)
 	for i = 0, posts do
 		local p = a:Lerp(b, i / posts)
 		local y = Kit.heightAt(p.X, p.Z)
-		Kit.part(model, { Name = "Post", Size = Vector3.new(0.4, h + 1, 0.4), CFrame = CFrame.new(p.X, y + (h + 1) / 2 - 0.5, p.Z), Color = Kit.weather(c, p, 0.12), Material = Enum.Material.Metal })
+		Kit.part(model, { Name = "Post", Size = Vector3.new(0.6, h + 1, 0.6), CFrame = CFrame.new(p.X, y + (h + 1) / 2 - 0.5, p.Z), Color = Kit.weather(COLORS.TimberDark, p, 0.12), Material = Enum.Material.Wood })
 	end
 	for i = 0, posts - 1 do
 		local p, q = a:Lerp(b, i / posts), a:Lerp(b, (i + 1) / posts)
@@ -1366,22 +1371,22 @@ function Kit.fence(parent: Instance, a: Vector3, b: Vector3, height: number?, co
 		local mid = Vector3.new((p.X + q.X) / 2, y + h / 2, (p.Z + q.Z) / 2)
 		local seg = (Vector3.new(q.X, 0, q.Z) - Vector3.new(p.X, 0, p.Z)).Magnitude
 		Kit.part(model, {
-			Name = "Mesh",
-			Size = Vector3.new(0.15, h + math.abs(yp - yq), seg),
+			Name = "Hurdle",
+			Size = Vector3.new(0.25, h + math.abs(yp - yq), seg),
 			CFrame = CFrame.lookAt(mid + Vector3.new(0, math.abs(yp - yq) / 2 - 0.3, 0), Vector3.new(q.X, mid.Y + math.abs(yp - yq) / 2 - 0.3, q.Z)),
-			Color = c,
-			Material = Enum.Material.DiamondPlate,
-			Transparency = 0.55,
+			Color = Kit.weather(wicker, mid, 0.1),
+			Material = Enum.Material.Fabric,
+			Transparency = 0.45,
 			CastShadow = false,
 		})
 		if wire then
-			Kit.beam(model, Vector3.new(p.X, yp + h + 0.6, p.Z), Vector3.new(q.X, yq + h + 0.6, q.Z), 0.5, rgb(70, 70, 70))
+			Kit.beam(model, Vector3.new(p.X, yp + h + 0.4, p.Z), Vector3.new(q.X, yq + h + 0.4, q.Z), 0.3, rgb(120, 102, 72), Enum.Material.Fabric)
 		end
 	end
 	return model
 end
 
--- A pile of broken concrete.
+-- A pile of fallen masonry.
 function Kit.rubble(parent: Instance, base: Vector3, rng: Random, scale: number?)
 	local s = scale or 1
 	local model = Kit.model("Rubble", parent)
@@ -1392,8 +1397,8 @@ function Kit.rubble(parent: Instance, base: Vector3, rng: Random, scale: number?
 			Name = "Chunk",
 			Size = size,
 			CFrame = CFrame.new(x, Kit.heightAt(x, z) + size.Y * 0.3, z) * CFrame.Angles(math.rad(rng:NextNumber(-12, 12)), math.rad(rng:NextNumber(0, 180)), math.rad(rng:NextNumber(-12, 12))),
-			Color = COLORS.Concrete:Lerp(COLORS.ConcreteDark, rng:NextNumber()),
-			Material = Enum.Material.Concrete,
+			Color = COLORS.Stone:Lerp(rgb(66, 64, 60), rng:NextNumber()),
+			Material = Enum.Material.Cobblestone,
 		})
 	end
 	return model
@@ -1423,7 +1428,7 @@ function Kit.noteSpot(parent: Instance, base: Vector3, yaw: number, kind: string
 		Kit.part(parent, { Name = "NoteCrate", Size = Vector3.new(3, 2.4, 2.4), CFrame = cf * CFrame.new(0, 1.2, 0), Color = rgb(96, 74, 50), Material = Enum.Material.WoodPlanks })
 		top = 2.4
 	elseif kind == "Drum" then
-		Kit.cylinder(parent, (cf * CFrame.new(0, 1.6, 0)).Position, 2.2, 3.2, { Name = "NoteDrum", Color = rgb(60, 70, 60), Material = Enum.Material.CorrodedMetal })
+		Kit.cylinder(parent, (cf * CFrame.new(0, 1.6, 0)).Position, 2.2, 3.2, { Name = "NoteCask", Color = rgb(88, 66, 46), Material = Enum.Material.WoodPlanks })
 		top = 3.2
 	else
 		local model = Kit.model("NoteTable", parent)
@@ -1438,19 +1443,20 @@ function Kit.noteSpot(parent: Instance, base: Vector3, yaw: number, kind: string
 	return cf * CFrame.new(0.3, top, 0) * CFrame.Angles(0, math.rad(12), 0)
 end
 
--- A boat (fishing boat or tug) floating with its waterline at `cf.Y`; front -Z. Tagged "Floating" so
--- the tide can lift it with the water.
+-- A wooden fishing boat floating with its waterline at `cf.Y`; front -Z, a deckhouse aft and a mast with
+-- its sail furled. Tagged "Floating" so the tide can lift it with the water.
 function Kit.boat(parent: Instance, cf: CFrame, length: number, color: Color3, rng: Random)
 	local model = Kit.model("Boat", parent)
 	model:AddTag("Floating")
 	local w = length * 0.32
 	color = Kit.weather(color, cf.Position, 0.1)
-	Kit.deco(model, { Name = "Hull", Size = Vector3.new(w, 3.4, length * 0.72), CFrame = cf * CFrame.new(0, -0.6, length * 0.1), Color = color, Material = Enum.Material.Metal })
-	Kit.wedge(model, { Name = "Bow", Size = Vector3.new(w, 3.4, length * 0.28), CFrame = cf * CFrame.new(0, -0.6, -length * 0.4) * CFrame.Angles(0, math.rad(180), 0), Color = color, Material = Enum.Material.Metal, CanCollide = false })
+	local hull = color:Lerp(rgb(70, 52, 36), 0.55)
+	Kit.deco(model, { Name = "Hull", Size = Vector3.new(w, 3.4, length * 0.72), CFrame = cf * CFrame.new(0, -0.6, length * 0.1), Color = hull, Material = Enum.Material.WoodPlanks })
+	Kit.wedge(model, { Name = "Bow", Size = Vector3.new(w, 3.4, length * 0.28), CFrame = cf * CFrame.new(0, -0.6, -length * 0.4) * CFrame.Angles(0, math.rad(180), 0), Color = hull, Material = Enum.Material.WoodPlanks, CanCollide = false })
 	Kit.deco(model, { Name = "Deck", Size = Vector3.new(w - 0.3, 0.3, length * 0.95), CFrame = cf * CFrame.new(0, 1.2, -length * 0.02), Color = rgb(96, 84, 66), Material = Enum.Material.WoodPlanks })
-	Kit.deco(model, { Name = "Cabin", Size = Vector3.new(w * 0.7, 4, length * 0.22), CFrame = cf * CFrame.new(0, 3.3, length * 0.12), Color = Kit.weather(rgb(196, 194, 186), cf.Position + Vector3.new(0, 4, 0), 0.08), Material = Enum.Material.Metal })
-	Kit.deco(model, { Name = "CabinGlass", Size = Vector3.new(w * 0.72, 1.2, length * 0.23), CFrame = cf * CFrame.new(0, 4.2, length * 0.12), Color = COLORS.Glass, Material = Enum.Material.Glass })
-	Kit.beam(model, (cf * CFrame.new(0, 5.2, -length * 0.15)).Position, (cf * CFrame.new(0, 5.2 + length * 0.4, -length * 0.15)).Position, 0.4, rgb(70, 70, 70))
+	Kit.deco(model, { Name = "Cabin", Size = Vector3.new(w * 0.7, 3.2, length * 0.2), CFrame = cf * CFrame.new(0, 2.9, length * 0.18), Color = Kit.weather(rgb(112, 86, 60), cf.Position + Vector3.new(0, 4, 0), 0.08), Material = Enum.Material.WoodPlanks })
+	Kit.deco(model, { Name = "Sail", Size = Vector3.new(1.2, length * 0.3, 1.2), CFrame = cf * CFrame.new(0, 5.6 + length * 0.2, -length * 0.15 + 0.8), Color = Kit.weather(rgb(176, 160, 128), cf.Position, 0.08), Material = Enum.Material.Fabric })
+	Kit.beam(model, (cf * CFrame.new(0, 5.2, -length * 0.15)).Position, (cf * CFrame.new(0, 5.2 + length * 0.4, -length * 0.15)).Position, 0.4, rgb(70, 52, 36), Enum.Material.Wood)
 	if rng:NextNumber() < 0.5 then
 		local lamp = Kit.deco(model, { Name = "MastLamp", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6, CFrame = cf * CFrame.new(0, 5.4 + length * 0.4, -length * 0.15), Color = COLORS.Warm, Material = Enum.Material.Neon })
 		Kit.light(lamp, COLORS.Warm, 14, 0.8)
@@ -1582,48 +1588,48 @@ function Kit.tent(parent: Instance, cf: CFrame, size: Vector3, color: Color3?): 
 	return model
 end
 
--- A concrete helipad centred on `center` (its surface at center.Y) with markings and edge lights.
+-- An airship landing field centred on `center` (its surface at center.Y): a disc of dressed stone with a
+-- rune circle cut into it and lanterns on short posts round its edge.
 function Kit.helipad(parent: Instance, center: Vector3, radius: number): Model
-	local model = Kit.model("Helipad", parent)
-	local pad = Kit.part(model, { Name = "Pad", Size = Vector3.new(radius * 2 + 6, 1.2, radius * 2 + 6), CFrame = CFrame.new(center - Vector3.new(0, 0.5, 0)), Color = Kit.weather(rgb(96, 96, 92), center, 0.08), Material = Enum.Material.Concrete })
+	local model = Kit.model("LandingField", parent)
+	local pad = Kit.part(model, { Name = "Pad", Size = Vector3.new(radius * 2 + 6, 1.2, radius * 2 + 6), CFrame = CFrame.new(center - Vector3.new(0, 0.5, 0)), Color = Kit.weather(rgb(104, 100, 92), center, 0.08), Material = Enum.Material.Cobblestone })
 	Kit.floor(pad, true)
-	local paint = rgb(196, 192, 180)
-	for _, spec in { { -4, 0, 1.6, 12 }, { 4, 0, 1.6, 12 }, { 0, 0, 8, 1.6 } } do
-		Kit.deco(model, { Name = "H", Size = Vector3.new(spec[3], 0.06, spec[4]), CFrame = CFrame.new(center + Vector3.new(spec[1], 0.12, spec[2])), Color = paint, Material = Enum.Material.Concrete })
-	end
-	local ring = 18
+	local ring = 12
 	for i = 0, ring - 1 do
 		local a = i / ring * math.pi * 2
-		Kit.deco(model, { Name = "Ring", Size = Vector3.new(1, 0.06, radius * 2 * math.pi / ring * 0.55), CFrame = CFrame.new(center + Vector3.new(math.cos(a) * radius * 0.8, 0.12, math.sin(a) * radius * 0.8)) * CFrame.Angles(0, -a, 0), Color = COLORS.Paint, Material = Enum.Material.Concrete })
+		Kit.deco(model, { Name = "Rune", Size = Vector3.new(1.2, 0.06, radius * 2 * math.pi / ring * 0.45), CFrame = CFrame.new(center + Vector3.new(math.cos(a) * radius * 0.8, 0.12, math.sin(a) * radius * 0.8)) * CFrame.Angles(0, -a, 0), Color = COLORS.Rune, Material = Enum.Material.Neon, CastShadow = false })
 	end
 	for i = 0, 7 do
 		local a = i / 8 * math.pi * 2
-		local lamp = Kit.deco(model, { Name = "EdgeLight", Size = Vector3.new(0.6, 0.5, 0.6), CFrame = CFrame.new(center + Vector3.new(math.cos(a) * (radius + 2.4), 0.3, math.sin(a) * (radius + 2.4))), Color = rgb(255, 196, 90), Material = Enum.Material.Neon })
+		local at = center + Vector3.new(math.cos(a) * (radius + 2.4), 0, math.sin(a) * (radius + 2.4))
+		Kit.part(model, { Name = "LanternPost", Size = Vector3.new(0.6, 3.2, 0.6), CFrame = CFrame.new(at + Vector3.new(0, 1.1, 0)), Color = COLORS.TimberDark, Material = Enum.Material.Wood })
+		local lamp = Kit.deco(model, { Name = "EdgeLight", Size = Vector3.new(0.6, 0.8, 0.6), CFrame = CFrame.new(at + Vector3.new(0, 3.1, 0)), Color = rgb(255, 190, 110), Material = Enum.Material.Neon, CastShadow = false })
 		if i % 2 == 0 then
-			Kit.light(lamp, rgb(255, 190, 90), 14, 1)
+			Kit.light(lamp, rgb(255, 180, 100), 14, 1)
 			Kit.tagLamp(lamp, nil)
 		end
 	end
 	return model
 end
 
--- A windsock on a pole.
+-- A pennant on a pole (the landing field's wind marker).
 function Kit.windsock(parent: Instance, base: Vector3)
-	local model = Kit.model("Windsock", parent)
-	Kit.part(model, { Name = "Pole", Size = Vector3.new(0.4, 12, 0.4), CFrame = CFrame.new(base + Vector3.new(0, 6, 0)), Color = COLORS.White, Material = Enum.Material.Metal })
-	for i = 0, 2 do
-		Kit.deco(model, { Name = "Sock", Size = Vector3.new(1.4 - i * 0.3, 1.4 - i * 0.3, 1.8), CFrame = CFrame.new(base + Vector3.new(1 + i * 1.8, 11.4 - i * 0.4, 0)) * CFrame.Angles(0, math.rad(90), 0), Color = if i % 2 == 0 then rgb(200, 90, 40) else COLORS.White, Material = Enum.Material.Fabric })
-	end
+	local model = Kit.model("Pennant", parent)
+	Kit.part(model, { Name = "Pole", Size = Vector3.new(0.4, 12, 0.4), CFrame = CFrame.new(base + Vector3.new(0, 6, 0)), Color = COLORS.TimberDark, Material = Enum.Material.Wood })
+	Kit.deco(model, { Name = "Finial", Size = Vector3.new(0.6, 0.6, 0.6), CFrame = CFrame.new(base + Vector3.new(0, 12.2, 0)), Color = rgb(176, 140, 64), Material = Enum.Material.Metal })
+	Kit.deco(model, { Name = "Pennant", Size = Vector3.new(4.2, 1.6, 0.12), CFrame = CFrame.new(base + Vector3.new(2.2, 11, 0)) * CFrame.Angles(0, 0, math.rad(-8)), Color = rgb(128, 40, 34), Material = Enum.Material.Fabric })
+	Kit.deco(model, { Name = "PennantTail", Size = Vector3.new(2.4, 0.9, 0.1), CFrame = CFrame.new(base + Vector3.new(5.3, 10.4, 0)) * CFrame.Angles(0, 0, math.rad(-12)), Color = rgb(150, 122, 52), Material = Enum.Material.Fabric })
 end
 
--- A lattice signal mast `height` tall with guy wires and red warning lights.
+-- A timber signal tower `height` tall: four braced legs, small lanterns up its sides, a great lantern on
+-- top and guy ropes to stone anchors.
 function Kit.latticeMast(parent: Instance, base: Vector3, height: number, guyAngle: number?)
 	local model = Kit.model("SignalMast", parent)
 	local w = 2.6
-	local steel = rgb(150, 156, 164)
+	local timber = Kit.weather(COLORS.Timber, base, 0.1)
 	local corners = { Vector3.new(-w, 0, -w), Vector3.new(w, 0, -w), Vector3.new(w, 0, w), Vector3.new(-w, 0, w) }
 	for _, corner in corners do
-		Kit.strut(model, base + corner, base + corner * 0.35 + Vector3.new(0, height, 0), 0.45, steel)
+		Kit.strut(model, base + corner, base + corner * 0.35 + Vector3.new(0, height, 0), 0.55, timber, Enum.Material.Wood)
 	end
 	for level = 1, math.floor(height / 10) do
 		local y = level * 10
@@ -1633,28 +1639,116 @@ function Kit.latticeMast(parent: Instance, base: Vector3, height: number, guyAng
 			table.insert(ring, base + corner * shrink + Vector3.new(0, y, 0))
 		end
 		for i = 1, 4 do
-			Kit.beam(model, ring[i], ring[i % 4 + 1], 0.25, steel)
+			Kit.beam(model, ring[i], ring[i % 4 + 1], 0.3, timber, Enum.Material.Wood)
 			if level % 2 == 0 then
-				Kit.beam(model, ring[i], base + corners[i % 4 + 1] * (1 - 0.65 * ((y - 10) / height)) + Vector3.new(0, y - 10, 0), 0.18, steel)
+				Kit.beam(model, ring[i], base + corners[i % 4 + 1] * (1 - 0.65 * ((y - 10) / height)) + Vector3.new(0, y - 10, 0), 0.22, timber, Enum.Material.Wood)
 			end
 		end
 		if level % 3 == 0 then
-			local warning = Kit.deco(model, { Name = "WarningLight", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.8, CFrame = CFrame.new(base + Vector3.new(w * shrink + 0.4, y, 0)), Color = COLORS.Warning, Material = Enum.Material.Neon })
-			Kit.light(warning, COLORS.Warning, 10, 0.9)
+			local lamp = Kit.deco(model, { Name = "WarningLight", Size = Vector3.new(0.6, 0.8, 0.6), CFrame = CFrame.new(base + Vector3.new(w * shrink + 0.4, y, 0)), Color = COLORS.Sodium, Material = Enum.Material.Neon, CastShadow = false })
+			Kit.light(lamp, COLORS.SodiumLight, 10, 0.9)
 		end
 	end
-	local beacon = Kit.deco(model, { Name = "TopLight", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.4, CFrame = CFrame.new(base + Vector3.new(0, height + 0.8, 0)), Color = COLORS.Warning, Material = Enum.Material.Neon })
-	Kit.light(beacon, COLORS.Warning, 16, 1.2)
+	local lantern = Kit.deco(model, { Name = "TopLight", Size = Vector3.new(1.6, 2, 1.6), CFrame = CFrame.new(base + Vector3.new(0, height + 1, 0)), Color = COLORS.Warm, Material = Enum.Material.Neon, CastShadow = false })
+	Kit.light(lantern, COLORS.WarmLight, 22, 1.4)
 	local start = guyAngle or 0
 	for _, angle in { start, start + 120, start + 240 } do
 		local rad = math.rad(angle)
 		local reach = math.min(height * 0.55, 40)
 		local anchor = base + Vector3.new(math.cos(rad) * reach, 0, math.sin(rad) * reach)
 		anchor = Vector3.new(anchor.X, Kit.heightAt(anchor.X, anchor.Z) + 0.2, anchor.Z)
-		Kit.beam(model, base + Vector3.new(0, height * 0.75, 0), anchor, 0.12, rgb(60, 64, 70))
-		Kit.part(model, { Name = "GuyAnchor", Size = Vector3.new(1.4, 1, 1.4), CFrame = CFrame.new(anchor + Vector3.new(0, 0.3, 0)), Color = COLORS.Concrete, Material = Enum.Material.Concrete })
+		Kit.beam(model, base + Vector3.new(0, height * 0.75, 0), anchor, 0.15, rgb(110, 94, 70), Enum.Material.Fabric)
+		Kit.part(model, { Name = "GuyAnchor", Size = Vector3.new(1.4, 1, 1.4), CFrame = CFrame.new(anchor + Vector3.new(0, 0.3, 0)), Color = COLORS.Stone, Material = Enum.Material.Cobblestone })
 	end
 	return model
+end
+
+-- A rune-cut standing stone at `base` (a ground point), its carved face towards `yaw`'s -Z, the runes
+-- glowing faintly.
+function Kit.runeStone(parent: Instance, base: Vector3, yaw: number, scale: number?): Model
+	local s = scale or 1
+	local model = Kit.model("RuneStone", parent)
+	local stone = CFrame.new(base) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, 2.1 * s, 0) * CFrame.Angles(math.rad(3), 0, math.rad(-4))
+	Kit.part(model, { Name = "Stone", Size = Vector3.new(1.8, 4.8, 1.2) * s, CFrame = stone, Color = Kit.weather(rgb(86, 88, 92), base, 0.12), Material = Enum.Material.Slate })
+	Kit.deco(model, { Name = "Rune", Size = Vector3.new(0.3, 2.8, 0.06) * s, CFrame = stone * CFrame.new(0, 0.3 * s, -0.62 * s), Color = COLORS.Rune, Material = Enum.Material.Neon, CastShadow = false })
+	return model
+end
+
+-- A banner of `color` on a timber pole at `base`, the cloth facing `yaw`'s -Z, with a gold device on it.
+function Kit.banner(parent: Instance, base: Vector3, yaw: number, color: Color3, height: number?): Model
+	local h = height or 12
+	local model = Kit.model("Banner", parent)
+	local cf = CFrame.new(base) * CFrame.Angles(0, yaw, 0)
+	Kit.part(model, { Name = "Pole", Size = Vector3.new(0.5, h, 0.5), CFrame = cf * CFrame.new(0, h / 2 - 0.4, 0), Color = Kit.weather(COLORS.TimberDark, base, 0.12), Material = Enum.Material.Wood })
+	Kit.deco(model, { Name = "Crossbar", Size = Vector3.new(3.6, 0.25, 0.25), CFrame = cf * CFrame.new(0, h - 0.8, -0.35), Color = rgb(150, 120, 60), Material = Enum.Material.Metal })
+	Kit.deco(model, { Name = "Cloth", Size = Vector3.new(3, 6, 0.12), CFrame = cf * CFrame.new(0, h - 4, -0.42), Color = Kit.weather(color, base, 0.08), Material = Enum.Material.Fabric })
+	Kit.deco(model, { Name = "Device", Size = Vector3.new(1.1, 1.1, 0.06), CFrame = cf * CFrame.new(0, h - 3.6, -0.5) * CFrame.Angles(0, 0, math.rad(45)), Color = rgb(176, 140, 64), Material = Enum.Material.Fabric })
+	return model
+end
+
+local BANNER_COLORS = { rgb(118, 36, 32), rgb(44, 52, 92), rgb(52, 74, 46), rgb(128, 96, 40) }
+
+-- Dresses a site's circle (docs/FANTASY.md): two rune stones near the wardfire and two banners near the
+-- edge of the light, each on clear standable ground and at least 6 studs from the points in `avoid` (the
+-- pustules, notes, supply spots and spawns sampled before). Call it after the samplers.
+function Kit.dressSite(parent: Instance, site: Site, index: number, avoid: { Vector3 }): Model
+	local model = Kit.model("SiteDressing", parent)
+	local beacon = site.Beacon.Position
+	local function farFrom(p: Vector3): boolean
+		for _, q in avoid do
+			if Vector3.new(p.X - q.X, 0, p.Z - q.Z).Magnitude < 6 then
+				return false
+			end
+		end
+		return true
+	end
+	local specs = { { 0.25, 0.34, "Stone" }, { 0.5, 0.86, "Banner" }, { 0.75, 0.34, "Stone" }, { 0, 0.86, "Banner" } }
+	for k, spec in specs do
+		for attempt = 0, 9 do
+			local angle = (spec[1] + index * 0.13) * math.pi * 2 + (if attempt % 2 == 0 then 1 else -1) * math.floor((attempt + 1) / 2) * 0.22
+			local r = site.Radius * spec[2]
+			local x, z = beacon.X + math.cos(angle) * r, beacon.Z + math.sin(angle) * r
+			local box = if spec[3] == "Stone" then Vector3.new(3, 5.4, 3) else Vector3.new(4, 12, 4)
+			local p = Kit.standAt(x, z, box, 0.9)
+			if p and math.abs(p.Y - beacon.Y) < 4 and farFrom(p) then
+				local yaw = math.atan2(p.X - beacon.X, p.Z - beacon.Z)
+				if spec[3] == "Stone" then
+					Kit.runeStone(model, p, yaw)
+				else
+					Kit.banner(model, p, yaw, BANNER_COLORS[(index + k) % #BANNER_COLORS + 1])
+				end
+				break
+			end
+		end
+	end
+	return model
+end
+
+-- Dresses every site of a built map, keeping clear of everything the samplers placed: supply spots, player
+-- spawns, notes, pustules, the evac's radio and landing zone. Call it last, before Kit.cleanup.
+function Kit.dressSites(parent: Instance, sites: { Site }, supply: { CFrame }, playerSpawns: { CFrame }, notes: { { CFrame: CFrame } }, evac: Evac?)
+	local keep: { Vector3 } = {}
+	if evac then
+		table.insert(keep, evac.Radio.Position)
+		table.insert(keep, evac.LandingZone)
+	end
+	for _, list in { supply, playerSpawns } do
+		for _, cf in list do
+			table.insert(keep, cf.Position)
+		end
+	end
+	for _, n in notes do
+		table.insert(keep, n.CFrame.Position)
+	end
+	for _, site in sites do
+		for _, p in site.Pustules or {} do
+			table.insert(keep, p)
+		end
+	end
+	local folder = Kit.folder("SiteDressing", parent)
+	for index, site in sites do
+		Kit.dressSite(folder, site, index, keep)
+	end
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -1692,7 +1786,7 @@ function Kit.building(parent: Instance, cf: CFrame, size: Vector2, options: Buil
 	local w, d = size.X, size.Y
 	Kit.part(model, { Name = "Body", Size = Vector3.new(w, height + 4, d), CFrame = cf * CFrame.new(0, height / 2 - 2, 0), Color = color, Material = material })
 	-- A darker, grimier base course where rain splashes the wall.
-	Kit.deco(model, { Name = "Plinth", Size = Vector3.new(w + 0.4, 2.2, d + 0.4), CFrame = cf * CFrame.new(0, 0.6, 0), Color = color:Lerp(GRIME, 0.5), Material = Enum.Material.Concrete })
+	Kit.deco(model, { Name = "Plinth", Size = Vector3.new(w + 0.4, 2.2, d + 0.4), CFrame = cf * CFrame.new(0, 0.6, 0), Color = color:Lerp(GRIME, 0.5), Material = Enum.Material.Cobblestone })
 	local roof = opts.Roof or "Gable"
 	-- Roofs are dark, so they need a larger share of variation to show it (moss, soot, newer patches).
 	local roofColor = Kit.weather(opts.RoofColor or COLORS.RoofTile, at + Vector3.new(0, 40, 0), 0.16)
@@ -1711,12 +1805,12 @@ function Kit.building(parent: Instance, cf: CFrame, size: Vector2, options: Buil
 		end
 	elseif roof == "Shed" then
 		local rise = d * 0.18
-		local sheet = opts.RoofMaterial or (if hash(at.Z, at.X, 1.7) < 0.4 then Enum.Material.CorrodedMetal else Enum.Material.Metal)
+		local sheet = opts.RoofMaterial or (if hash(at.Z, at.X, 1.7) < 0.4 then Enum.Material.WoodPlanks else Enum.Material.RoofShingles)
 		Kit.wedge(model, { Name = "Roof", Size = Vector3.new(w + 1, rise, d + 1), CFrame = cf * CFrame.new(0, height + rise / 2, 0) * CFrame.Angles(0, math.rad(180), 0), Color = roofColor, Material = sheet })
 	else
 		Kit.deco(model, { Name = "Parapet", Size = Vector3.new(w + 0.6, 1.4, d + 0.6), CFrame = cf * CFrame.new(0, height + 0.3, 0), Color = color:Lerp(GRIME, 0.3), Material = material })
-		-- The roof membrane (bitumen) sits a little above the parapet's top so the two faces never z-fight.
-		Kit.deco(model, { Name = "RoofTop", Size = Vector3.new(w - 1, 0.4, d - 1), CFrame = cf * CFrame.new(0, height + 0.88, 0), Color = roofColor, Material = opts.RoofMaterial or Enum.Material.Asphalt })
+		-- The flat roof (slate flags) sits a little above the parapet's top so the two faces never z-fight.
+		Kit.deco(model, { Name = "RoofTop", Size = Vector3.new(w - 1, 0.4, d - 1), CFrame = cf * CFrame.new(0, height + 0.88, 0), Color = roofColor, Material = opts.RoofMaterial or Enum.Material.Slate })
 	end
 	-- Windows: dark glass (some with a curtain or blind behind), a few lit warm.
 	local litChance = opts.LitChance or 0.08
@@ -1759,25 +1853,25 @@ function Kit.building(parent: Instance, cf: CFrame, size: Vector2, options: Buil
 		end
 	end
 	if opts.Trim then
-		Kit.deco(model, { Name = "Cornice", Size = Vector3.new(w + 0.8, 0.8, d + 0.8), CFrame = cf * CFrame.new(0, height - 0.4, 0), Color = Kit.weather(opts.Trim, at, 0.05), Material = Enum.Material.Concrete })
+		Kit.deco(model, { Name = "Cornice", Size = Vector3.new(w + 0.8, 0.8, d + 0.8), CFrame = cf * CFrame.new(0, height - 0.4, 0), Color = Kit.weather(opts.Trim, at, 0.05), Material = Enum.Material.Limestone })
 	end
 	Kit.claim(cf, w, d)
 	return model
 end
 
--- An open-fronted shed (roof on a back wall and posts), its open side facing -Z.
+-- An open-fronted timber shed (a plank roof on a back wall and posts), its open side facing -Z.
 function Kit.shed(parent: Instance, cf: CFrame, size: Vector3, color: Color3?, roofColor: Color3?): Model
 	local model = Kit.model("Shed", parent)
-	local c = Kit.weather(color or COLORS.Corrugated, cf.Position, 0.1)
+	local c = Kit.weather((color or COLORS.Timber):Lerp(COLORS.Timber, 0.6), cf.Position, 0.1)
 	local w, h, d = size.X, size.Y, size.Z
-	Kit.part(model, { Name = "BackWall", Size = Vector3.new(w, h + 2, 0.6), CFrame = cf * CFrame.new(0, h / 2 - 1, d / 2), Color = c, Material = Enum.Material.Metal })
+	Kit.part(model, { Name = "BackWall", Size = Vector3.new(w, h + 2, 0.6), CFrame = cf * CFrame.new(0, h / 2 - 1, d / 2), Color = c, Material = Enum.Material.WoodPlanks })
 	for _, s in { -1, 1 } do
-		Kit.part(model, { Name = "SideWall", Size = Vector3.new(0.6, h + 2, d), CFrame = cf * CFrame.new(s * w / 2, h / 2 - 1, 0), Color = c, Material = Enum.Material.Metal })
+		Kit.part(model, { Name = "SideWall", Size = Vector3.new(0.6, h + 2, d), CFrame = cf * CFrame.new(s * w / 2, h / 2 - 1, 0), Color = c, Material = Enum.Material.WoodPlanks })
 	end
-	Kit.part(model, { Name = "Roof", Size = Vector3.new(w + 1.2, 0.5, d + 1.6), CFrame = cf * CFrame.new(0, h + 0.2, -0.2) * CFrame.Angles(math.rad(-4), 0, 0), Color = Kit.weather(roofColor or COLORS.Roof, cf.Position + Vector3.new(0, 20, 0), 0.1), Material = Enum.Material.CorrodedMetal })
+	Kit.part(model, { Name = "Roof", Size = Vector3.new(w + 1.2, 0.5, d + 1.6), CFrame = cf * CFrame.new(0, h + 0.2, -0.2) * CFrame.Angles(math.rad(-4), 0, 0), Color = Kit.weather((roofColor or COLORS.Roof):Lerp(rgb(70, 56, 44), 0.5), cf.Position + Vector3.new(0, 20, 0), 0.1), Material = Enum.Material.RoofShingles })
 	for i = 0, math.floor(w / 14) do
 		local x = -w / 2 + 0.4 + i * ((w - 0.8) / math.max(1, math.floor(w / 14)))
-		Kit.part(model, { Name = "Post", Size = Vector3.new(0.6, h, 0.6), CFrame = cf * CFrame.new(x, h / 2, -d / 2 + 0.4), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
+		Kit.part(model, { Name = "Post", Size = Vector3.new(0.6, h, 0.6), CFrame = cf * CFrame.new(x, h / 2, -d / 2 + 0.4), Color = COLORS.TimberDark, Material = Enum.Material.Wood })
 	end
 	Kit.claim(cf, w, d)
 	return model

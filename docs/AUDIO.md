@@ -95,6 +95,18 @@ so `Combat1`, `Combat2` and `Combat3` are three tracks, not variants.
 | `Molotov` | 1 | Glass break and whoomp. |
 | `Fire_Loop` | loop | Burning. |
 | `Mine_Click` | 1 | Tripwire triggered. |
+| `Bow_Draw` | 1 | Limbs creaking as the string comes back, 0.6 s. |
+| `Bow_Release` | 2 | String thrum, limb knock, the arrow leaving. |
+| `Crossbow_Shot` | 2 | Trigger latch, a hard string snap, the bolt leaving. |
+| `Crossbow_Reload` | 1 | The crank's ratchet, the string catching, a bolt laid in. |
+| `Flintlock_Shot` | 2 | Flint strike and pan flash, then a round black-powder boom with smoke and echo. |
+| `Flintlock_Reload` | 1 | Powder poured, the ramrod, the hammer cocked. |
+| `Shield_Block` | 2 | Oak boards take the blow; the iron rim rings. |
+| `Staff_Bolt` | 3 | An arcane bolt: a struck crystal, a rising shimmer, sparks, rushing air. |
+| `Spell_Impact` | 2 | A bolt bursting: sparks and falling chimes. |
+| `Fireball` | 1 | A fireball catching and roaring away. |
+| `Frost_Nova` | 1 | A ring of frost: crystalline shatter, a deep whump, cold hiss. |
+| `Spell_Heal` | 1 | Healing light: a soft bell chord over a warm swell. |
 
 ## World sounds (`SFX_World.ogg`)
 
@@ -135,14 +147,14 @@ so `Combat1`, `Combat2` and `Combat3` are three tracks, not variants.
 | `Trap_Arm`, `Trap_Burst` | 1 each | |
 | `Homing` | 1 | Whooshing projectile. |
 | `Shroud_Up`, `Shroud_Break` | 1 each | Boss turns invulnerable; it breaks. |
-| `Beacon_Charge` | loop | Electric hum. |
-| `Beacon_On` | 1 | Power surge and a lamp clunk. |
-| `Beacon_Off` | 1 | Power down. |
+| `Beacon_Charge` | loop | The wardfire being kindled: crackling flame over a slow-beating rune drone. |
+| `Beacon_On` | 1 | The wardfire takes: a whoomph of flame, a rune chord and the stone's deep note. |
+| `Beacon_Off` | 1 | The wardfire gutters out with a hiss; the stone's note falls away. |
 | `Dark_Warning` | 1 | Low pulsing warning tone, 2-3 s. |
-| `Light_Hum` | loop | Quiet lamp buzz. |
-| `Supply_Arrive`, `Supply_Buy`, `Supply_Deny` | 1 each | |
-| `Radio_Open`, `Radio_Close`, `Radio_Beep` | 1 each | Squelch; click; beep. |
-| `Radio_Static` | loop | |
+| `Light_Hum` | loop | A lantern's flame, quiet. |
+| `Supply_Arrive`, `Supply_Buy`, `Supply_Deny` | 1 each | The wayfarer's cache set down (chest, chain, lantern chime); bought; refused (two dull knocks). |
+| `Radio_Open`, `Radio_Close`, `Radio_Beep` | 1 each | The speaking stone: a singing-bowl tone wakes; a low note and a knock; a glass chime. |
+| `Radio_Static` | loop | The speaking stone held open: a hush, a slow-beating resonance, faint whispers. |
 | `Note_Pickup` | 1 | Paper rustle. |
 | `Codex_Unlock` | 1 | Soft chime. |
 | `Perk_Reveal` | 1 | Card flip. |
@@ -150,14 +162,16 @@ so `Combat1`, `Combat2` and `Combat3` are three tracks, not variants.
 | `Scrip` | 1 | Soft tick. |
 | `UI_Click`, `UI_Hover`, `UI_Error`, `Countdown` | 1 each | |
 | `Act_Banner` | 1 | Deep boom. |
-| `Evac_Rotor` | loop | Helicopter rotor. |
-| `Evac_Engine` | loop | Boat diesel. |
+| `Evac_Rotor` | loop | The escape airship: propeller beats, an engine chuff, rigging creaks, wind. |
+| `Evac_Engine` | loop | The sloop *Patience* under sail: water, hull creaks, the sail working, waves. |
 | `Evac_Horn` | 1 | |
-| `Alarm` | loop | Siren for the final surge. |
+| `Alarm` | loop | The final surge: a war horn sounded twice over a tolling bell. |
 | `Thunder` | 2 | |
 | `Wind_Gust` | 2 | |
 | `Tremor` | 1 | Earth rumble. |
-| `Power_Fail` | 1 | Lights clunk off, hum stops. |
+| `Power_Fail` | 1 | Every flame gutters at once: a great falling whoosh, sparks dying. |
+| `Dragon_Roar` | 1 | Cindermaw: a huge rasping roar from deep in the chest. |
+| `Dragon_Wing` | 2 | A wing beat: leather and a push of air. |
 
 ## Notes from building them
 

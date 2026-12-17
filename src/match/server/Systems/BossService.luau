@@ -1,6 +1,9 @@
--- The campaign bosses on one engine (docs/DESIGN.md act VI, docs/CODE_CONTRACT.md): the Matriarch
--- (LowTide), the Warden (ColdIron) and the Bloom (GreenSilence). Each is a big R15 rig in
--- workspace.Infected (attribute Boss = true) registered with InfectedService, so weapons hurt it through
+-- The campaign bosses on one engine (docs/DESIGN.md act VI, docs/CODE_CONTRACT.md, docs/FANTASY.md): the
+-- Drowned Queen (internal id Matriarch, LowTide), the Frost Giant (Warden, ColdIron) and the dragon
+-- Cindermaw (Dragon, GreenSilence). The first two are big R15 rigs; the dragon is a flying rig of
+-- rigid parts whose body and brain live in DragonBoss (it uses the fight, shrouds, pustules and
+-- callbacks below like the others). Every boss is in workspace.Infected (attribute Boss = true, BossName
+-- = what players call it) registered with InfectedService, so weapons hurt it through
 -- InfectedService.damage and its death fires InfectedService.Killed.
 --
 -- The fight happens in the site's circle. The boss walks slowly after the nearest standing target
@@ -15,13 +18,15 @@
 -- pustules grow at the site's Pustules spots (Models in workspace.Infected with Pustule = true, a
 -- Humanoid and a HumanoidRootPart, hurt through InfectedService.damage); each sends out guards until it
 -- is destroyed. When all three are gone (or the core calls BossService.dropShroud) the shroud falls and
--- the boss reels for a moment. Health scales with the squad size and the wave's HealthScale.
+-- the boss reels for a moment. Health scales with the squad size and the wave's HealthScale. The
+-- dragon's shroud is "it climbs out of reach" and its pustules are egg sacs (DragonBoss).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Enemies = require(Shared.Config.Enemies)
 local InfectedService = require(script.Parent.InfectedService)
+local DragonBoss = require(script.Parent.DragonBoss)
 
 local AssetLoader = nil
 do
@@ -44,6 +49,7 @@ BossService.Shroud = Instance.new("BindableEvent")
 local THINK = 0.1
 local STAGGER_AFTER_SHROUD = 2.2
 local INTRO = 2.4
+local DRAGON_INTRO = 3.5 -- it flies in from beyond the circle
 
 type Fight = { [string]: any }
 
@@ -65,6 +71,8 @@ local FLAVOUR_COLOURS = {
 	Seed = Color3.fromRGB(220, 200, 120),
 	Roots = Color3.fromRGB(150, 120, 80),
 	Spore = Color3.fromRGB(210, 240, 120),
+	Fire = Color3.fromRGB(255, 132, 46),
+	Landing = Color3.fromRGB(150, 120, 96),
 }
 
 local function now(): number
@@ -328,6 +336,51 @@ function Attacks.Homing(f: Fight, _target: Model): number?
 	return total
 end
 
+-- A ring sweeping out from `center` along the ground (a: Speed, MaxRadius, Band, Damage, Knockback,
+-- Airborne): anyone on the ground when it passes is hit; jump over it. The stomp, and the dragon landing.
+local function shockwave(f: Fight, center: Vector3, a: any, flavour: string): any
+	local entry = f.Entry
+	local started = now()
+	local travel = a.MaxRadius / a.Speed
+	I.sfx(entry, "Stomp")
+	I.fx("BossStomp", { P = center, S = a.Speed, R = a.MaxRadius, B = a.Band, F = flavour, T = started })
+	local resolved: { [Model]: boolean } = {}
+	local damageScale = scaleOf(f)
+	local zone = I.addZone({
+		Kind = "Stomp",
+		Position = center,
+		Radius = a.MaxRadius,
+		Height = 4,
+		Duration = travel + 0.1,
+		Flavour = flavour,
+		Attributes = { Speed = a.Speed, Band = a.Band },
+		OnStep = function(_zone, t)
+			local radius = (t - started) * a.Speed
+			for _, model in I.targets() do
+				local root = I.rootOf(model)
+				if root and not resolved[model] then
+					local distance = I.flatDist(root.Position, center)
+					if distance <= radius and distance <= a.MaxRadius then
+						resolved[model] = true
+						if math.abs(root.Position.Y - center.Y) < 9 and grounded(model, a.Airborne) then
+							f.StompHits = (f.StompHits or 0) + 1
+							I.hurt(entry, model, a.Damage * damageScale, {
+								Kind = "Boss",
+								Unblockable = true,
+								Knockback = I.flatUnit(root.Position - center) * a.Knockback + Vector3.new(0, 30, 0),
+							})
+						else
+							f.StompDodges = (f.StompDodges or 0) + 1
+						end
+					end
+				end
+			end
+		end,
+	})
+	table.insert(f.Zones, zone)
+	return zone
+end
+
 function Attacks.Stomp(f: Fight, _target: Model): number?
 	local a = f.Cfg.Attacks.Stomp
 	local entry = f.Entry
@@ -335,7 +388,6 @@ function Attacks.Stomp(f: Fight, _target: Model): number?
 	I.stopMoving(entry)
 	I.setTelegraph(entry, "Stomp", a.Windup, a.MaxRadius)
 	I.playRole(entry, "Stomp", a.Windup)
-	local travel = a.MaxRadius / a.Speed
 	local total = a.Windup + 0.8
 	f.BusyUntil = now() + total
 	local my = token(f)
@@ -344,44 +396,7 @@ function Attacks.Stomp(f: Fight, _target: Model): number?
 			return
 		end
 		I.setTelegraph(entry, nil)
-		local center = feetOf(f)
-		local started = now()
-		I.sfx(entry, "Stomp")
-		I.fx("BossStomp", { P = center, S = a.Speed, R = a.MaxRadius, B = a.Band, F = flavour, T = started })
-		local resolved: { [Model]: boolean } = {}
-		local damageScale = scaleOf(f)
-		local zone = I.addZone({
-			Kind = "Stomp",
-			Position = center,
-			Radius = a.MaxRadius,
-			Height = 4,
-			Duration = travel + 0.1,
-			Flavour = flavour,
-			Attributes = { Speed = a.Speed, Band = a.Band },
-			OnStep = function(_zone, t)
-				local radius = (t - started) * a.Speed
-				for _, model in I.targets() do
-					local root = I.rootOf(model)
-					if root and not resolved[model] then
-						local distance = I.flatDist(root.Position, center)
-						if distance <= radius and distance <= a.MaxRadius then
-							resolved[model] = true
-							if math.abs(root.Position.Y - center.Y) < 9 and grounded(model, a.Airborne) then
-								f.StompHits = (f.StompHits or 0) + 1
-								I.hurt(entry, model, a.Damage * damageScale, {
-									Kind = "Boss",
-									Unblockable = true,
-									Knockback = I.flatUnit(root.Position - center) * a.Knockback + Vector3.new(0, 30, 0),
-								})
-							else
-								f.StompDodges = (f.StompDodges or 0) + 1
-							end
-						end
-					end
-				end
-			end,
-		})
-		table.insert(f.Zones, zone)
+		shockwave(f, feetOf(f), a, flavour)
 	end)
 	return total
 end
@@ -568,7 +583,11 @@ local function buildPustule(f: Fight, spot: Vector3): Model
 	local model: Model
 	local colour = f.Cfg.Glow or Color3.fromRGB(220, 255, 140)
 	local fromAsset = false
-	if AssetLoader and AssetLoader.has then
+	if f.Dragon then
+		-- The dragon's egg sacs: eggs in a ring of scorched stones, ember light in their cracks.
+		model = DragonBoss.eggSac(f)
+		fromAsset = true
+	elseif AssetLoader and AssetLoader.has then
 		local ok, has = pcall(AssetLoader.has, "Pustule")
 		if ok and has then
 			local okClone, clone = pcall(AssetLoader.clone, "Pustule")
@@ -769,6 +788,9 @@ local function raiseShroud(f: Fight)
 	for _, spot in pickPustuleSpots(f, 3) do
 		spawnPustule(f, spot)
 	end
+	if f.Dragon then
+		DragonBoss.onShroud(f) -- it climbs out of reach
+	end
 	BossService.Shroud:Fire(true, f.ShroudIndex)
 	local callback = f.Callbacks and f.Callbacks.OnShroud
 	if callback then
@@ -801,6 +823,9 @@ dropShroud = function(f: Fight, reason: string)
 	I.playRole(entry, "Stagger")
 	f.BusyUntil = now() + STAGGER_AFTER_SHROUD
 	f.NextAttack = now() + STAGGER_AFTER_SHROUD + 0.5
+	if f.Dragon then
+		DragonBoss.onShroudBroken(f, reason) -- it falls out of the sky and reels
+	end
 	BossService.Shroud:Fire(false, f.ShroudIndex)
 	local callback = f.Callbacks and f.Callbacks.OnShroudBroken
 	if callback then
@@ -875,6 +900,9 @@ end
 
 -- Starts an attack by name (the tests call this directly). Returns how long it keeps the boss busy.
 local function perform(f: Fight, name: string, target: Model): number?
+	if f.Dragon then
+		return DragonBoss.perform(f, name, target)
+	end
 	local attack = (Attacks :: any)[name]
 	if not attack then
 		return nil
@@ -895,15 +923,8 @@ local function perform(f: Fight, name: string, target: Model): number?
 	return duration
 end
 
-local function thinkBoss(f: Fight, t: number)
-	local entry = f.Entry
-	local root = entry.Root
-	-- Never leaves the arena.
-	if I.flatDist(root.Position, f.Center) > f.Radius + 8 or root.Position.Y < f.Center.Y - 30 then
-		local back = groundPoint(clampToArena(f, root.Position, 8))
-		entry.Model:PivotTo(CFrame.new(back + Vector3.new(0, entry.Standing + 0.2, 0)) * root.CFrame.Rotation)
-	end
-	-- Pustules send out guards.
+-- Pustules (egg sacs) send out guards while the shroud is up.
+local function tickPustules(f: Fight, t: number)
 	if f.Shroud then
 		local every = f.Cfg.Pustule.GuardEvery or 9
 		for _, pustule in f.Pustules do
@@ -913,6 +934,17 @@ local function thinkBoss(f: Fight, t: number)
 			end
 		end
 	end
+end
+
+local function thinkBoss(f: Fight, t: number)
+	local entry = f.Entry
+	local root = entry.Root
+	-- Never leaves the arena.
+	if I.flatDist(root.Position, f.Center) > f.Radius + 8 or root.Position.Y < f.Center.Y - 30 then
+		local back = groundPoint(clampToArena(f, root.Position, 8))
+		entry.Model:PivotTo(CFrame.new(back + Vector3.new(0, entry.Standing + 0.2, 0)) * root.CFrame.Rotation)
+	end
+	tickPustules(f, t)
 	if t < f.BusyUntil then
 		return
 	end
@@ -952,6 +984,9 @@ local function finish(f: Fight)
 	if f.Connection then
 		f.Connection:Disconnect()
 		f.Connection = nil
+	end
+	if f.Dragon then
+		DragonBoss.finish(f)
 	end
 	for _, zone in f.Zones do
 		I.removeZone(zone)
@@ -1038,6 +1073,7 @@ function BossService.start(campaignId: string, site: any, callbacks: { [string]:
 	local away = I.flatUnit(center - squadCenter)
 	local spot = groundPoint(center + away * radius * 0.55)
 
+	local intro = if cfg.Dragon then DRAGON_INTRO else INTRO
 	local f: Fight = {
 		Kind = kind,
 		Cfg = cfg,
@@ -1054,20 +1090,17 @@ function BossService.start(campaignId: string, site: any, callbacks: { [string]:
 		Cooldowns = {},
 		Guards = 0,
 		Token = 0,
-		BusyUntil = now() + INTRO,
-		NextAttack = now() + INTRO + 1.5,
+		BusyUntil = now() + intro,
+		NextAttack = now() + intro + 1.5,
 		Stopped = false,
+		Dragon = cfg.Dragon == true,
 	}
-	local entry = I.spawnEntry(kind, spot, {
-		Regular = false,
-		NoAI = true,
-		Brain = "Boss",
-		Health = health,
-		Act = 6,
+	local hooks = {
 		DamageScale = wave.DamageScale or 1,
-		Face = squadCenter,
-		WaitForTemplate = 10,
-		OnDamage = function(e, amount)
+		OnDamage = function(e, amount, info)
+			if f.Dragon then
+				amount = DragonBoss.adjustDamage(f, amount, info)
+			end
 			return onDamage(f, e, amount)
 		end,
 		OnDeath = function()
@@ -1081,19 +1114,44 @@ function BossService.start(campaignId: string, site: any, callbacks: { [string]:
 		OnRemoved = function()
 			finish(f)
 		end,
-	})
+	}
+	local entry
+	if f.Dragon then
+		-- Cindermaw flies in from beyond the circle (DragonBoss builds, registers and moves it).
+		local ok, result = pcall(DragonBoss.spawn, f, health, hooks)
+		if ok then
+			entry = result
+		else
+			warn("[BossService] could not build the dragon: " .. tostring(result))
+		end
+	else
+		entry = I.spawnEntry(kind, spot, {
+			Regular = false,
+			NoAI = true,
+			Brain = "Boss",
+			Health = health,
+			Act = 6,
+			DamageScale = hooks.DamageScale,
+			Face = squadCenter,
+			WaitForTemplate = 10,
+			OnDamage = hooks.OnDamage,
+			OnDeath = hooks.OnDeath,
+			OnRemoved = hooks.OnRemoved,
+		})
+	end
 	if not entry then
 		warn("[BossService] could not spawn " .. kind)
 		return nil
 	end
 	f.Entry = entry
+	local title = Enemies.titleName(kind)
 	entry.Model:SetAttribute("Boss", true)
-	entry.Model:SetAttribute("BossName", cfg.Name)
+	entry.Model:SetAttribute("BossName", title)
 	entry.Model:SetAttribute("Campaign", cfg.Campaign)
 	fight = f
 	I.playRole(entry, "Roar", 1)
 	I.sfx(entry, "Roar")
-	I.fx("BossIntro", { M = entry.Model, N = cfg.Name })
+	I.fx("BossIntro", { M = entry.Model, N = title, E = cfg.Epithet })
 
 	local clock = 0
 	f.Connection = RunService.Heartbeat:Connect(function(dt)
@@ -1111,7 +1169,15 @@ function BossService.start(campaignId: string, site: any, callbacks: { [string]:
 		if BossService.Paused then
 			return
 		end
-		local ok, err = pcall(thinkBoss, f, now())
+		local t = now()
+		local ok, err = pcall(function()
+			if f.Dragon then
+				tickPustules(f, t)
+				DragonBoss.think(f, t)
+			else
+				thinkBoss(f, t)
+			end
+		end)
 		if not ok then
 			warn("[BossService] " .. tostring(err))
 		end
@@ -1162,7 +1228,27 @@ BossService.Internal = {
 			raiseShroud(fight)
 		end
 	end,
+	-- The dragon's state (position, Mode, Motion, Pose, counters), or nil.
+	dragon = function(): any
+		return fight and fight.D
+	end,
 	grounded = grounded,
 }
+
+-- What the dragon borrows from the fight engine.
+DragonBoss.bind({
+	token = token,
+	stillOn = stillOn,
+	alive = alive,
+	standing = standing,
+	squadSize = squadSize,
+	scaleOf = scaleOf,
+	clampToArena = clampToArena,
+	groundPoint = groundPoint,
+	orbPart = orbPart,
+	spawnGuards = spawnGuards,
+	shockwave = shockwave,
+	grounded = grounded,
+})
 
 return BossService

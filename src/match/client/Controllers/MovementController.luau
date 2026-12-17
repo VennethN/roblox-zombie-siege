@@ -1,7 +1,8 @@
 -- Your movement (docs/DESIGN.md "Movement"): walk, sprint (Shift), crouch (C), slide (C while
 -- sprinting), jump (Space) with one stamina bar, speed limits from aiming, reloading, medical items,
 -- injuries and armour (the server's SpeedMult/CanSprint/CanJump/Rooted attributes), fall damage with a
--- landing roll (C just before you land), footsteps and landing dips.
+-- landing roll (C just before you land), footsteps and landing dips. The Knight's shield charge is a short
+-- rush the server starts (the Dash effect); holding a guard up costs stamina (BlockCost).
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -35,6 +36,8 @@ local fallStartY: number? = nil
 local crouchPressedAt = -10
 local stepTimer = 0
 local currentSpeed = 0
+-- A rush (the shield charge): direction, speed and when it ends.
+local dash: { Direction: Vector3, Speed: number, Ends: number }? = nil
 
 local function stat(name: string): number
 	local value = LocalPlayer:GetAttribute("Stat_" .. name)
@@ -156,7 +159,7 @@ local function step(dt: number)
 		stamina = math.max(0, stamina - STAMINA.SprintPerSecond * stat("SprintCost") * dt)
 		lastDrain = t
 	elseif ClientState.Blocking then
-		stamina = math.max(0, stamina - STAMINA.BlockPerSecond * dt)
+		stamina = math.max(0, stamina - STAMINA.BlockPerSecond * stat("BlockCost") * dt)
 		lastDrain = t
 	elseif t - lastDrain > STAMINA.RegenDelay then
 		stamina = math.min(maxStamina(), stamina + STAMINA.RegenPerSecond * dt)
@@ -199,6 +202,15 @@ local function step(dt: number)
 	speed *= character:GetAttribute("SpeedMult") or 1
 	if rooted then
 		speed = 0
+	end
+	-- The shield charge carries you along at its own speed.
+	if dash and t < dash.Ends and not downed and not rooted then
+		local v = root.AssemblyLinearVelocity
+		root.AssemblyLinearVelocity = Vector3.new(dash.Direction.X * dash.Speed, math.min(v.Y, 0), dash.Direction.Z * dash.Speed)
+		humanoid:Move(dash.Direction, false)
+		speed = dash.Speed
+	elseif dash then
+		dash = nil
 	end
 	-- Ease into speed changes so movement has weight.
 	local rate = math.clamp(dt / MOVE.AccelTime, 0, 1)
@@ -295,6 +307,14 @@ function MovementController.init()
 	Remotes.get("Fx").OnClientEvent:Connect(function(kind, data)
 		if kind == "Stamina" and typeof(data) == "table" and typeof(data.Amount) == "number" then
 			MovementController.restoreStamina(data.Amount)
+		elseif kind == "Dash" and typeof(data) == "table" and typeof(data.Direction) == "Vector3" and typeof(data.Distance) == "number" then
+			local time = if typeof(data.Time) == "number" then math.max(0.1, data.Time) else 0.35
+			local flat = Vector3.new(data.Direction.X, 0, data.Direction.Z)
+			if flat.Magnitude > 0.1 and data.Distance > 0 then
+				dash = { Direction = flat.Unit, Speed = data.Distance / time, Ends = os.clock() + time }
+				MovementController.stopSprint()
+				FPSCamera.shake(0.05)
+			end
 		end
 	end)
 	Remotes.get("Knockback").OnClientEvent:Connect(function(velocity)

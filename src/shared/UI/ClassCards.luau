@@ -1,6 +1,6 @@
--- Class cards for the lobby's class menu: portrait, role, weapons and abilities, the class's level and
--- XP from the saved profile (player attributes ClassLevel_<Class>, ClassXP_<Class>, ClassXPNeed_<Class>),
--- and the primary choice that unlocks at level 3.
+-- Hero cards for the lobby's hero menu: portrait, role, the hero's fixed weapons and skills, the hero's
+-- level and XP from the saved profile (player attributes ClassLevel_<Hero>, ClassXP_<Hero>,
+-- ClassXPNeed_<Hero>), and the second weapon that unlocks at level 3.
 local Players = game:GetService("Players")
 
 local Classes = require(script.Parent.Parent.Config.Classes)
@@ -40,6 +40,17 @@ function ClassCards.build(parent: Instance, onPick: (classId: string, primary: s
 		UIKit.label(card, class.Role, { Position = UDim2.fromOffset(6, 156), Size = UDim2.new(1, -12, 0, 16), Font = F.Body, TextSize = 13, TextColor3 = class.Color })
 		UIKit.label(card, class.Description, { Position = UDim2.fromOffset(10, 176), Size = UDim2.new(1, -20, 0, 54), Font = F.Light, TextSize = 12, TextColor3 = C.Muted, TextYAlignment = Enum.TextYAlignment.Top })
 		local details = string.format("Q  %s\nF  %s\n%s: %s", class.Abilities.Q.Name, class.Abilities.F.Name, class.Innate.Name, class.Innate.Description)
+		-- The fixed kit: the sidearm and the blade beside the main weapon.
+		local extras = {}
+		for _, weaponId in { class.Sidearm, class.Melee } do
+			local weapon = Weapons.get(weaponId)
+			if weapon then
+				table.insert(extras, weapon.Name)
+			end
+		end
+		if #extras > 0 then
+			details ..= "\n+ " .. table.concat(extras, ", ")
+		end
 		UIKit.label(card, details, { Position = UDim2.fromOffset(10, 232), Size = UDim2.new(1, -20, 0, 64), Font = F.Body, TextSize = 12, TextColor3 = C.Bone, TextYAlignment = Enum.TextYAlignment.Top, TextXAlignment = Enum.TextXAlignment.Left })
 		local level = UIKit.label(card, "", { Position = UDim2.fromOffset(10, 298), Size = UDim2.new(1, -20, 0, 16), Font = F.Mono, TextSize = 12, TextColor3 = C.Accent, TextXAlignment = Enum.TextXAlignment.Left })
 		local xp = UIKit.bar(card, UDim2.new(1, -20, 0, 6), C.Accent, { Position = UDim2.fromOffset(10, 316) })
@@ -76,7 +87,7 @@ function ClassCards.build(parent: Instance, onPick: (classId: string, primary: s
 				local primary = LocalPlayer:GetAttribute("Primary_" .. id) or class.Primary
 				local weapon = Weapons.get(primary)
 				if level >= 3 then
-					entry.Primary.Text = string.format("PRIMARY: %s  ▸", if weapon then weapon.Name else primary)
+					entry.Primary.Text = string.format("WEAPON: %s  ▸", if weapon then weapon.Name else primary)
 					entry.Primary.BackgroundTransparency = 0
 				else
 					local alt = Weapons.get(class.AltPrimary)

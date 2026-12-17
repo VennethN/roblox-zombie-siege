@@ -10,21 +10,21 @@ Campaigns.LowTide = {
 	DisplayName = "Low Tide",
 	Region = "Harrowmouth",
 	Weather = "Rain",
-	Description = "A drowned harbour town in the rain: from the customs house to the ferry slip.",
+	Description = "A harbour town drowning under the Blight's tide: wardfires from the customs house down to the ferry slip.",
 	Color = Color3.fromRGB(150, 176, 196),
 }
 Campaigns.ColdIron = {
 	DisplayName = "Cold Iron",
 	Region = "Stellhorn Pass",
 	Weather = "Snow",
-	Description = "A snowbound mountain pass: over the frozen gorge and up to the ridge.",
+	Description = "A frozen pass of iron mines and a mountain chapel: over the gorge and up to the ridge.",
 	Color = Color3.fromRGB(196, 214, 240),
 }
 Campaigns.GreenSilence = {
 	DisplayName = "Green Silence",
 	Region = "Tamarind Ridge",
 	Weather = "Spores",
-	Description = "A jungle mining concession gone quiet: up the river to the mine mouth.",
+	Description = "A jungle mine that broke into a dragon's sleeping place: up the river to the mine mouth.",
 	Color = Color3.fromRGB(150, 184, 120),
 }
 

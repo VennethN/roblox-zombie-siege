@@ -70,9 +70,10 @@ function MatchLaunch.decode(data: any): Launch?
 	local classes: { [string]: string } = {}
 	if typeof(data.Classes) == "table" then
 		for _, userId in members do
-			local classId = data.Classes[tostring(userId)]
-			if Classes.get(classId) then
-				classes[tostring(userId)] = classId
+			-- Old class ids (an old lobby server) arrive as the heroes that replaced them.
+			local hero = Classes.resolve(data.Classes[tostring(userId)])
+			if hero then
+				classes[tostring(userId)] = hero
 			end
 		end
 	end

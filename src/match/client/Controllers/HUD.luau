@@ -220,6 +220,9 @@ local function buildWeapon()
 		TextSize = 18,
 		TextColor3 = C.Muted,
 	})
+	-- The rune staff's mana (in place of rounds).
+	refs.ManaBar = UIKit.bar(panel, UDim2.fromOffset(150, 8), Color3.fromRGB(110, 190, 228), { Position = UDim2.new(1, -164, 0, 40) })
+	refs.ManaBar.Frame.Visible = false
 	local slots = UIKit.frame(panel, { Position = UDim2.fromOffset(10, 56), Size = UDim2.new(1, -20, 0, 48), BackgroundTransparency = 1 })
 	UIKit.list(slots, Enum.FillDirection.Horizontal, 4)
 	refs.Slots = {}
@@ -285,6 +288,9 @@ local function buildCenter()
 	})
 	UIKit.corner(dot, 2)
 	refs.Crosshair = dot
+	-- The bow's draw and the staff's charge, under the crosshair.
+	refs.DrawMeter = UIKit.bar(gui, UDim2.fromOffset(90, 5), C.Accent, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 26) })
+	refs.DrawMeter.Frame.Visible = false
 	local hit = UIKit.frame(gui, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -395,36 +401,36 @@ local function updateVitals()
 		table.insert(status, '<font color="#c8b46e">FRACTURE: ' .. table.concat(fractured, ", ") .. "</font>")
 	end
 	if character:GetAttribute("Concussed") then
-		table.insert(status, '<font color="#c8b46e">CONCUSSED</font>')
+		table.insert(status, '<font color="#c8b46e">DAZED</font>')
 	end
 	if character:GetAttribute("Gas") then
-		table.insert(status, '<font color="#a6c85a">GAS</font>')
+		table.insert(status, '<font color="#a6c85a">FUMES</font>')
 	end
 	if character:GetAttribute("Rot") then
 		table.insert(status, '<font color="#9a6eaa">ROT: healing -30%</font>')
 	end
 	if character:GetAttribute("Rooted") then
-		table.insert(status, '<font color="#d65440">TETHERED</font>')
+		table.insert(status, '<font color="#d65440">CHAINED</font>')
 	end
 	local vest, helmet, mask = character:GetAttribute("Vest"), character:GetAttribute("Helmet"), character:GetAttribute("Mask")
 	local gear = {}
 	if vest then
-		table.insert(gear, string.format("Vest %d", vest))
+		table.insert(gear, string.format("Armour %d", vest))
 	end
 	if helmet then
-		table.insert(gear, string.format("Helmet %d", helmet))
+		table.insert(gear, string.format("Helm %d", helmet))
 	end
 	if mask then
 		table.insert(gear, string.format("Mask %ds", math.floor(mask)))
 	end
 	if character:GetAttribute("Lifeline") then
-		table.insert(gear, "Lifeline")
+		table.insert(gear, "Second Wind")
 	end
 	if #gear > 0 then
 		table.insert(status, '<font color="#96a0aa">' .. table.concat(gear, " · ") .. "</font>")
 	end
 	refs.Status.Text = table.concat(status, "  ")
-	refs.Scrip.Text = string.format("SCRIP  %d", LocalPlayer:GetAttribute("Scrip") or 0)
+	refs.Scrip.Text = string.format("EMBERS  %d", LocalPlayer:GetAttribute("Scrip") or 0)
 end
 
 local function setIcon(image: ImageLabel, name: string?)
@@ -440,7 +446,7 @@ local function updateWeapon()
 	if slot == 4 then
 		local id = LocalPlayer:GetAttribute("SelectedMed")
 		local item = Items.get(id)
-		refs.WeaponName.Text = if item then item.Name else "Medical"
+		refs.WeaponName.Text = if item then item.Name else "Remedies"
 		refs.FireMode.Text = if item then "LMB: use · 4: next" else ""
 		refs.Mag.Text = if item then tostring(LocalPlayer:GetAttribute("Item_" .. item.Id) or 0) else "0"
 		refs.Reserve.Text = ""
@@ -453,7 +459,23 @@ local function updateWeapon()
 		refs.Reserve.Text = ""
 	elseif weapon then
 		refs.WeaponName.Text = weapon.Name
-		if weapon.Kind == "Gun" then
+		refs.ManaBar.Frame.Visible = weapon.Kind == "Staff"
+		if weapon.Kind == "Bow" then
+			-- Arrows in the quiver; no magazine.
+			local arrows = WeaponController.mag(slot)
+			refs.FireMode.Text = if ClientState.Draw > 0 then string.format("DRAWN %d%%", math.floor(ClientState.Draw * 100)) else "HOLD LMB: DRAW · RELEASE: LOOSE"
+			refs.Mag.Text = tostring(arrows)
+			refs.Mag.TextColor3 = if arrows == 0 then C.Bad elseif arrows <= 8 then C.Orange else C.Text
+			refs.Reserve.Text = "ARROWS"
+		elseif weapon.Kind == "Staff" then
+			local mana = ClientState.Mana or 0
+			local max = ClientState.ManaMax or 100
+			refs.FireMode.Text = if ClientState.Charge >= 1 then "CHARGED · RELEASE RMB" elseif ClientState.Charge > 0 then "CHARGING" else "RMB HOLD: CHARGE"
+			refs.Mag.Text = tostring(math.floor(mana))
+			refs.Mag.TextColor3 = if mana < (weapon.Mana and weapon.Mana.Cost or 5) then C.Bad elseif mana < max * 0.25 then C.Orange else C.Text
+			refs.Reserve.Text = "MANA"
+			refs.ManaBar.set(mana / math.max(1, max))
+		elseif weapon.Kind == "Gun" then
 			local mode = LocalPlayer:GetAttribute("FireMode_" .. slot) or (weapon.Modes and weapon.Modes[1]) or ""
 			refs.FireMode.Text = string.upper(mode) .. (if ClientState.Reloading then "  ·  RELOADING" else "")
 			local mag = WeaponController.mag(slot)
@@ -461,7 +483,7 @@ local function updateWeapon()
 			refs.Mag.TextColor3 = if mag == 0 then C.Bad elseif mag <= (weapon.Mag or 30) * 0.25 then C.Orange else C.Text
 			refs.Reserve.Text = "/ " .. tostring(WeaponController.reserve(slot))
 		else
-			refs.FireMode.Text = "LMB light · RMB heavy · V block"
+			refs.FireMode.Text = if weapon.Shield then "LMB sword · RMB shield bash · V raise shield" else "LMB light · RMB heavy · V block"
 			refs.Mag.Text = ""
 			refs.Reserve.Text = ""
 		end
@@ -470,6 +492,9 @@ local function updateWeapon()
 		refs.FireMode.Text = ""
 		refs.Mag.Text = ""
 		refs.Reserve.Text = ""
+	end
+	if not weapon or slot > 3 then
+		refs.ManaBar.Frame.Visible = false
 	end
 	for i, s in refs.Slots do
 		s.Stroke.Transparency = if i == slot then 0.1 else 0.9
@@ -485,7 +510,7 @@ local function updateWeapon()
 				total += LocalPlayer:GetAttribute("Item_" .. id) or 0
 			end
 			local selected = LocalPlayer:GetAttribute("SelectedMed")
-			s.Text.Text = string.format("Meds %d", total)
+			s.Text.Text = string.format("Heals %d", total)
 			setIcon(s.Icon, "Item_" .. (if typeof(selected) == "string" then selected else "Bandage"))
 		else
 			local total = 0
@@ -593,12 +618,12 @@ local function updateTop()
 	local endsAt = GameState:GetAttribute("PhaseEndsAt") or 0
 	if phase == "Travel" then
 		local cost = GameState:GetAttribute("BeaconCost") or 0
-		objective = string.format("Power the beacon at %s%s", siteName, if cost > 0 then string.format(" (%d scrip)", cost) else "")
+		objective = string.format("Kindle the wardfire at %s%s", siteName, if cost > 0 then string.format(" (%d embers)", cost) else "")
 		local neglect = GameState:GetAttribute("NeglectEnds")
 		if GameState:GetAttribute("Stalker") then
-			timerText = "THE LATE MAN HUNTS YOU"
+			timerText = "THE PALE KNIGHT HUNTS YOU"
 		elseif neglect then
-			timerText = "The dark rises in " .. fmtTime(neglect - now())
+			timerText = "The Dark rises in " .. fmtTime(neglect - now())
 		end
 		refs.WaveBar.Frame.Visible = false
 	elseif phase == "Wave" or phase == "Boss" then
@@ -612,18 +637,18 @@ local function updateTop()
 		timerText = "Next wave in " .. fmtTime(endsAt - now())
 	elseif phase == "Supply" then
 		refs.WaveBar.Frame.Visible = false
-		objective = "Supply drop: restock (E at the cache) or vote to skip"
+		objective = "Wayfarer's cache: restock (E at the chest) or vote to skip"
 		timerText = string.format("%s  ·  skip votes %d", fmtTime((GameState:GetAttribute("SupplyEnds") or now()) - now()), GameState:GetAttribute("SupplyVotes") or 0)
 	elseif phase == "EvacCall" then
 		refs.WaveBar.Frame.Visible = false
-		objective = string.format("Call the evac at the radio (%d scrip)", GameState:GetAttribute("EvacCost") or 0)
+		objective = string.format("Call the escape at the speaking stone (%d embers)", GameState:GetAttribute("EvacCost") or 0)
 	elseif phase == "Surge" then
 		refs.WaveBar.Frame.Visible = false
-		objective = "Hold the landing zone until the evac arrives"
+		objective = "Hold the landing until the ship arrives"
 		timerText = fmtTime(endsAt - now())
 	elseif phase == "Boarding" then
 		refs.WaveBar.Frame.Visible = false
-		objective = "GET TO THE LANDING ZONE"
+		objective = "GET TO THE LANDING"
 		timerText = "Leaving in " .. fmtTime(endsAt - now())
 	elseif phase == "Waiting" then
 		refs.WaveBar.Frame.Visible = false
@@ -744,11 +769,11 @@ local function updateOverlay()
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if character and character:GetAttribute("Downed") then
 		local left = (character:GetAttribute("DownedUntil") or now()) - now()
-		refs.DownText.Text = string.format("YOU ARE DOWN<br/><font size=\"18\" color=\"#e8e2d2\">Bleeding out in %ds · shoot with your sidearm · a teammate can revive you (E)</font>", math.max(0, math.ceil(left)))
+		refs.DownText.Text = string.format("YOU ARE DOWN<br/><font size=\"18\" color=\"#e8e2d2\">Bleeding out in %ds · fight on with your sidearm · a teammate can revive you (E)</font>", math.max(0, math.ceil(left)))
 	elseif LocalPlayer:GetAttribute("InRun") and (not character or not humanoid or humanoid.Health <= 0 or character:GetAttribute("Dead")) then
 		local spectating = ClientState.Spectating
 		local who = if spectating then spectating.Name else "the squad"
-		refs.DownText.Text = string.format("YOU DIED<br/><font size=\"18\" color=\"#e8e2d2\">You return when the next beacon is powered · watching %s</font>", who)
+		refs.DownText.Text = string.format("YOU DIED<br/><font size=\"18\" color=\"#e8e2d2\">You return when the next wardfire is kindled · watching %s</font>", who)
 	else
 		refs.DownText.Text = ""
 	end
@@ -757,7 +782,7 @@ local function updateOverlay()
 	if character and character:GetAttribute("InDark") then
 		hint = "You are outside the light: get back inside the circle"
 	elseif LocalPlayer:GetAttribute("DraftPending") then
-		hint = "Field upgrade ready: press T"
+		hint = "Power card ready: press T"
 	end
 	refs.Hint.Text = hint
 	refs.Hint.TextColor3 = if character and character:GetAttribute("InDark") then C.Bad else C.Accent
@@ -771,6 +796,12 @@ local function updateCenter(dt: number)
 	-- with the cursor instead).
 	local aimingAway = if ClientState.ThirdPerson then ClientState.FreeMouse else ClientState.AdsAlpha >= 0.3
 	refs.Crosshair.Visible = not aimingAway and not scoped and not ClientState.Sprinting and not ClientState.MenuOpen
+	local meter = if ClientState.Draw > 0 then ClientState.Draw else ClientState.Charge
+	refs.DrawMeter.Frame.Visible = meter > 0 and not ClientState.MenuOpen
+	if meter > 0 then
+		refs.DrawMeter.set(meter)
+		refs.DrawMeter.Fill.BackgroundColor3 = if meter >= 1 then C.Good elseif ClientState.Charge > 0 then Color3.fromRGB(110, 190, 228) else C.Accent
+	end
 	hitAlpha = math.max(0, hitAlpha - dt * 4)
 	for _, bar in refs.HitBars do
 		bar.BackgroundTransparency = 1 - hitAlpha

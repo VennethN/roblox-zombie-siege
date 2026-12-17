@@ -6,7 +6,8 @@
 Checks that every remote the code uses is declared in src/shared/Remotes.luau, every sound cue the code
 plays exists in the audio regions (or, before the audio is built, in docs/AUDIO.md), and every animation
 name the code or configs refer to exists in Generated/AnimationData.luau, the uploaded ids or the
-contract in docs/ASSETS.md. Prints the problems and exits 1 if there are any.
+contract in docs/ASSETS.md, or has a stand-in in src/shared/AnimFallbacks.luau that does (the hero clips
+play existing ones until they are uploaded). Prints the problems and exits 1 if there are any.
 """
 
 from __future__ import annotations
@@ -139,7 +140,19 @@ def animation_names() -> set[str]:
             m = re.match(r"\| ([A-Z][A-Za-z0-9]+_[A-Za-z0-9_]+) \| [\d.]+ \|", row)
             if m:
                 names.add(m.group(1))
+    # A name with a stand-in clip counts once the stand-in exists.
+    for name, target in animation_fallbacks():
+        if target in names:
+            names.add(name)
     return names
+
+
+def animation_fallbacks() -> list[tuple[str, str]]:
+    """(name, stand-in) pairs from src/shared/AnimFallbacks.luau."""
+    path = SRC / "shared" / "AnimFallbacks.luau"
+    if not path.exists():
+        return []
+    return re.findall(r'^\t([A-Za-z0-9_]+) = "([A-Za-z0-9_]+)",', read(path), re.M)
 
 
 def used_animations() -> dict[str, set[str]]:
@@ -182,6 +195,9 @@ def main() -> int:
     for name, where in sorted(used_animations().items()):
         if name not in animations:
             problems.append(f"animation {name!r} doesn't exist ({', '.join(sorted(where))})")
+    for name, target in animation_fallbacks():
+        if target not in animations:
+            problems.append(f"animation {name!r} falls back to {target!r}, which doesn't exist (src/shared/AnimFallbacks.luau)")
     for line in problems:
         print(line)
     print(f"{len(problems)} problem(s): {len(remotes)} remotes, {len(cues)} cues, {len(animations)} animations known")

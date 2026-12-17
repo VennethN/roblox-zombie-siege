@@ -67,6 +67,8 @@ local Perks = loadModule("src/shared/Config/Perks.luau")
 local Run = loadModule("src/shared/Config/Run.luau")
 local okEnemies, Enemies = pcall(loadModule, "src/shared/Config/Enemies.luau")
 local AnimationData = if fs.isFile("src/shared/Generated/AnimationData.luau") then loadModule("src/shared/Generated/AnimationData.luau") else {}
+-- Hero clips play an existing clip until their own keyframes are exported (Shared/AnimFallbacks).
+local Fallbacks = if fs.isFile("src/shared/AnimFallbacks.luau") then loadModule("src/shared/AnimFallbacks.luau") else {}
 
 -- Animations the weapons and classes name (the Blender contract's new ones once exported).
 local wanted: { [string]: string } = {}
@@ -95,9 +97,13 @@ for _, name in { "Downed", "Revive", "Zombie_Walk", "Zombie_Idle", "Crouch_Idle"
 end
 local missingAnimations = {}
 for name, source in wanted do
-	if AnimationData[name] == nil then
+	local stand = Fallbacks[name]
+	if AnimationData[name] == nil and (stand == nil or AnimationData[stand] == nil) then
 		table.insert(missingAnimations, name .. " (" .. source .. ")")
 	end
+end
+for name, stand in Fallbacks do
+	check(AnimationData[stand] ~= nil, string.format("%s falls back to %s, which has no keyframes", name, stand))
 end
 table.sort(missingAnimations)
 check(#missingAnimations == 0, "animations missing from AnimationData: " .. table.concat(missingAnimations, ", "))
@@ -121,8 +127,12 @@ end
 -- Classes, items, upgrades, run pools.
 for _, classId in Classes.Order do
 	local class = Classes[classId]
-	for _, key in { "Primary", "AltPrimary", "Signature", "Sidearm" } do
+	for _, key in { "Primary", "AltPrimary", "Signature" } do
 		check(Weapons[class[key]] ~= nil, classId .. "." .. key .. " is not a weapon")
+	end
+	-- A sidearm and a melee weapon are optional (the Cleric's crossbow and the pistols work while downed).
+	for _, key in { "Sidearm", "Melee" } do
+		check(class[key] == nil or Weapons[class[key]] ~= nil, classId .. "." .. key .. " is not a weapon")
 	end
 	for item in class.StartItems do
 		check(Items[item] ~= nil, classId .. " starts with an unknown item " .. item)
