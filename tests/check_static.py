@@ -92,6 +92,34 @@ def used_cues() -> dict[str, set[str]]:
     return used
 
 
+# Members that only plugins and Open Cloud may write (Roblox API dump capability "PluginOrOpenCloud").
+# Open Cloud Luau execution (our real-server checks) may write them, but a live game server refuses the
+# write with an error, so code that sets one passes every server check and then breaks in the live game
+# (it once stopped the lobby and every campaign map from building: Terrain.Decoration).
+RESTRICTED_WRITES = {
+    "Decoration", "GrassLength", "LightingStyle", "PrioritizeLightingQuality", "LightAttenuationMode",
+    "RenderFidelity", "CollisionFidelity", "FluidFidelity", "SmoothingAngle", "LevelOfDetail",
+    "FallenPartsDestroyHeight", "FallHeightEnabled", "StreamingEnabled", "StreamingMinRadius",
+    "StreamingTargetRadius", "StreamOutBehavior", "StreamingIntegrityMode", "AuthorityMode",
+    "DefaultListenerLocation", "UseStrafingAnimations", "BanningEnabled", "InputSinkEnabled", "RunContext",
+    "VirtualCursorMode", "InteractionMode", "LoadDefaultChat", "CreateDefaultPlayerModule",
+    "CreateDefaultCommands", "CreateDefaultTextChannels", "ChatTranslationEnabled", "EnableDefaultVoice",
+    "UseAudioApi", "DefaultDistanceAttenuation", "MetalnessMap", "NormalMap", "RoughnessMap",
+    "CageMeshId", "ReferenceMeshId", "BindOffset", "Stiffness",
+}
+
+
+def restricted_writes() -> list[str]:
+    found = []
+    pattern = re.compile(r"\.(" + "|".join(sorted(RESTRICTED_WRITES)) + r")\s*=(?!=)")
+    for path in luau_files():
+        for number, line in enumerate(read(path).splitlines(), 1):
+            code = line.split("--", 1)[0]
+            if pattern.search(code):
+                found.append(f"{path.relative_to(ROOT)}:{number}: writes a member only plugins and Open Cloud may write: {line.strip()}")
+    return found
+
+
 def animation_names() -> set[str]:
     names: set[str] = set()
     data = SRC / "shared" / "Generated" / "AnimationData.luau"
@@ -145,6 +173,7 @@ def main() -> int:
     for name, where in sorted(used_remotes().items()):
         if name not in remotes:
             problems.append(f"remote {name!r} is used but not declared ({', '.join(sorted(where))})")
+    problems.extend(restricted_writes())
     cues = audio_cues()
     for name, where in sorted(used_cues().items()):
         if name not in cues:

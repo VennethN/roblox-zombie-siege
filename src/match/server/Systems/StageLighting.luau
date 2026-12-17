@@ -3,8 +3,9 @@
 -- Weather (rain, snow, drifting spores) is a set of particle emitters over the map; setWeather scales it
 -- and storm() gives the look of the Act II weather threat (rising tide, whiteout, spore drift).
 --
--- The look is built for Future lighting (Lighting.Technology = Future in the project file; the engine's
--- LightingStyle Realistic with lighting quality first) and the 2022 materials (MaterialService
+-- The look is built for Future lighting (Lighting.Technology = Future in the project file; LightingStyle
+-- and PrioritizeLightingQuality can only be set by plugins and Open Cloud, not by game scripts, and Rojo
+-- 7.4 can't write them into the place) and the 2022 materials (MaterialService
 -- .Use2022Materials in the project file): the environment's diffuse light and reflections at full
 -- strength so the physically based materials read, flat ambient kept low (darker at night) so the lamps
 -- and the moon shape the scene, the exposure carrying the overall level, mild desaturation and contrast
@@ -180,19 +181,7 @@ local function effect(className: string): any
 	return created
 end
 
-local styleSet = false
-
 function StageLighting.apply(preset: Preset)
-	if not styleSet then
-		styleSet = true
-		-- The engine's names for Future lighting (Lighting.Technology is deprecated and locked to scripts):
-		-- realistic lighting, quality first.
-		pcall(function()
-			local lighting = Lighting :: any
-			lighting.LightingStyle = (Enum :: any).LightingStyle.Realistic
-			lighting.PrioritizeLightingQuality = true
-		end)
-	end
 	Lighting.ClockTime = preset.ClockTime
 	Lighting.Brightness = preset.Brightness
 	Lighting.ExposureCompensation = preset.ExposureCompensation

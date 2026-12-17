@@ -205,11 +205,6 @@ end
 -- environment's light and reflections at full strength, low flat ambient, the floodlights and the fire
 -- barrel lighting the yard, a veiled sky with some stars, a bloom that only catches the lamps.
 local function setupLighting()
-	pcall(function()
-		local lighting = Lighting :: any
-		lighting.LightingStyle = (Enum :: any).LightingStyle.Realistic
-		lighting.PrioritizeLightingQuality = true
-	end)
 	Lighting.ClockTime = 22.2
 	Lighting.Brightness = 1.1
 	Lighting.ExposureCompensation = 0.3
@@ -268,8 +263,8 @@ local function ground()
 	terrain:SetMaterialColor(Enum.Material.Ground, rgb(56, 50, 40))
 	terrain:SetMaterialColor(Enum.Material.Mud, rgb(44, 38, 30))
 	terrain:SetMaterialColor(Enum.Material.Asphalt, rgb(38, 40, 42))
-	terrain.Decoration = true
-	terrain.GrassLength = 0.6
+	-- No grass blades: Terrain.Decoration and GrassLength can only be set by plugins and Open Cloud, not by
+	-- game scripts (a live server refuses the write and the whole build stops).
 	terrain:FillBlock(CFrame.new(0, -6, 0), Vector3.new(424, 8, 424), Enum.Material.Grass)
 	terrain:FillBlock(CFrame.new(0, -6, -1), Vector3.new(MAX_X - MIN_X + 20, 8, MAX_Z - MIN_Z + 20), Enum.Material.Ground)
 	local patches = Random.new(11)

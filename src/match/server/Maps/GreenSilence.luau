@@ -636,8 +636,8 @@ function GreenSilence.build(): Kit.Map
 	terrain.WaterReflectance = 0.45
 	terrain.WaterWaveSize = 0.08
 	terrain.WaterWaveSpeed = 5
-	terrain.Decoration = true
-	terrain.GrassLength = 0.8
+	-- No grass blades: Terrain.Decoration and GrassLength can only be set by plugins and Open Cloud, not by
+	-- game scripts (a live server refuses the write and the whole build stops).
 	Kit.terrain({
 		MinX = -704,
 		MinZ = -640,

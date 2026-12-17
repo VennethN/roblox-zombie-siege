@@ -901,8 +901,8 @@ function LowTide.build(): Kit.Map
 	terrain:SetMaterialColor(M.Grass, rgb(56, 66, 46))
 	terrain:SetMaterialColor(M.Mud, rgb(42, 38, 32))
 	terrain:SetMaterialColor(M.Rock, rgb(72, 72, 70))
-	terrain.Decoration = true
-	terrain.GrassLength = 0.55
+	-- No grass blades: Terrain.Decoration and GrassLength can only be set by plugins and Open Cloud, not by
+	-- game scripts (a live server refuses the write and the whole build stops).
 	-- No terrain water here (the harbour is the tide plane below), but keep any the same murky green-grey.
 	terrain.WaterColor = rgb(26, 40, 42)
 	terrain.WaterTransparency = 0.15

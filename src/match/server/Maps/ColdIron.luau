@@ -623,7 +623,8 @@ function ColdIron.build(): Kit.Map
 	terrain:SetMaterialColor(M.Ice, rgb(150, 182, 206))
 	terrain:SetMaterialColor(M.Asphalt, rgb(56, 58, 62))
 	terrain:SetMaterialColor(M.Pavement, rgb(118, 118, 116))
-	terrain.Decoration = false -- no grass under the snow
+	-- No grass blades: Terrain.Decoration and GrassLength can only be set by plugins and Open Cloud, not by
+	-- game scripts (a live server refuses the write and the whole build stops).
 	terrain.WaterColor = rgb(40, 62, 74)
 	terrain.WaterTransparency = 0.2
 	terrain.WaterReflectance = 0.7
