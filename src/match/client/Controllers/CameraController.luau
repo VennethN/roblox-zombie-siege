@@ -150,7 +150,8 @@ function CameraController.init()
 		end
 		local wantFov = if ads and hero and hero.Primary.AdsFov then hero.Primary.AdsFov else DEFAULT_FOV
 		camera.FieldOfView += (wantFov - camera.FieldOfView) * math.clamp(dt * 14, 0, 1)
-		UserInputService.MouseDeltaSensitivity = if ads then 0.55 else 1
+		-- Slower mouse the more the sights zoom in (about 0.55 for the rifle, 0.27 in the scope).
+		UserInputService.MouseDeltaSensitivity = if ads then math.clamp(wantFov / DEFAULT_FOV * 0.85, 0.2, 1) else 1
 
 		if locked or ads then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
