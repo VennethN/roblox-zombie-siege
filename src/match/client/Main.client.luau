@@ -19,6 +19,7 @@ local order = {
 	"Spectate",
 	"InfectedFx",
 	"WeatherFx",
+	"Objective",
 }
 
 local modules: { [string]: any } = {}

@@ -17,6 +17,7 @@ local Images = require(Shared.UI.Images)
 local ClientState = require(Shared.UI.ClientState)
 local EffectsController = require(script.Parent.EffectsController)
 local WeaponController = require(script.Parent.WeaponController)
+local Objective = require(script.Parent.Objective)
 
 local LocalPlayer = Players.LocalPlayer
 local GameState = ReplicatedStorage:WaitForChild("GameState")
@@ -55,19 +56,27 @@ local function buildTop()
 		Name = "Top",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.fromOffset(520, 92),
+		Size = UDim2.fromOffset(640, 108),
 		BackgroundTransparency = 1,
 	})
 	refs.Act = label(top, "", { Size = UDim2.new(1, 0, 0, 26), Font = F.Heading, TextSize = 24, TextColor3 = C.Accent })
-	refs.Objective = label(top, "", { Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 20), Font = F.Body, TextSize = 15, TextColor3 = C.Text })
-	local bar = UIKit.bar(top, UDim2.new(0.7, 0, 0, 10), C.Accent, { Position = UDim2.new(0.15, 0, 0, 52) })
+	-- Six pips, one per beacon: lit, the one being held or walked to, still ahead.
+	local pips = UIKit.frame(top, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 28), Size = UDim2.fromOffset(6 * 22, 10), BackgroundTransparency = 1 })
+	UIKit.list(pips, Enum.FillDirection.Horizontal, 8, Enum.HorizontalAlignment.Center)
+	refs.Pips = {}
+	for i = 1, 6 do
+		local pip = UIKit.frame(pips, { Size = UDim2.fromOffset(10, 10), Rotation = 45, BackgroundColor3 = C.Muted, BackgroundTransparency = 0.6, LayoutOrder = i })
+		refs.Pips[i] = pip
+	end
+	refs.Objective = label(top, "", { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 24), Font = F.Heading, TextSize = 20, TextColor3 = C.Text })
+	local bar = UIKit.bar(top, UDim2.new(0.6, 0, 0, 10), C.Accent, { Position = UDim2.new(0.2, 0, 0, 72) })
 	refs.WaveBar = bar
-	refs.Timer = label(top, "", { Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 22), Font = F.Mono, TextSize = 17, TextColor3 = C.Bone })
+	refs.Timer = label(top, "", { Position = UDim2.fromOffset(0, 84), Size = UDim2.new(1, 0, 0, 22), Font = F.Mono, TextSize = 17, TextColor3 = C.Bone })
 	-- Compass
 	local compass = UIKit.frame(gui, {
 		Name = "Compass",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 106),
+		Position = UDim2.new(0.5, 0, 0, 122),
 		Size = UDim2.fromOffset(420, 22),
 		BackgroundTransparency = 0.6,
 		ClipsDescendants = true,
@@ -622,7 +631,34 @@ local function updateTop()
 	else
 		refs.WaveBar.Frame.Visible = false
 	end
+	-- Distance to where you need to be, and the warning when a wave catches you outside the light.
+	local goal = Objective.current()
+	local character = LocalPlayer.Character
+	local me = character and character:FindFirstChild("HumanoidRootPart")
+	refs.Objective.TextColor3 = C.Text
+	if goal and me and me:IsA("BasePart") then
+		local flat = Vector3.new(goal.Position.X - me.Position.X, 0, goal.Position.Z - me.Position.Z).Magnitude
+		if flat > goal.Radius then
+			if phase == "Wave" or phase == "Boss" then
+				objective = "BACK TO THE LIGHT · " .. math.floor(flat * 0.28 + 0.5) .. " m"
+				refs.Objective.TextColor3 = C.Bad
+			elseif objective and objective ~= "" then
+				objective ..= "  ·  " .. math.floor(flat * 0.28 + 0.5) .. " m"
+			end
+		end
+	end
 	refs.Objective.Text = objective or ""
+	local travelling = phase == "Travel"
+	local currentPip = if travelling then act + 1 else act
+	for i, pip in refs.Pips do
+		if i < currentPip then
+			pip.BackgroundColor3, pip.BackgroundTransparency = C.Good, 0.1
+		elseif i == currentPip then
+			pip.BackgroundColor3, pip.BackgroundTransparency = C.Accent, 0
+		else
+			pip.BackgroundColor3, pip.BackgroundTransparency = C.Muted, 0.6
+		end
+	end
 	refs.Timer.Text = timerText
 	refs.Timer.TextColor3 = if GameState:GetAttribute("Stalker") or (phase == "Travel" and (GameState:GetAttribute("NeglectEnds") or math.huge) - now() < 30) then C.Bad else C.Bone
 end

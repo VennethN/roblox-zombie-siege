@@ -7,6 +7,8 @@ return {
 	Title = "Cold Iron",
 	Region = "Stellhorn Pass",
 	Blurb = "Eleven days ago an avalanche closed Stellhorn Pass, and the Cordon wrote off everyone behind it. One army signaller is still on the mast, and the town's last families are freezing in the chapel. Bring them over the gorge and up to the ridge, past a sanatorium nobody is supposed to go near.",
+	-- The run in one line, for the briefing and the status screen: where to go and what ends it.
+	Goal = "Bring the chapel families over Stellhorn Pass: light the six beacons from the Plough Depot up to the ridge, kill the Warden, then radio for the helicopter and hold the helipad until it lands.",
 
 	Contact = {
 		Name = "Corporal Annika Falk",

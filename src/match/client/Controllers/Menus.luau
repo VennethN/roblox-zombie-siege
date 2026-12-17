@@ -191,8 +191,46 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Run status (Tab) and settings (P)
 
+-- The campaign's goal (from its story data) and the route of beacons: lit ones ticked, the one being
+-- held or walked to highlighted.
+local function planLines(lines: { string })
+	local campaignId = GameState:GetAttribute("Campaign")
+	local storyFolder = Shared:FindFirstChild("Story")
+	local module = if typeof(campaignId) == "string" and storyFolder then storyFolder:FindFirstChild(campaignId) else nil
+	local goal: string? = nil
+	if module and module:IsA("ModuleScript") then
+		local ok, story = pcall(require, module)
+		if ok and typeof(story) == "table" and typeof(story.Goal) == "string" then
+			goal = story.Goal
+		end
+	end
+	table.insert(lines, '<font color="#e8b252">THE PLAN</font>')
+	if goal then
+		table.insert(lines, goal)
+	end
+	local route = GameState:GetAttribute("Route")
+	if typeof(route) == "string" and route ~= "" then
+		local act = GameState:GetAttribute("Act") or 0
+		local travelling = GameState:GetAttribute("Phase") == "Travel"
+		local current = if travelling then act + 1 else act
+		local parts = {}
+		for i, name in string.split(route, "|") do
+			if i < current then
+				table.insert(parts, '<font color="#84c478">✓ ' .. name .. "</font>")
+			elseif i == current then
+				table.insert(parts, '<font color="#e8b252">▶ ' .. name .. "</font>")
+			else
+				table.insert(parts, '<font color="#968e84">' .. name .. "</font>")
+			end
+		end
+		table.insert(lines, table.concat(parts, "  ›  "))
+	end
+	table.insert(lines, "")
+end
+
 local function renderStatus()
 	local lines = {}
+	planLines(lines)
 	local perks = string.split(LocalPlayer:GetAttribute("Perks") or "", ",")
 	table.insert(lines, string.format('<font color="#e8b252">FIELD UPGRADES</font>  %d / %d stars', LocalPlayer:GetAttribute("StarsUsed") or 0, LocalPlayer:GetAttribute("Capacity") or 0))
 	for _, id in perks do

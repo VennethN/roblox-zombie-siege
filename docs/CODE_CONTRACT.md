@@ -145,6 +145,7 @@ ctx.Squad.isDowned(model: Model): boolean
 return {
 	Id = "LowTide", Title = "Low Tide", Region = "Harrowmouth",
 	Blurb = "...", -- 2-3 sentences for the lobby card
+	Goal = "...", -- the run in one line (where to go, what ends it), for the briefing and the status screen
 	Contact = { Name = "...", Callsign = "...", Role = "..." },
 	Boss = { Id = "Matriarch", Name = "...", Description = "..." },
 	Acts = { -- 6, in order; Site = the site id from the table above

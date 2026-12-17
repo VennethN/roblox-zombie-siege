@@ -9,6 +9,8 @@ return {
 	Title = "Green Silence",
 	Region = "Tamarind Ridge",
 	Blurb = "Blasting at Corvane's mine on Tamarind Ridge broke into a cave, and the research camp went quiet. Now its doctor is on the radio, asking the Kiln to bring out the village and the camp before the company's boats come back. The doctor sounds very calm.",
+	-- The run in one line, for the briefing and the status screen: where to go and what ends it.
+	Goal = "Bring the village and the camp out of Tamarind Ridge: light the six beacons from the River Landing up to the mine, kill the Bloom, then radio for the helicopter and hold the helipad until it lands.",
 
 	Contact = {
 		Name = "Dr. Saal",

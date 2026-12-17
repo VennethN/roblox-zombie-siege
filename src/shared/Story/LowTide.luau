@@ -7,6 +7,8 @@ return {
 	Title = "Low Tide",
 	Region = "Harrowmouth",
 	Blurb = "Harrowmouth's lower town has been walled off for three weeks, and at dawn's high water the Cordon means to close it for good. Thirty-eight people are still hiding in the fish market. Go in at low tide, get them to the ferry slip, and get out before the sea does.",
+	-- The run in one line, for the briefing and the status screen: where to go and what ends it.
+	Goal = "Get the survivors out of Harrowmouth: light the six beacons from the Customs House down to the Ferry Terminal, kill the Matriarch at the slip, then radio the Patience and hold the pier until she comes in.",
 
 	Contact = {
 		Name = "Amos Kerrow",

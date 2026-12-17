@@ -3,7 +3,7 @@
 -- retry. Everything clients show comes from GameState attributes:
 --   Phase ("Waiting", "Travel", "Wave", "Break", "Supply", "Boss", "EvacCall", "Surge", "Boarding",
 --   "Results"), PhaseEndsAt, Act, ActName, Round, TotalRounds, Wave, WavesInRound, Killed, Quota, Alive,
---   Campaign, Difficulty, Modifiers, Threat, NeglectEnds, Stalker, Result.
+--   Campaign, Difficulty, Modifiers, Threat, NeglectEnds, Stalker, Result, Route (site names, "|"-separated).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -869,6 +869,12 @@ end
 
 -- Runs runs until the squad stops retrying.
 function RunDirector.start(map: any)
+	-- The six sites in order, for the briefing and the objective panel.
+	local names = {}
+	for _, site in map.Sites or {} do
+		table.insert(names, site.Name)
+	end
+	GameState.set("Route", table.concat(names, "|"))
 	task.spawn(function()
 		while true do
 			local victory = runOnce(map)
