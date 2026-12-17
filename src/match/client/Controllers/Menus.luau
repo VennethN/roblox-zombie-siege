@@ -45,6 +45,7 @@ end
 
 local function closeDraft()
 	draftFrame.Visible = false
+	UIKit.releaseFocus(draftFrame)
 	ClientState.setMenu("Draft", false)
 end
 
@@ -54,6 +55,7 @@ local function openDraft()
 	end
 	draftFrame.Visible = true
 	ClientState.setMenu("Draft", true)
+	task.defer(UIKit.focusFirst, draftFrame)
 end
 
 local function renderDraft()
@@ -110,6 +112,7 @@ end
 
 local function closeSupply()
 	supplyFrame.Visible = false
+	UIKit.releaseFocus(supplyFrame)
 	ClientState.setMenu("Supply", false)
 end
 
@@ -155,6 +158,7 @@ local function openSupply()
 	renderSupply()
 	supplyFrame.Visible = true
 	ClientState.setMenu("Supply", true)
+	task.defer(UIKit.focusFirst, supplyFrame)
 end
 
 local function buildSupply()
@@ -290,6 +294,7 @@ local function buildSettings()
 	slider(settingsFrame, 180, "Volume", "Volume", 0, 1, 1, "%.2f")
 	UIKit.button(settingsFrame, "CLOSE  [P]", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -12), Size = UDim2.fromOffset(130, 30), BackgroundColor3 = C.PanelLight, TextColor3 = C.Text }, function()
 		settingsFrame.Visible = false
+		UIKit.releaseFocus(settingsFrame)
 		ClientState.setMenu("Settings", false)
 	end)
 end
@@ -358,6 +363,11 @@ function Menus.init()
 		if state == Enum.UserInputState.Begin then
 			settingsFrame.Visible = not settingsFrame.Visible
 			ClientState.setMenu("Settings", settingsFrame.Visible)
+			if settingsFrame.Visible then
+				task.defer(UIKit.focusFirst, settingsFrame)
+			else
+				UIKit.releaseFocus(settingsFrame)
+			end
 		end
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.KeyCode.P)

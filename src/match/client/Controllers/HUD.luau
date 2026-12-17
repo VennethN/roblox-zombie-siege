@@ -29,7 +29,7 @@ local gui: ScreenGui
 local refs: { [string]: any } = {}
 local hitAlpha = 0
 local hitKill = false
-local damageMarks: { { Frame: Frame, From: Vector3, Ends: number } } = {}
+local damageMarks: { { Frame: Frame, Arc: Frame, From: Vector3, Ends: number } } = {}
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -750,7 +750,7 @@ local function updateCenter(dt: number)
 			local localDir = camera.CFrame:VectorToObjectSpace(d)
 			local angle = math.atan2(localDir.X, -localDir.Z)
 			mark.Frame.Rotation = math.deg(angle)
-			mark.Frame.BackgroundTransparency = 1 - math.clamp(left, 0, 1) * 0.8
+			mark.Arc.BackgroundTransparency = 1 - math.clamp(left, 0, 1) * 0.85
 		end
 	end
 end
@@ -785,7 +785,7 @@ local function addDamageMark(from: Vector3)
 	})
 	local arc = UIKit.frame(frame, { Size = UDim2.fromOffset(6, 34), BackgroundColor3 = C.Bad, BackgroundTransparency = 0.15 })
 	UIKit.corner(arc, 3)
-	table.insert(damageMarks, { Frame = frame, From = from, Ends = os.clock() + 1.2 })
+	table.insert(damageMarks, { Frame = frame, Arc = arc, From = from, Ends = os.clock() + 1.2 })
 end
 
 function HUD.init()

@@ -92,12 +92,18 @@ function Spectate.init()
 			index -= 1
 		end
 	end)
-	-- Revive prompts are per teammate: only show the one meant for you.
+	-- Revive prompts are per teammate: only show the one meant for you. The server switches a prompt off
+	-- and on again to cancel a hold, which would show it again here, so keep it off.
 	local function filter(inst: Instance)
 		if inst:IsA("ProximityPrompt") and inst:GetAttribute("RevivePrompt") then
 			local forUser = inst:GetAttribute("For")
 			if forUser ~= nil and forUser ~= LocalPlayer.UserId then
 				inst.Enabled = false
+				inst:GetPropertyChangedSignal("Enabled"):Connect(function()
+					if inst.Enabled then
+						inst.Enabled = false
+					end
+				end)
 			end
 		end
 	end

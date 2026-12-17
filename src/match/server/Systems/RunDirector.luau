@@ -792,6 +792,7 @@ local function awardAndReport(map: any, victory: boolean)
 end
 
 local function resetRun(map: any)
+	ctx.Fx("Alarm", { On = false })
 	clearThreats()
 	ctx.Infected.stopWave()
 	ctx.Infected.clearAll()

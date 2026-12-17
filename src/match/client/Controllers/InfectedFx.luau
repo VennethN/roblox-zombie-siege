@@ -618,16 +618,27 @@ local function refreshLinksTo(id: number)
 	end
 end
 
+-- Roblox draws at most 31 Highlights at once, and wind-ups, shrouds and pustules need theirs: marks
+-- (a Scout's flare can mark a whole crowd) get at most this many; the rest show as slots free up.
+local MAX_MARKS = 14
+local markCount = 0
+
+local function dropMark(w: Watch)
+	if w.MarkHighlight then
+		w.MarkHighlight:Destroy()
+		w.MarkHighlight = nil
+		markCount = math.max(0, markCount - 1)
+	end
+end
+
 local function showMark(w: Watch)
 	local untilTime = w.Model:GetAttribute("Marked")
 	if typeof(untilTime) ~= "number" or untilTime <= now() or w.Dead then
-		if w.MarkHighlight then
-			w.MarkHighlight:Destroy()
-			w.MarkHighlight = nil
-		end
+		dropMark(w)
 		return
 	end
-	if not w.MarkHighlight then
+	if not w.MarkHighlight and markCount < MAX_MARKS then
+		markCount += 1
 		local highlight = Instance.new("Highlight")
 		highlight.FillTransparency = 1
 		highlight.OutlineColor = MARK
@@ -756,9 +767,7 @@ local function cleanup(model: Model)
 	clearShroud(w)
 	destroyAll(w.PustuleParts)
 	w.PustuleParts = nil
-	if w.MarkHighlight then
-		w.MarkHighlight:Destroy()
-	end
+	dropMark(w)
 	if w.Loop then
 		w.Loop:Destroy()
 	end
@@ -776,10 +785,7 @@ local function onDead(w: Watch)
 	clearTether(w)
 	clearLink(w)
 	clearShroud(w)
-	if w.MarkHighlight then
-		w.MarkHighlight:Destroy()
-		w.MarkHighlight = nil
-	end
+	dropMark(w)
 	if w.Loop then
 		w.Loop:Destroy()
 		w.Loop = nil
@@ -1599,12 +1605,18 @@ function InfectedFx.init()
 
 	-- Every frame: wind-ups, marks, shrouded fading, updaters.
 	local fadeClock = 0
+	local markClock = 0
 	RunService.RenderStepped:Connect(function(dt)
 		local t = os.clock()
 		fadeClock += dt
 		local doFade = fadeClock >= 0.05
 		if doFade then
 			fadeClock = 0
+		end
+		markClock += dt
+		local doMarks = markClock >= 0.5
+		if doMarks then
+			markClock = 0
 		end
 		local camera = cameraPosition()
 		local serverNow = now()
@@ -1615,9 +1627,11 @@ function InfectedFx.init()
 			if w.MarkHighlight then
 				local untilTime = model:GetAttribute("Marked")
 				if typeof(untilTime) ~= "number" or untilTime <= serverNow then
-					w.MarkHighlight:Destroy()
-					w.MarkHighlight = nil
+					dropMark(w)
 				end
+			elseif doMarks and markCount < MAX_MARKS and not w.Dead and model:GetAttribute("Marked") then
+				-- A mark that found no free slot when it came.
+				showMark(w)
 			end
 			if doFade and w.Shrouded and not w.Dead then
 				local root = rootOf(model)

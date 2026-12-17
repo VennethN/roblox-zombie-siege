@@ -187,6 +187,7 @@ local function showResults(data: any)
 	resultsEpilogue.Text = tostring(data.Epilogue or "")
 	resultsStats.Text = string.format("%d kills   ·   +%d XP (%s)%s", data.Kills or 0, data.XP or 0, tostring(data.Class or ""), if data.LevelUp then string.format('   ·   <font color="#84c478">LEVEL %d!</font>', data.Level or 1) else "")
 	resultsRetry.Text = "RETRY"
+	task.defer(UIKit.focusFirst, resultsFrame)
 	resultsEnds = os.clock() + (data.Duration or 25)
 	task.spawn(function()
 		while resultsFrame.Visible and os.clock() < resultsEnds do
@@ -241,6 +242,7 @@ function StoryUI.init()
 	GameState:GetAttributeChangedSignal("Phase"):Connect(function()
 		if GameState:GetAttribute("Phase") ~= "Results" and resultsFrame.Visible then
 			resultsFrame.Visible = false
+			UIKit.releaseFocus(resultsFrame)
 			ClientState.setMenu("Results", false)
 		end
 	end)

@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config.Game)
 local Weapons = require(Shared.Config.Weapons)
 local Remotes = require(Shared.Remotes)
+local Stats = require(Shared.Combat.Stats)
 local ClientState = require(Shared.UI.ClientState)
 local FPSCamera = require(script.Parent.FPSCamera)
 local EffectsController = require(script.Parent.EffectsController)
@@ -37,7 +38,7 @@ local currentSpeed = 0
 
 local function stat(name: string): number
 	local value = LocalPlayer:GetAttribute("Stat_" .. name)
-	return if typeof(value) == "number" then value else (if name == "MaxStamina" then 0 else 1)
+	return if typeof(value) == "number" then value else Stats.get(nil, name)
 end
 
 local function maxStamina(): number

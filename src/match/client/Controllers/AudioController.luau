@@ -19,7 +19,6 @@ local GameState = ReplicatedStorage:WaitForChild("GameState")
 local AudioController = {}
 
 local FADE = 2.5
-local rng = Random.new()
 
 local musicGroup = Instance.new("SoundGroup")
 musicGroup.Name = "Music"
@@ -150,47 +149,6 @@ local function stinger(cue: string)
 	EffectsController.playSound(cue, nil, 1)
 end
 
-local nextGroan = 0
-local GROANS: { [string]: string } = {
-	Shambler = "Shambler_Groan",
-	Runner = "Runner_Shriek",
-	Bloater = "Bloater_Gurgle",
-	Brute = "Brute_Roar",
-	Leech = "Shambler_Groan",
-}
-
-local function ambientGroans()
-	local t = os.clock()
-	if t < nextGroan then
-		return
-	end
-	nextGroan = t + rng:NextNumber(1.2, 2.8)
-	local folder = workspace:FindFirstChild("Infected")
-	local camera = workspace.CurrentCamera
-	if not folder or not camera then
-		return
-	end
-	local candidates = {}
-	for _, model in folder:GetChildren() do
-		if model:IsA("Model") then
-			local root = model:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") and (root.Position - camera.CFrame.Position).Magnitude < 70 then
-				table.insert(candidates, model)
-			end
-		end
-	end
-	if #candidates == 0 then
-		return
-	end
-	local model = candidates[rng:NextInteger(1, #candidates)]
-	local kind = model:GetAttribute("Kind")
-	local cue = GROANS[if typeof(kind) == "string" then kind else "Shambler"] or "Shambler_Groan"
-	local root = model:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		EffectsController.playSound(cue, root, 0.9)
-	end
-end
-
 local function step(dt: number)
 	local character = LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -219,7 +177,6 @@ local function step(dt: number)
 			heartbeat.Sound:Play()
 		end
 	end
-	ambientGroans()
 	-- Volume setting
 	local volume = LocalPlayer:GetAttribute("Settings_Volume")
 	local v = if typeof(volume) == "number" then volume else 1

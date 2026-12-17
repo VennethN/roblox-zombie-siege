@@ -31,6 +31,7 @@ Perks.Additive = {
 	Pellets = true,
 	ExtraMines = true,
 	FlareTime = true,
+	FireWalk = true, -- 1 = aiming and firing don't slow you (the Gunner); 0 for everyone else
 }
 
 Perks.Rarity = {

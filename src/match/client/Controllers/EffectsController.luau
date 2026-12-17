@@ -253,12 +253,13 @@ local function explosion(position: Vector3, radius: number)
 end
 
 local function flashbang(position: Vector3, radius: number)
-	effectPart({
+	local flash = effectPart({
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(1, 1, 1),
 		CFrame = CFrame.new(position),
 		Color = Color3.new(1, 1, 1),
 	})
+	fadeOut(flash, 0.2, Vector3.new(7, 7, 7))
 	EffectsController.playSound("Flashbang", position, 1)
 	local camera = workspace.CurrentCamera
 	local d = distanceToMe(position)
@@ -479,6 +480,15 @@ function EffectsController.init()
 	Remotes.get("ShotFx").OnClientEvent:Connect(function(shooter, weaponId, origin, direction, seed)
 		if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" and typeof(seed) == "number" and typeof(weaponId) == "string" then
 			shotFx(shooter, weaponId, origin, direction, seed)
+		end
+	end)
+	-- The final-surge siren belongs to the evac: whatever happens, it stops when that part of the run ends.
+	local gameState = ReplicatedStorage:WaitForChild("GameState")
+	gameState:GetAttributeChangedSignal("Phase"):Connect(function()
+		local phase = gameState:GetAttribute("Phase")
+		if alarmSound and phase ~= "Surge" and phase ~= "Boarding" then
+			alarmSound:Stop()
+			alarmSound = nil
 		end
 	end)
 	Remotes.get("Fx").OnClientEvent:Connect(function(kind, data)

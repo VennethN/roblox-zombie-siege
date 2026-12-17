@@ -838,6 +838,13 @@ updateTorch = function(camera: CFrame, character: Model)
 	end
 end
 
+-- Takes the arms, gun and camera flashlight out of the world (dead or spectating).
+function ViewModel.hide()
+	if container and container.Parent then
+		container.Parent = nil
+	end
+end
+
 function ViewModel.toggleTorch()
 	torchOn = not torchOn
 end

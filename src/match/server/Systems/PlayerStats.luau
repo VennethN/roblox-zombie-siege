@@ -54,6 +54,7 @@ local CLIENT_STATS = {
 	"FireWalk",
 	"MedSpeed",
 	"Pellets",
+	"MagSize",
 }
 
 local function changed(owner: Owner)

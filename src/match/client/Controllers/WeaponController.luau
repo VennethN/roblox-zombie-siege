@@ -18,6 +18,7 @@ local Classes = require(Shared.Config.Classes)
 local Config = require(Shared.Config.Game)
 local Remotes = require(Shared.Remotes)
 local Ballistics = require(Shared.Combat.Ballistics)
+local Stats = require(Shared.Combat.Stats)
 local ClientState = require(Shared.UI.ClientState)
 local FPSCamera = require(script.Parent.FPSCamera)
 local ViewModel = require(script.Parent.ViewModel)
@@ -64,6 +65,11 @@ local throwIndex = 1
 local breathLeft = 4
 local breathCooldown = 0
 local reloadingAnim = false
+-- A reload request waits for the server's Reloading attribute; if it never comes (the server refused:
+-- downed on a primary, wrong slot, full mag), the watchdog gives the gun back.
+local reloadRequest = 0
+local reloadAcked = false
+local lastLocalEquip = 0
 local lastStance = ""
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
@@ -75,7 +81,7 @@ end
 
 local function stat(name: string): number
 	local value = LocalPlayer:GetAttribute("Stat_" .. name)
-	return if typeof(value) == "number" then value else (if name == "Pellets" then 0 else 1)
+	return if typeof(value) == "number" then value else Stats.get(nil, name)
 end
 
 local function character(): Model?
@@ -211,6 +217,7 @@ local function equip(slot: number)
 	reloadingAnim = false
 	if slot <= 3 then
 		local weapon = weaponIn(slot)
+		lastLocalEquip = now()
 		Remotes.get("Equip"):FireServer(slot)
 		ViewModel.setWeapon(weapon and weapon.Id)
 		ViewModel.equip()
@@ -261,6 +268,9 @@ local function reload()
 		EffectsController.notify("Concussed: you can't reload", Color3.fromRGB(230, 140, 110))
 		return
 	end
+	if downed() and slot ~= 2 then
+		return
+	end
 	local mag = WeaponController.mag(slot)
 	local size = math.floor((weapon.Mag or 1) * stat("MagSize") + 0.5)
 	if mag >= size or WeaponController.reserve(slot) <= 0 then
@@ -269,7 +279,17 @@ local function reload()
 	setAds(false)
 	ClientState.Reloading = true
 	reloadingAnim = true
+	reloadRequest += 1
+	local request = reloadRequest
+	reloadAcked = false
 	Remotes.get("Reload"):FireServer()
+	task.delay(1, function()
+		if request == reloadRequest and not reloadAcked and ClientState.Reloading and not LocalPlayer:GetAttribute("Reloading") then
+			ClientState.Reloading = false
+			reloadingAnim = false
+			ViewModel.stopAction()
+		end
+	end)
 	local style = weapon.Reload.Style
 	if style == "Tube" then
 		local shells = math.min(size - mag, WeaponController.reserve(slot))
@@ -289,18 +309,26 @@ WeaponController.reload = reload
 ---------------------------------------------------------------------------------------------------
 -- Firing
 
-local function excludeList(): { Instance }
+-- What bullets pass through: yourself, effects and props, and (unless they are healing rounds) your
+-- squad, players and bots alike.
+local function excludeList(hitsSquad: boolean?): { Instance }
 	local list: { Instance } = {}
 	local c = character()
 	if c then
 		table.insert(list, c)
 	end
-	for _, player in Players:GetPlayers() do
-		if player.Character and player ~= LocalPlayer then
-			table.insert(list, player.Character)
+	if not hitsSquad then
+		for _, player in Players:GetPlayers() do
+			if player.Character and player ~= LocalPlayer then
+				table.insert(list, player.Character)
+			end
+		end
+		local bots = workspace:FindFirstChild("Bots")
+		if bots then
+			table.insert(list, bots)
 		end
 	end
-	for _, name in { "Bots", "ClientEffects", "Deployables", "Projectiles", "Beacons", "Notes", "Supply", "Evac", "SporeClouds" } do
+	for _, name in { "ClientEffects", "Deployables", "Projectiles", "Beacons", "Notes", "Supply", "Evac", "SporeClouds" } do
 		local folder = workspace:FindFirstChild(name)
 		if folder then
 			table.insert(list, folder)
@@ -413,10 +441,15 @@ end
 
 local function tryFire(dt: number)
 	local weapon = current()
-	if not weapon or not canAct() or ClientState.Sprinting then
+	if not weapon or not canAct() then
 		return
 	end
 	local t = now()
+	if ClientState.Sprinting then
+		MovementController.stopSprint()
+		nextShotAt = math.max(nextShotAt, t + 0.12)
+		return
+	end
 	if t < equipReadyAt then
 		return
 	end
@@ -484,9 +517,15 @@ local function stepBullets(dt: number)
 		return
 	end
 	local base = excludeList()
+	local healBase: { Instance }? = nil
 	local c = character()
 	for i = #bullets, 1, -1 do
 		local b = bullets[i]
+		local ignoreBase = base
+		if b.HealAllies then
+			healBase = healBase or excludeList(true)
+			ignoreBase = healBase :: { Instance }
+		end
 		local stepVel = b.Velocity + Vector3.new(0, -b.Drop, 0) * dt
 		local delta = (b.Velocity + stepVel) * 0.5 * dt
 		local from = b.Position
@@ -495,7 +534,7 @@ local function stepBullets(dt: number)
 		local guard = 0
 		while guard < 4 do
 			guard += 1
-			local list = table.clone(base)
+			local list = table.clone(ignoreBase)
 			for _, inst in b.Ignore do
 				table.insert(list, inst)
 			end
@@ -526,9 +565,12 @@ local function stepBullets(dt: number)
 					break
 				end
 			else
-				-- Healing rounds on a teammate, otherwise the world.
+				-- Healing rounds on a teammate (perhaps on a piece of their kit), otherwise the world.
 				local model = hitPart:FindFirstAncestorOfClass("Model")
-				if b.HealAllies and model and model ~= c and model:FindFirstChildOfClass("Humanoid") then
+				while model and not model:FindFirstChildOfClass("Humanoid") do
+					model = model:FindFirstAncestorOfClass("Model")
+				end
+				if b.HealAllies and model and model ~= c then
 					table.insert(pendingHits, { Id = b.Id, Pellet = b.Pellet, Part = hitPart, Position = result.Position })
 				else
 					EffectsController.impact(result.Position, result.Normal, result.Material.Name)
@@ -866,12 +908,36 @@ function WeaponController.init()
 		end)
 	end
 	LocalPlayer:GetAttributeChangedSignal("Reloading"):Connect(function()
-		if not LocalPlayer:GetAttribute("Reloading") then
+		if LocalPlayer:GetAttribute("Reloading") then
+			reloadAcked = true
+		else
 			ClientState.Reloading = false
 			if reloadingAnim then
 				reloadingAnim = false
 			end
 		end
+	end)
+	-- The server can change what you hold (the act III signature weapon, a primary bought at the supply
+	-- cache): follow it, unless this is the echo of a switch you just made.
+	LocalPlayer:GetAttributeChangedSignal("Equipped"):Connect(function()
+		local slot = LocalPlayer:GetAttribute("Equipped")
+		if typeof(slot) ~= "number" or slot == ClientState.Slot or now() - lastLocalEquip < 0.6 then
+			return
+		end
+		local weapon = weaponIn(slot)
+		if not weapon then
+			return
+		end
+		setAds(false)
+		ClientState.Slot = slot
+		ClientState.Reloading = false
+		ClientState.Blocking = false
+		reloadingAnim = false
+		ViewModel.stopAction()
+		ViewModel.setWeapon(weapon.Id)
+		ViewModel.equip()
+		equipReadyAt = now() + (weapon.Equip or 0.4) / math.max(0.2, stat("EquipSpeed"))
+		LocalPlayer:SetAttribute("ClientSlot", slot)
 	end)
 	LocalPlayer.CharacterAdded:Connect(function(char)
 		ClientState.Slot = 1

@@ -84,6 +84,42 @@ function UIKit.frame(parent: Instance, props: { [string]: any }?): Frame
 	return frame
 end
 
+-- Controllers: a menu that opens while the player last used a gamepad selects its first button, so the
+-- stick can move between buttons and A presses them; closing the menu lets go of the selection.
+local function usingGamepad(): boolean
+	local last = game:GetService("UserInputService"):GetLastInputType()
+	return last == Enum.UserInputType.Gamepad1
+		or last == Enum.UserInputType.Gamepad2
+		or last == Enum.UserInputType.Gamepad3
+		or last == Enum.UserInputType.Gamepad4
+end
+
+function UIKit.focusFirst(menu: GuiObject)
+	if not usingGamepad() then
+		return
+	end
+	local best: GuiButton? = nil
+	for _, d in menu:GetDescendants() do
+		if d:IsA("GuiButton") and d.Visible and d.Selectable then
+			-- Top-left first, so the selection starts where the eye does.
+			if not best or d.AbsolutePosition.Y < best.AbsolutePosition.Y - 4 or (math.abs(d.AbsolutePosition.Y - best.AbsolutePosition.Y) <= 4 and d.AbsolutePosition.X < best.AbsolutePosition.X) then
+				best = d
+			end
+		end
+	end
+	if best then
+		game:GetService("GuiService").SelectedObject = best
+	end
+end
+
+function UIKit.releaseFocus(menu: GuiObject)
+	local GuiService = game:GetService("GuiService")
+	local selected = GuiService.SelectedObject
+	if selected and selected:IsDescendantOf(menu) then
+		GuiService.SelectedObject = nil
+	end
+end
+
 -- L-shaped accent brackets in the four corners of a frame.
 function UIKit.brackets(inst: GuiObject, color: Color3?, length: number?, thickness: number?)
 	local c = color or UIKit.Colors.Accent

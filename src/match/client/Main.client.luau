@@ -44,6 +44,7 @@ end
 local camera, viewModel, effects = modules.FPSCamera, modules.ViewModel, modules.EffectsController
 if camera and viewModel then
 	camera.setUpdater(viewModel.update)
+	camera.setHider(viewModel.hide)
 end
 if camera and effects then
 	effects.onShake(camera.shake)

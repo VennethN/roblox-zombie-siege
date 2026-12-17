@@ -346,7 +346,8 @@ function WeaponService.reload(owner: any)
 		return
 	end
 	local character = l.Character
-	if not character or character:GetAttribute("Downed") or character:GetAttribute("Concussed") then
+	-- Downed players fight on with the sidearm, so they can reload it (and nothing else).
+	if not character or (character:GetAttribute("Downed") and slot ~= 2) or character:GetAttribute("Concussed") then
 		return
 	end
 	local size = magSize(l, weapon)
@@ -656,8 +657,11 @@ local function onHit(player: Player, hits: any)
 			})
 			afterHit(l, target, amount, killed, zone)
 		elseif weapon.HealAllies then
-			-- Healing rounds: a teammate hit heals.
+			-- Healing rounds: a teammate hit heals (the hit may be on a piece of their kit).
 			local model = part:FindFirstAncestorOfClass("Model")
+			while model and not model:FindFirstChildOfClass("Humanoid") do
+				model = model:FindFirstAncestorOfClass("Model")
+			end
 			local teammate = model and model ~= character and ctx.Squad.isAlive(model) and model or nil
 			if teammate and not shot.Hit[teammate] then
 				shot.Hit[teammate] = true

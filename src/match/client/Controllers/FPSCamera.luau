@@ -33,6 +33,7 @@ local eyeHeight = 1.5
 local lastAimSent = 0
 local hidden: { [Instance]: boolean } = {}
 local onUpdate: ((number, CFrame) -> ())? = nil
+local onHide: (() -> ())? = nil
 local gamepadLook = Vector2.zero
 local touchLook = Vector2.zero
 local touchId: InputObject? = nil
@@ -44,6 +45,11 @@ local MAX_PITCH = math.rad(82)
 local function setting(name: string, default: number): number
 	local value = LocalPlayer:GetAttribute("Settings_" .. name)
 	return if typeof(value) == "number" then value else default
+end
+
+-- Called each frame while you are dead or spectating (the view model hides itself).
+function FPSCamera.setHider(callback: () -> ())
+	onHide = callback
 end
 
 function FPSCamera.setUpdater(callback: (number, CFrame) -> ())
@@ -151,7 +157,10 @@ local function step(dt: number)
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local alive = humanoid ~= nil and humanoid.Health > 0 and root ~= nil and not (character :: Model):GetAttribute("Dead")
 	if ClientState.Spectating or not alive then
-		-- SpectateController drives the camera.
+		-- Spectate drives the camera; your own arms, gun and flashlight go away.
+		if onHide then
+			onHide()
+		end
 		return
 	end
 	local c = character :: Model
