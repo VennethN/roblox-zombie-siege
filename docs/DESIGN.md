@@ -264,4 +264,7 @@ journal notes found per campaign, codex entries unlocked, campaigns cleared per 
 | Interact (hold) | E | Square / X hold |
 | Sprint / crouch / slide / jump | Shift / C / C while sprinting / Space | L3 / B / B / A |
 | Flashlight | L | D-pad up |
+| First / third person (saved) | B | R3 |
+| Shift lock on / off (third person; off frees the mouse: attacks go at the cursor, hold RMB to turn) | Ctrl | — |
+| Third-person zoom | I / O | — |
 | Run status (upgrades, squad) | Tab | Select |

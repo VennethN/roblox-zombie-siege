@@ -767,7 +767,10 @@ local function updateCenter(dt: number)
 	local weapon = Weapons.get(LocalPlayer:GetAttribute("Weapon_" .. ClientState.Slot))
 	local scoped = weapon and weapon.Scope and ClientState.AdsAlpha > 0.92
 	refs.Scope.Visible = scoped == true
-	refs.Crosshair.Visible = ClientState.AdsAlpha < 0.3 and not ClientState.Sprinting and not ClientState.MenuOpen
+	-- First person aims through the sights; third person keeps the dot while aiming (shift lock off aims
+	-- with the cursor instead).
+	local aimingAway = if ClientState.ThirdPerson then ClientState.FreeMouse else ClientState.AdsAlpha >= 0.3
+	refs.Crosshair.Visible = not aimingAway and not scoped and not ClientState.Sprinting and not ClientState.MenuOpen
 	hitAlpha = math.max(0, hitAlpha - dt * 4)
 	for _, bar in refs.HitBars do
 		bar.BackgroundTransparency = 1 - hitAlpha

@@ -1,22 +1,29 @@
--- First-person arms for the view model: copies of a character's own R15 upper arm, lower arm and hand
--- (whatever avatar it wears) with the class kit's pieces welded to them (sleeves, patches), stretched along
--- the bone to the view model's arm lengths and thinned to ARM_WIDTH, so the hands reach guns of every size.
+-- First-person arms for the view model: copies of a character's own R15 upper arms, lower arms and hands
+-- (whatever avatar it wears) with the class kit's pieces welded to them, plus the character's shirt and an
+-- inert Humanoid beside them (ViewArms.dress), so the copies wear the same shirt as the avatar.
+--
+-- Each upper and lower arm is stretched so it runs from joint to joint with OVERLAP more at each end (a
+-- bent elbow then has no gap, and nothing sticks out past it) and thinned to ARM_WIDTH; the hand keeps
+-- its avatar shape, scaled to the same width, and continues straight on from the forearm.
 -- Without a character (or before its appearance loads): blocky R15-shaped stand-ins in the given colours.
 -- Shared so that the server checks can build and pose them on a real rig (tests/check_viewarms.luau).
 local ViewArms = {}
 
--- One segment: the body part plus the kit pieces riding on it. Top and Bottom are its joints
--- (shoulder/elbow, elbow/wrist, wrist/grip) in the part's own space, after scaling.
-export type Segment = { Root: BasePart, Top: Vector3, Bottom: Vector3, Pieces: { { Part: BasePart, Offset: CFrame } } }
+-- One segment: the body part plus the kit pieces riding on it. Bone is the joint-to-joint length (the
+-- whole hand for hands); the part is Bone + 2 * Overlap long.
+export type Segment = { Root: BasePart, Bone: number, Overlap: number, Pieces: { { Part: BasePart, Offset: CFrame } } }
 
-ViewArms.ARM_WIDTH = 0.5 -- first-person arm thickness (an R15 avatar's arm is about 1 stud)
+ViewArms.ARM_WIDTH = 0.6 -- first-person arm thickness (an R15 avatar's arm is about 1 stud)
+ViewArms.OVERLAP = 0.12
 local ARM_WIDTH = ViewArms.ARM_WIDTH
+local OVERLAP = ViewArms.OVERLAP
 local SEGMENTS = {
-	{ Key = "Upper", Part = "UpperArm", Top = "ShoulderRigAttachment", Bottom = "ElbowRigAttachment" },
-	{ Key = "Lower", Part = "LowerArm", Top = "ElbowRigAttachment", Bottom = "WristRigAttachment" },
-	{ Key = "Hand", Part = "Hand", Top = "WristRigAttachment", Bottom = "GripAttachment" },
+	{ Key = "Upper", Part = "UpperArm" },
+	{ Key = "Lower", Part = "LowerArm" },
+	{ Key = "Hand", Part = "Hand" },
 }
 local KEEP_IN_CLONE = { SpecialMesh = true, SurfaceAppearance = true, Decal = true, Texture = true }
+local DRESS_NAME = "ViewArmsHumanoid"
 
 local function prepareClone(part: BasePart, parent: Instance)
 	for _, d in part:GetDescendants() do
@@ -50,36 +57,25 @@ local function scaleAlong(part: BasePart, scale: Vector3, frame: CFrame)
 	end
 end
 
-local function jointOf(part: BasePart, name: string, fallback: Vector3): Vector3
-	local attachment = part:FindFirstChild(name)
-	return if attachment and attachment:IsA("Attachment") then attachment.Position else fallback
-end
-
-local function copySegment(character: Model, kit: Instance?, side: string, spec: any, parent: Instance, length: number?, width: number?): (Segment?, number?)
+-- `bone`: the joint-to-joint length to stretch to (nil for hands, which keep their shape).
+local function copySegment(character: Model, kit: Instance?, side: string, spec: any, parent: Instance, bone: number?): Segment?
 	local source = character:FindFirstChild(side .. spec.Part)
 	if not (source and source:IsA("BasePart")) then
-		return nil, nil
+		return nil
 	end
-	local half = source.Size.Y / 2
-	-- Joints on the part's long axis: an R15 upper arm's shoulder joint sits at its inner edge (where it
-	-- meets the torso), which would tilt the copy.
-	local top = Vector3.new(0, jointOf(source, side .. spec.Top, Vector3.new(0, half, 0)).Y, 0)
-	local bottom = Vector3.new(0, jointOf(source, side .. spec.Bottom, Vector3.new(0, -half, 0)).Y, 0)
-	local bone = (top - bottom).Magnitude
-	if bone < 0.05 then
-		top, bottom, bone = Vector3.new(0, half, 0), Vector3.new(0, -half, 0), source.Size.Y
-	end
-	local w = width or ARM_WIDTH / math.max(0.05, math.max(source.Size.X, source.Size.Z))
-	local l = if length then length / bone else w
-	local scale = Vector3.new(w, l, w)
+	local thickness = math.max(0.05, source.Size.X, source.Size.Z)
+	local w = ARM_WIDTH / thickness
+	local overlap = if bone then OVERLAP else 0
+	local length = if bone then bone + 2 * overlap else source.Size.Y * w
+	local scale = Vector3.new(w, length / math.max(0.05, source.Size.Y), w)
 	local root = source:Clone()
 	if not root then
-		return nil, nil
+		return nil
 	end
 	prepareClone(root, parent)
 	scaleAlong(root, scale, CFrame.identity)
-	local segment: Segment = { Root = root, Top = top * scale, Bottom = bottom * scale, Pieces = {} }
-	-- The kit's pieces on this part (only the kit's: the third-person gun is welded to the hand too).
+	local segment: Segment = { Root = root, Bone = if bone then bone else root.Size.Y, Overlap = overlap, Pieces = {} }
+	-- The kit's pieces on this part (only the kit's: the third-person weapon is welded to the hand too).
 	if kit then
 		for _, d in kit:GetDescendants() do
 			if d:IsA("WeldConstraint") and d.Part0 == source and d.Part1 and d.Part1:IsA("BasePart") then
@@ -94,24 +90,25 @@ local function copySegment(character: Model, kit: Instance?, side: string, spec:
 			end
 		end
 	end
-	return segment, w
+	return segment
 end
 
-local function blockSegment(key: string, length: number, color: Color3, parent: Instance): Segment
+local function blockSegment(name: string, key: string, bone: number?, color: Color3, parent: Instance): Segment
 	local part = Instance.new("Part")
-	part.Name = key
-	part.Size = if key == "Hand" then Vector3.new(ARM_WIDTH, ARM_WIDTH * 0.3, ARM_WIDTH) else Vector3.new(ARM_WIDTH, length, ARM_WIDTH)
+	part.Name = name
+	local overlap = if bone then OVERLAP else 0
+	part.Size = if bone then Vector3.new(ARM_WIDTH, bone + 2 * overlap, ARM_WIDTH) else Vector3.new(ARM_WIDTH, ARM_WIDTH * 0.3, ARM_WIDTH)
 	part.Color = color
-	part.Material = if key == "Hand" then Enum.Material.Plastic else Enum.Material.Fabric
+	part.Material = if key == "Hand" then Enum.Material.SmoothPlastic else Enum.Material.Fabric
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	prepareClone(part, parent)
-	local half = part.Size.Y / 2
-	return { Root = part, Top = Vector3.new(0, half, 0), Bottom = Vector3.new(0, -half, 0), Pieces = {} }
+	return { Root = part, Bone = bone or part.Size.Y, Overlap = overlap, Pieces = {} }
 end
 
 -- Builds both arms under `parent`: keys "RUpper", "RLower", "RHand", "LUpper", ... `upper` and `lower` are
--- the bone lengths; `sleeve` and `skin` colour the stand-ins.
+-- the bone lengths; `sleeve` and `skin` colour the stand-ins. The copies keep the avatar's part names
+-- (RightUpperArm, ...) so a shirt put beside them (ViewArms.dress) shows on them.
 function ViewArms.build(character: Model?, parent: Instance, upper: number, lower: number, sleeve: Color3, skin: Color3?): { [string]: Segment }
 	local segments: { [string]: Segment } = {}
 	local kit = character and character:FindFirstChild("Kit")
@@ -119,24 +116,44 @@ function ViewArms.build(character: Model?, parent: Instance, upper: number, lowe
 	local skinColor = skin or (if skinPart and skinPart:IsA("BasePart") then skinPart.Color else Color3.fromRGB(234, 184, 146))
 	for _, side in { "Right", "Left" } do
 		local short = string.sub(side, 1, 1)
-		local width: number? = nil
 		for _, spec in SEGMENTS do
-			local length = if spec.Key == "Upper" then upper elseif spec.Key == "Lower" then lower else nil
+			local bone = if spec.Key == "Upper" then upper elseif spec.Key == "Lower" then lower else nil
 			local segment: Segment? = nil
 			if character then
-				local w
-				segment, w = copySegment(character, kit, side, spec, parent, length, if spec.Key == "Hand" then width else nil)
-				if spec.Key == "Lower" then
-					width = w
-				end
+				segment = copySegment(character, kit, side, spec, parent, bone)
 			end
 			if not segment then
-				segment = blockSegment(spec.Key, length or ARM_WIDTH * 0.3, if spec.Key == "Hand" then skinColor else sleeve, parent)
+				segment = blockSegment(side .. spec.Part, spec.Key, bone, if spec.Key == "Hand" then skinColor else sleeve, parent)
 			end
 			segments[short .. spec.Key] = segment :: Segment
 		end
 	end
 	return segments
+end
+
+-- Puts the character's shirt (and an inert R15 Humanoid, which is what makes Roblox draw a shirt on the
+-- parts named RightUpperArm, ...) into the model holding the arm copies; replaces any from before.
+function ViewArms.dress(character: Model?, model: Model)
+	for _, child in model:GetChildren() do
+		if child.Name == DRESS_NAME or child:IsA("Shirt") then
+			child:Destroy()
+		end
+	end
+	local shirt = character and character:FindFirstChildOfClass("Shirt")
+	if not shirt then
+		return
+	end
+	local humanoid = Instance.new("Humanoid")
+	humanoid.Name = DRESS_NAME
+	humanoid.RigType = Enum.HumanoidRigType.R15
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	humanoid.RequiresNeck = false
+	humanoid.BreakJointsOnDeath = false
+	humanoid.EvaluateStateMachine = false
+	humanoid.Parent = model
+	local copy = shirt:Clone()
+	copy.Parent = model
 end
 
 function ViewArms.clear(segments: { [string]: Segment })
@@ -148,7 +165,8 @@ function ViewArms.clear(segments: { [string]: Segment })
 	end
 end
 
--- Puts a segment so its Top joint sits on `top` and its bone points at `bottom`; `right` sets the roll.
+-- Puts a segment between two joints: centred between them, its length along the bone from `top` to
+-- `bottom`; `right` sets the roll.
 function ViewArms.place(segment: Segment?, top: Vector3, bottom: Vector3, right: Vector3)
 	if not segment then
 		return
@@ -160,19 +178,22 @@ function ViewArms.place(segment: Segment?, top: Vector3, bottom: Vector3, right:
 	local y = bone.Unit
 	local x = right - y * right:Dot(y)
 	if x.Magnitude < 1e-3 then
-		x = Vector3.new(1, 0, 0) - y * y.X
+		x = Vector3.xAxis - y * y.X
+		if x.Magnitude < 1e-3 then
+			x = Vector3.zAxis - y * y.Z
+		end
 	end
 	x = x.Unit
-	local rotation = CFrame.fromMatrix(Vector3.zero, x, y, x:Cross(y))
-	local cf = rotation + (top - rotation:VectorToWorldSpace(segment.Top))
+	local cf = CFrame.fromMatrix((top + bottom) / 2, x, y, x:Cross(y))
 	segment.Root.CFrame = cf
 	for _, piece in segment.Pieces do
 		piece.Part.CFrame = cf * piece.Offset
 	end
 end
 
+-- The segment's joint-to-joint length (the whole hand for hands).
 function ViewArms.length(segment: Segment?): number
-	return if segment then (segment.Top - segment.Bottom).Magnitude else 0.15
+	return if segment then segment.Bone else 0.18
 end
 
 function ViewArms.setVisible(segment: Segment?, visible: boolean)

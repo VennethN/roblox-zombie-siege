@@ -1,10 +1,11 @@
 -- The first-person view model: your gun (cloned from ReplicatedStorage.Assets) and your arms (copies of
--- your character's own R15 upper arms, lower arms and hands, wearing the class kit's sleeves), drawn in
--- front of the camera every frame. Aiming lines the gun's own Sight marker up with the centre of the
--- screen; the hands reach the Grip and Support markers with two-bone IK. Everything moves
--- procedurally: mouse sway, walk bob, the sprint pose, recoil springs, equip, reloads (magazine, shell by
--- shell, bolt, belt box), melee swings, blocking, medical items and throws, and the gun's moving parts
--- (slide, bolt, pump, magazine, cover).
+-- your character's own R15 upper arms, lower arms and hands, wearing your shirt and the class kit's
+-- sleeves), drawn in front of the camera every frame. Aiming lines the gun's own Sight marker up with the
+-- centre of the screen; the palms reach the Grip and Support markers with two-bone IK (the hand runs on
+-- straight from the forearm, and a shoulder reaches forward rather than overstretch the arm). Everything
+-- moves procedurally: mouse sway, walk bob, the sprint pose, recoil springs, equip, reloads (magazine,
+-- shell by shell, bolt, belt box), melee swings, blocking, medical items and throws, and the gun's moving
+-- parts (slide, bolt, pump, magazine, cover). In third person only the flashlight is used (from your head).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Debris = game:GetService("Debris")
@@ -22,10 +23,13 @@ local ViewModel = {}
 
 -- Template space (grip at the origin, forward -Y, up -Z) → camera-aligned (forward -Z, up +Y).
 local GUN_ROT = CFrame.Angles(math.pi / 2, 0, 0)
-local UPPER_ARM = 1.6
-local FOREARM = 1.55
-local SHOULDER_R = Vector3.new(0.8, -1.35, 0.25)
-local SHOULDER_L = Vector3.new(-0.75, -1.35, 0.25)
+local UPPER_ARM = 1.55
+local FOREARM = 1.45
+-- Shoulders in camera space (below the bottom of the screen). An arm reaches at most REACH of its length;
+-- further than that the shoulder moves forward instead (a straight arm makes the elbow jump about).
+local SHOULDER_R = Vector3.new(0.85, -1.3, 0.3)
+local SHOULDER_L = Vector3.new(-0.8, -1.3, 0.3)
+local REACH = 0.95
 
 -- Where the grip sits in front of the camera at the hip, per weapon type (camera space: x right, y up,
 -- -z forward), and how far behind the Sight marker the eye sits when aiming. Checked with
@@ -83,6 +87,7 @@ local cycleUntil = 0
 local slideLocked = false
 local lastYaw, lastPitch = 0, 0
 local bobPhase = 0
+local smoothSpeed = 0 -- walking speed, smoothed so the bob doesn't flicker
 local torch: Part? = nil
 local torchOn = true
 local updateTorch: (CFrame, Model) -> ()
@@ -127,6 +132,7 @@ local function buildArms()
 	local class = Classes.get(LocalPlayer:GetAttribute("Class"))
 	local sleeve = if class then class.Color:Lerp(Color3.fromRGB(40, 42, 40), 0.45) else Color3.fromRGB(70, 75, 65)
 	segments = ViewArms.build(LocalPlayer.Character, container, UPPER_ARM, FOREARM, sleeve)
+	ViewArms.dress(LocalPlayer.Character, container)
 end
 
 local function ensureContainer(): Model
@@ -217,8 +223,9 @@ function ViewModel.fire(recoil: any, adsScale: number)
 	if weapon and weapon.Cycle then
 		cycleUntil = os.clock() + weapon.Cycle
 	end
-	-- Muzzle flash
-	if muzzle and container then
+	-- Muzzle flash (at your character's own weapon in third person)
+	local flashAt = ViewModel.muzzlePosition()
+	if flashAt and container then
 		local flash = Instance.new("Part")
 		flash.Name = "Flash"
 		flash.Shape = Enum.PartType.Ball
@@ -230,7 +237,7 @@ function ViewModel.fire(recoil: any, adsScale: number)
 		flash.CanQuery = false
 		flash.CastShadow = false
 		flash.Transparency = 0.15
-		flash.CFrame = CFrame.new(muzzle.WorldPosition)
+		flash.CFrame = CFrame.new(flashAt)
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(255, 190, 120)
 		light.Range = 14
@@ -240,7 +247,7 @@ function ViewModel.fire(recoil: any, adsScale: number)
 		Debris:AddItem(flash, 0.045)
 	end
 	-- A casing flies out of the port.
-	if eject and weapon and weapon.Type ~= "Shotgun" and weapon.Type ~= "Bolt" then
+	if eject and weapon and weapon.Type ~= "Shotgun" and weapon.Type ~= "Bolt" and not ClientState.ThirdPerson then
 		ViewModel.casing()
 	end
 end
@@ -294,7 +301,25 @@ function ViewModel.setSlideLocked(locked: boolean)
 	slideLocked = locked
 end
 
+-- Where shots leave the weapon: the view model's muzzle, or in third person the Muzzle of the weapon your
+-- character holds (its head without one).
 function ViewModel.muzzlePosition(): Vector3?
+	if ClientState.ThirdPerson then
+		local character = LocalPlayer.Character
+		if not character then
+			return nil
+		end
+		for _, child in character:GetChildren() do
+			if child:IsA("Model") and child:GetAttribute("Weapon") then
+				local found = child:FindFirstChild("Muzzle", true)
+				if found and found:IsA("Attachment") then
+					return found.WorldPosition
+				end
+			end
+		end
+		local head = character:FindFirstChild("Head")
+		return if head and head:IsA("BasePart") then head.Position else nil
+	end
 	return muzzle and muzzle.WorldPosition
 end
 
@@ -387,33 +412,42 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Per frame
 
--- Two-bone IK: elbow position for shoulder → target with a pole hint (both in world space).
-local function solveArm(shoulder: Vector3, target: Vector3, pole: Vector3): Vector3
+-- Two-bone IK: the elbow for an upper arm `a` and lower arm `b` from `shoulder` to `target`, bent towards
+-- `pole` (all in world space).
+local function solveArm(shoulder: Vector3, target: Vector3, pole: Vector3, a: number, b: number): Vector3
 	local toTarget = target - shoulder
-	local distance = math.clamp(toTarget.Magnitude, 0.05, UPPER_ARM + FOREARM - 0.01)
-	local dir = toTarget.Unit
-	local cosA = (UPPER_ARM * UPPER_ARM + distance * distance - FOREARM * FOREARM) / (2 * UPPER_ARM * distance)
+	local dir = if toTarget.Magnitude > 1e-4 then toTarget.Unit else Vector3.new(0, 0, -1)
+	local distance = math.clamp(toTarget.Magnitude, math.abs(a - b) + 0.01, a + b - 0.01)
+	local cosA = (a * a + distance * distance - b * b) / (2 * a * distance)
 	local angle = math.acos(math.clamp(cosA, -1, 1))
 	local poleDir = pole - dir * pole:Dot(dir)
 	if poleDir.Magnitude < 1e-3 then
-		poleDir = Vector3.new(0, -1, 0)
+		poleDir = Vector3.new(0, -1, 0) + dir * dir.Y
 	end
 	poleDir = poleDir.Unit
-	return shoulder + (dir * math.cos(angle) + poleDir * math.sin(angle)) * UPPER_ARM
+	return shoulder + (dir * math.cos(angle) + poleDir * math.sin(angle)) * a
 end
 
--- One arm: the hand's grip point goes to `hand` (turned with it), the wrist sits a hand's length back
--- towards the shoulder, and the two-bone IK finds the elbow.
+-- One arm: the palm's centre goes to `hand` and the hand runs on straight from the forearm; the two-bone
+-- IK (upper arm, then forearm plus half a hand) finds the elbow. A target further than REACH of the arm
+-- moves the shoulder forward instead, so the arm never snaps straight and the elbow stays still.
 local function drawArm(side: string, shoulder: Vector3, hand: CFrame, pole: Vector3, right: Vector3)
 	local handSegment = segments[side .. "Hand"]
-	local grip = hand.Position
+	local palm = hand.Position
 	local handLength = ViewArms.length(handSegment)
-	local towardShoulder = shoulder - grip
-	local wrist = grip + (if towardShoulder.Magnitude > 1e-3 then towardShoulder.Unit else Vector3.new(0, -1, 0)) * handLength
-	local elbow = solveArm(shoulder, wrist, pole)
+	local lower = FOREARM + handLength / 2
+	local reach = (UPPER_ARM + lower) * REACH
+	local toPalm = palm - shoulder
+	if toPalm.Magnitude > reach then
+		shoulder += toPalm.Unit * (toPalm.Magnitude - reach)
+	end
+	local elbow = solveArm(shoulder, palm, pole, UPPER_ARM, lower)
+	local along = palm - elbow
+	local dir = if along.Magnitude > 1e-3 then along.Unit else Vector3.new(0, 0, -1)
+	local wrist = palm - dir * (handLength / 2)
 	ViewArms.place(segments[side .. "Upper"], shoulder, elbow, right)
-	ViewArms.place(segments[side .. "Lower"], elbow, wrist, right)
-	ViewArms.place(handSegment, wrist, grip, hand.RightVector)
+	ViewArms.place(segments[side .. "Lower"], elbow, wrist, hand.RightVector)
+	ViewArms.place(handSegment, wrist, palm + dir * (handLength / 2), hand.RightVector)
 end
 
 local function setArmsVisible(visible: boolean)
@@ -422,7 +456,19 @@ local function setArmsVisible(visible: boolean)
 	end
 end
 
-function ViewModel.update(dt: number, camera: CFrame)
+local function setGunHidden(hidden: boolean)
+	if main and gun then
+		local value = if hidden then 1 else 0
+		for _, part in gun:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = value
+			end
+		end
+	end
+end
+
+-- `third`: the camera is behind you, so only the flashlight is used (your character holds its own weapon).
+function ViewModel.update(dt: number, camera: CFrame, third: boolean?)
 	local model = ensureContainer()
 	local character = LocalPlayer.Character
 	local downed = character and character:GetAttribute("Downed")
@@ -431,8 +477,24 @@ function ViewModel.update(dt: number, camera: CFrame)
 		return
 	end
 	model.Parent = workspace.CurrentCamera
-	updateTorch(camera, character)
+	updateTorch(camera, character, third == true)
 	local t = os.clock()
+	if third then
+		setGunHidden(true)
+		setArmsVisible(false)
+		if itemModel then
+			for _, part in itemModel:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.LocalTransparencyModifier = 1
+				end
+			end
+		end
+		if action and t - action.Start >= action.Duration then
+			ViewModel.stopAction()
+		end
+		lastYaw, lastPitch = camera:ToOrientation()
+		return
+	end
 	-- Mouse sway: the gun lags behind turns.
 	local rx, ry = camera:ToOrientation()
 	local dYaw = (ry - lastYaw + math.pi) % (2 * math.pi) - math.pi
@@ -457,8 +519,9 @@ function ViewModel.update(dt: number, camera: CFrame)
 		local v = root.AssemblyLinearVelocity
 		speed = Vector3.new(v.X, 0, v.Z).Magnitude
 	end
-	bobPhase += dt * speed * 0.62
-	local bobScale = math.clamp(speed / 14, 0, 1.6) * (1 - adsA * 0.85)
+	smoothSpeed += (speed - smoothSpeed) * math.min(1, dt * 8)
+	bobPhase += dt * smoothSpeed * 0.62
+	local bobScale = math.clamp(smoothSpeed / 14, 0, 1.4) * (1 - adsA * 0.85)
 	local bob = Vector3.new(math.cos(bobPhase) * 0.035, -math.abs(math.sin(bobPhase)) * 0.03, 0) * bobScale
 	local bobRoll = math.sin(bobPhase) * 1.2 * bobScale
 	-- Breathing (and scope drift unless holding breath)
@@ -720,12 +783,7 @@ function ViewModel.update(dt: number, camera: CFrame)
 	end
 	if main and gun then
 		main.CFrame = gunWorld * mainOffset
-		for _, part in gun:GetDescendants() do
-			if part:IsA("BasePart") and part ~= main then
-				part.LocalTransparencyModifier = if gunHidden then 1 else 0
-			end
-		end
-		main.LocalTransparencyModifier = if gunHidden then 1 else 0
+		setGunHidden(gunHidden)
 	end
 	-- Arms
 	if scopedIn or (not weapon and not (a and a.Kind == "UseItem")) then
@@ -761,9 +819,10 @@ function ViewModel.update(dt: number, camera: CFrame)
 	end
 end
 
--- Your own flashlight hangs off the camera so it points where you look (L toggles it); the one the
--- server puts on your head (for everyone else to see) is turned off on your screen.
-updateTorch = function(camera: CFrame, character: Model)
+-- Your own flashlight hangs off the camera so it points where you look (L toggles it); in third person it
+-- shines from your head where the camera looks. The one the server puts on your head (for everyone else
+-- to see) is turned off on your screen.
+updateTorch = function(camera: CFrame, character: Model, third: boolean)
 	if not torch then
 		local part = Instance.new("Part")
 		part.Name = "Torch"
@@ -792,13 +851,17 @@ updateTorch = function(camera: CFrame, character: Model)
 		torch = part
 	end
 	local t = torch :: Part
-	t.CFrame = camera * CFrame.new(0.35, -0.25, -0.6)
+	local head = character:FindFirstChild("Head")
+	if third and head and head:IsA("BasePart") then
+		t.CFrame = CFrame.new(head.Position) * camera.Rotation * CFrame.new(0.25, 0.1, -0.9)
+	else
+		t.CFrame = camera * CFrame.new(0.35, -0.25, -0.6)
+	end
 	for _, light in t:GetChildren() do
 		if light:IsA("Light") then
 			light.Enabled = torchOn
 		end
 	end
-	local head = character:FindFirstChild("Head")
 	local headLight = head and head:FindFirstChild("Flashlight")
 	if headLight then
 		for _, light in headLight:GetChildren() do

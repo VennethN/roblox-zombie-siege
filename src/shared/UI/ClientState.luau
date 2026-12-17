@@ -15,6 +15,10 @@ ClientState.Stamina = 100
 ClientState.MaxStamina = 100
 ClientState.HoldBreath = false
 ClientState.Spectating = nil :: Model?
+ClientState.Scope = false -- the equipped weapon has a scope (it aims in first person even in third person)
+ClientState.ThirdPerson = false -- the camera is behind you (no arms or weapon in front of it)
+ClientState.FreeMouse = false -- third person with shift lock off: you aim with the mouse cursor
+ClientState.AimPitch = 0 -- your camera's pitch (radians), for your own character's upper body
 -- Fires { Kill: boolean, Headshot: boolean } when one of your hits lands (the HUD shows a hit marker).
 ClientState.HitMarker = Instance.new("BindableEvent")
 ClientState.Changed = Instance.new("BindableEvent")

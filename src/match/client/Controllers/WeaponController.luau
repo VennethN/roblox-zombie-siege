@@ -978,6 +978,7 @@ function WeaponController.init()
 
 	RunService.RenderStepped:Connect(function(dt)
 		local weapon = current()
+		ClientState.Scope = weapon ~= nil and weapon.Scope == true
 		-- Aiming
 		if adsHeld and not ClientState.ADS and weapon and weapon.Kind == "Gun" and not ClientState.Reloading and canAct() then
 			setAds(true)

@@ -3,7 +3,8 @@
 -- Without DataStore access (Studio without API access, test servers) it keeps profiles in memory.
 --
 -- Player attributes for the UI: ClassLevel_<Class>, ClassXP_<Class>, NotesFound_<Campaign>,
--- Settings_Fov, Settings_Sens, Settings_AdsSens, Settings_Volume.
+-- Settings_Fov, Settings_Sens, Settings_AdsSens, Settings_Volume, Settings_View (1 = third person),
+-- Settings_ShiftLock (1 = on).
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -26,7 +27,7 @@ export type Profile = {
 	Notes: { [string]: { [string]: boolean } },
 	Codex: { [string]: boolean },
 	Clears: { [string]: { [string]: number } },
-	Settings: { Fov: number, Sens: number, AdsSens: number, Volume: number },
+	Settings: { Fov: number, Sens: number, AdsSens: number, Volume: number, View: number, ShiftLock: number },
 	Stats: { Runs: number, Extractions: number, Kills: number },
 	Loadout: { [string]: string }, -- class → chosen primary
 }
@@ -48,7 +49,7 @@ local function newProfile(): Profile
 		Notes = {},
 		Codex = {},
 		Clears = {},
-		Settings = { Fov = 75, Sens = 1, AdsSens = 0.85, Volume = 1 },
+		Settings = { Fov = 75, Sens = 1, AdsSens = 0.85, Volume = 1, View = 0, ShiftLock = 1 },
 		Stats = { Runs = 0, Extractions = 0, Kills = 0 },
 		Loadout = {},
 	}
@@ -354,7 +355,8 @@ function DataService.setSettings(player: Player, settings: any)
 	if not profile or typeof(settings) ~= "table" then
 		return
 	end
-	local limits = { Fov = { 60, 100 }, Sens = { 0.1, 4 }, AdsSens = { 0.1, 2 }, Volume = { 0, 1 } }
+	-- View: 0 first person, 1 third person. ShiftLock: 1 on, 0 off (third person only).
+	local limits = { Fov = { 60, 100 }, Sens = { 0.1, 4 }, AdsSens = { 0.1, 2 }, Volume = { 0, 1 }, View = { 0, 1 }, ShiftLock = { 0, 1 } }
 	for k, range in limits do
 		local value = settings[k]
 		if typeof(value) == "number" and value == value then

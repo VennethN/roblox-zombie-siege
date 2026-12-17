@@ -18,6 +18,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AnimLibrary = require(Shared.AnimLibrary)
 local Remotes = require(Shared.Remotes)
 local Weapons = require(Shared.Config.Weapons)
+local ClientState = require(Shared.UI.ClientState)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -522,6 +523,18 @@ local function stepLocomotion(state: ModelState)
 	end
 end
 
+-- Your own upper body follows your camera's pitch every frame (you see it in third person; everyone else
+-- gets it through the AimPitch attribute).
+local function stepOwnWaist(state: ModelState)
+	local upper = state.Model:FindFirstChild("UpperTorso")
+	local waist = upper and upper:FindFirstChild("Waist")
+	if waist and waist:IsA("Motor6D") then
+		state.WaistBase = state.WaistBase or waist.C0
+		local angle = if state.Model:GetAttribute("Downed") then 0 else ClientState.AimPitch * 0.55
+		waist.C0 = (state.WaistBase :: CFrame) * CFrame.Angles(angle, 0, 0)
+	end
+end
+
 local locomotionClock = 0
 
 function AnimationController.init()
@@ -576,6 +589,9 @@ function AnimationController.init()
 					stepLocomotion(state)
 				end
 				stepFallback(state, dt)
+				if model == LocalPlayer.Character then
+					stepOwnWaist(state)
+				end
 			end
 		end
 	end)
