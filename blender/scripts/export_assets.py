@@ -50,18 +50,20 @@ def linear_to_srgb(c):
 
 
 def part_style(obj):
-    """(material key, (r, g, b) 0-255) of a part from its material."""
+    """(material key, (r, g, b) 0-255, finish name or None) of a part from its material."""
     m = obj.data.materials[0] if obj.data.materials else None
     if m is None:
-        return "polymer", (128, 128, 128)
+        return "polymer", (128, 128, 128), None
     if m.get("zs_key"):
-        return m["zs_key"], tuple(int(v) for v in m["zs_rgb"])
+        # Grounded finishes are named "gr_<finish>" (props_grounded.gmat).
+        finish = m.name[3:] if m.name.startswith("gr_") else None
+        return m["zs_key"], tuple(int(v) for v in m["zs_rgb"]), finish
     key = LEGACY_KEYS.get(m.name)
     if key is None:
         key = "glow" if m.name.startswith("scifi_glow") else "polymer"
     bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     rgb = tuple(int(round(max(0.0, min(1.0, linear_to_srgb(c))) * 255)) for c in bsdf.inputs["Base Color"].default_value[:3])
-    return key, rgb
+    return key, rgb, None
 
 
 def model_styles(name):
@@ -70,8 +72,8 @@ def model_styles(name):
         part = o.name.split("__", 1)[1]
         if part in props.MARKER_NAMES:
             continue
-        key, rgb = part_style(o)
-        out[part] = (rgb, PG.ROBLOX_MATERIAL[key], key)
+        key, rgb, finish = part_style(o)
+        out[part] = (rgb, PG.roblox_material(key, finish), key)
     return out
 
 

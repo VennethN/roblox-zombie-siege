@@ -342,7 +342,7 @@ local function makeItem(kind: string): Model
 		part.Color = color
 		part.Shape = shape or Enum.PartType.Block
 		part.CFrame = cf
-		part.Material = Enum.Material.SmoothPlastic
+		part.Material = Enum.Material.Plastic
 		part.Anchored = true
 		part.CanCollide = false
 		part.CanQuery = false

@@ -143,6 +143,11 @@ end
 
 export type Options = { CollisionGroup: string, ZombieEyes: Color3?, Scale: number? }
 
+-- Body colours are stored as bytes, so compare them in 0-255 steps.
+local function sameColor(a: Color3, b: Color3): boolean
+	return math.abs(a.R - b.R) < 0.006 and math.abs(a.G - b.G) < 0.006 and math.abs(a.B - b.B) < 0.006
+end
+
 function NpcFactory.create(name: string, colors: Colors, options: Options): Model
 	local model = buildFromDescription(colors) or buildBlockRig(colors)
 	model.Name = name
@@ -172,6 +177,15 @@ function NpcFactory.create(name: string, colors: Colors, options: Options): Mode
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.CollisionGroup = options.CollisionGroup
+			-- Shirt and trousers are cloth; skin keeps the avatar's matte Plastic (never SmoothPlastic, which
+			-- reads as a toy under Future lighting).
+			if part.Name ~= "HumanoidRootPart" then
+				if sameColor(part.Color, colors.Shirt) or sameColor(part.Color, colors.Pants) then
+					part.Material = Enum.Material.Fabric
+				elseif part.Material == Enum.Material.SmoothPlastic then
+					part.Material = Enum.Material.Plastic
+				end
+			end
 		end
 	end
 	return model

@@ -56,20 +56,30 @@
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
-        "ClockTime": 19.2,
-        "Brightness": 2.2,
+        "ClockTime": 18.6,
+        "Brightness": 1.5,
+        "ExposureCompensation": 0.15,
         "GlobalShadows": true,
         "OutdoorAmbient": [
-          0.42,
-          0.36,
-          0.4
+          0.33,
+          0.353,
+          0.408
         ],
         "Ambient": [
-          0.25,
-          0.22,
-          0.26
+          0.157,
+          0.173,
+          0.204
         ],
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "ShadowSoftness": 0.6,
         "Technology": "Future"
+      }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "$properties": {
+        "Use2022Materials": true
       }
     }
   }

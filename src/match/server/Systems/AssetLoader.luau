@@ -144,23 +144,31 @@ local function guessStyle(modelName: string, part: string): (Color3, Enum.Materi
 	elseif WOOD_GUNS[modelName] and (has("stock") or has("handguard") or has("pump") or has("grip")) then
 		return Color3.fromRGB(96, 62, 36), Enum.Material.Wood
 	elseif has("stock") or has("grip") or has("handguard") or has("frame") or has("pump") then
-		return Color3.fromRGB(32, 33, 35), Enum.Material.SmoothPlastic
+		return Color3.fromRGB(32, 33, 35), Enum.Material.Plastic
 	elseif has("blade") or has("edge") then
 		return Color3.fromRGB(150, 152, 156), Enum.Material.Metal
 	elseif has("handle") and modelName == "FireAxe" then
 		return Color3.fromRGB(110, 78, 46), Enum.Material.Wood
 	elseif modelName == "FireAxe" and has("head") then
-		return Color3.fromRGB(150, 36, 30), Enum.Material.SmoothPlastic
+		return Color3.fromRGB(150, 36, 30), Enum.Material.Metal
 	elseif has("sandbag") or has("bags") or has("canvas") or has("bag") or has("strap") or has("rag") then
 		return Color3.fromRGB(120, 108, 80), Enum.Material.Fabric
-	elseif has("crate") or has("lid") or has("case") or has("board") then
-		return Color3.fromRGB(70, 82, 54), Enum.Material.SmoothPlastic
+	elseif has("case") then
+		return Color3.fromRGB(70, 82, 54), Enum.Material.Plastic
+	elseif has("crate") or has("lid") or has("board") then
+		return Color3.fromRGB(84, 89, 56), Enum.Material.Wood
 	elseif has("paper") then
-		return Color3.fromRGB(220, 214, 196), Enum.Material.SmoothPlastic
+		return Color3.fromRGB(220, 214, 196), Enum.Material.Plaster
 	elseif has("plus") then
-		return Color3.fromRGB(235, 240, 235), Enum.Material.SmoothPlastic
+		return Color3.fromRGB(235, 240, 235), Enum.Material.Plastic
+	elseif has("rounds") then
+		return Color3.fromRGB(178, 138, 66), Enum.Material.Metal
+	elseif has("goods") then
+		return Color3.fromRGB(133, 115, 82), Enum.Material.Fabric
+	elseif has("rotor") or has("skids") then
+		return Color3.fromRGB(40, 42, 44), Enum.Material.Metal
 	elseif has("stalk") or has("sac") or string.sub(modelName, 1, 4) == "Inf_" or string.sub(modelName, 1, 5) == "Boss_" then
-		return Color3.fromRGB(92, 84, 90), Enum.Material.Slate
+		return Color3.fromRGB(92, 84, 90), Enum.Material.Leather
 	end
 	return Color3.fromRGB(48, 50, 54), Enum.Material.Metal
 end
@@ -172,7 +180,7 @@ local function applyStyle(inst: BasePart, modelName: string)
 	local color: Color3, material: Enum.Material
 	if typeof(style) == "table" and typeof(style[1]) == "number" then
 		color = Color3.fromRGB(style[1], style[2], style[3])
-		material = MATERIALS[style[4] or "SmoothPlastic"] or Enum.Material.SmoothPlastic
+		material = MATERIALS[style[4] or "Plastic"] or Enum.Material.Plastic
 	else
 		color, material = guessStyle(modelName, partKey)
 	end

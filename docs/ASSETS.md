@@ -20,20 +20,36 @@ from this table; the Blender exporter writes `src/shared/Generated/ModelStyles.l
 return { ["R7"] = { Receiver = { 46, 48, 50, "Metal" }, Stock = { 92, 58, 32, "Wood" }, ... }, ... }
 ```
 
-(part name → sRGB 0-255 and a Roblox `Enum.Material` name). Material keys and their Roblox material:
+(part name → sRGB 0-255 and a Roblox `Enum.Material` name). Both places use the 2022 material set
+(`MaterialService.Use2022Materials` in the project files), where SmoothPlastic reads as a toy under Future
+lighting, so no key maps to it. Material keys and their Roblox material (`ROBLOX_MATERIAL` in
+`blender/scripts/props_grounded.py`):
 
 | Key | Use | Roblox material |
 | --- | --- | --- |
 | gunmetal, steel, blued | receivers, barrels, slides | Metal |
-| polymer, rubber | grips, stocks, mags | SmoothPlastic |
+| polymer | grips, stocks, mags, cases, pads | Plastic (matte, fine grain) |
+| rubber | recoil pads, fenders, cables, mask, goggle frames | Rubber |
 | wood | furniture, handles, crates | Wood |
 | canvas, cloth, webbing | slings, pouches, bags, kits | Fabric |
-| leather | grips, straps | Leather (fall back to Fabric) |
-| paint, plate | painted metal, armour plates | SmoothPlastic |
+| leather | grips, straps | Leather |
+| paint | painted steel: helmets, cans, housings, hulls, axe head | Metal |
+| plate | armour plates, hard cases | Plastic |
 | concrete, sandbag | props | Concrete / Fabric |
 | glass, lens | optics, lamps | Glass |
 | glow | lamp lenses, LEDs, indicator lights only | Neon |
-| organic | infected growths | Slate |
+| organic | infected flesh, sacs, sinew, kelp | Leather |
+
+A few finishes differ from their key (`FINISH_MATERIAL`, by finish name): the plus signs, shotgun shells,
+the firefighter's composite helmet and the flare's tube are Plastic, the journal's paper Plaster, the
+Matriarch's anchor and chain (`mt_rust`) CorrodedMetal; the infected's bone, horn, callus and barnacles are
+Limestone, the Bloom's roots Wood, its fungal shelves and the Warden's frozen plates Slate.
+
+Changing a material or a colour needs no upload: run the exporter on the existing `.blend`
+(`blender -b blender/build/zombie_siege_assets.blend -P blender/scripts/export_assets.py`), which rewrites
+`ModelStyles.luau` and leaves the FBX and animation files alone when their content is unchanged.
+`AssetLoader.luau` falls back to a guess by part name (Plastic for grips and stocks, Metal for the rest)
+for parts the table doesn't list, and its part-built stand-ins use the same materials.
 
 ## Weapons (`assets/models/<Name>.fbx`, weapon frame)
 

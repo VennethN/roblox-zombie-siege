@@ -168,7 +168,8 @@ local CONTAINER_COLORS = {
 }
 local CH, CW = 7.6, 7.2
 
-local function container(parent: Instance, cf: CFrame, length: number, color: Color3)
+local function container(parent: Instance, cf: CFrame, length: number, paint: Color3)
+	local color = Kit.weather(paint, cf.Position, 0.14)
 	part(parent, { Name = "Container", Size = Vector3.new(CW, CH, length), CFrame = cf, Color = color, Material = M.CorrodedMetal })
 	deco(parent, { Name = "Doors", Size = Vector3.new(CW + 0.1, CH + 0.1, 0.3), CFrame = cf * CFrame.new(0, 0, length / 2 - 0.1), Color = color:Lerp(rgb(0, 0, 0), 0.35), Material = M.Metal })
 end
@@ -186,7 +187,7 @@ end
 -- A ship-to-shore crane at `x`: landward legs at `landZ`, seaward legs at `seaZ`, boom out over the sea.
 local function quayCrane(parent: Instance, x: number, landZ: number, seaZ: number, siteId: string)
 	local model = Kit.model("QuayCrane", parent)
-	local paint = rgb(160, 96, 40)
+	local paint = Kit.weather(rgb(160, 96, 40), Vector3.new(x, 0, landZ), 0.08)
 	local dark = rgb(56, 48, 42)
 	local legTop = 44
 	for _, z in { landZ, seaZ } do
@@ -236,7 +237,7 @@ end
 -- The cargo ship moored along the terminal quay (decoration on the water).
 local function ship(parent: Instance, x0: number, x1: number, z: number, rng: Random)
 	local model = Kit.model("CargoShip", parent)
-	local hull = rgb(38, 48, 62)
+	local hull = Kit.weather(rgb(38, 48, 62), Vector3.new(x0, 0, z), 0.06)
 	deco(model, { Name = "Hull", Size = Vector3.new(x1 - x0, 20, 36), CFrame = CFrame.new((x0 + x1) / 2, 1, z), Color = hull, Material = M.Metal })
 	deco(model, { Name = "Bow", Size = Vector3.new(25.5, 20, 25.5), CFrame = CFrame.new(x1 + 2, 1, z) * CFrame.Angles(0, math.rad(45), 0), Color = hull, Material = M.Metal })
 	deco(model, { Name = "Boot", Size = Vector3.new(x1 - x0 + 2, 3, 36.4), CFrame = CFrame.new((x0 + x1) / 2, -7.5, z), Color = rgb(104, 38, 34), Material = M.Metal })
@@ -249,9 +250,10 @@ local function ship(parent: Instance, x0: number, x1: number, z: number, rng: Ra
 			Name = "BridgeWindows",
 			Size = Vector3.new(18.2, 1.1, 32.2),
 			CFrame = CFrame.new(sx, 15 + level * 5, z),
-			Color = if lit then rgb(255, 214, 150) else COLORS.Glass,
+			Color = if lit then COLORS.Window else COLORS.Glass,
 			Material = if lit then M.Neon else M.Glass,
-			Transparency = if lit then 0.3 else 0,
+			Transparency = if lit then 0.35 else 0,
+			Reflectance = if lit then 0 else 0.12,
 		})
 	end
 	deco(model, { Name = "Funnel", Size = Vector3.new(7, 11, 7), CFrame = CFrame.new(sx - 4, 40.5, z), Color = rgb(56, 64, 72), Material = M.Metal })
@@ -268,7 +270,7 @@ local function ship(parent: Instance, x0: number, x1: number, z: number, rng: Ra
 					Name = "DeckContainer",
 					Size = Vector3.new(17.5, CH, CW + 1.4),
 					CFrame = CFrame.new(bx, 11.5 + (tier - 0.5) * CH, z + row * (CW + 2)),
-					Color = CONTAINER_COLORS[rng:NextInteger(1, #CONTAINER_COLORS)],
+					Color = Kit.weather(CONTAINER_COLORS[rng:NextInteger(1, #CONTAINER_COLORS)], Vector3.new(bx, tier, z + row), 0.14),
 					Material = M.CorrodedMetal,
 				})
 			end
@@ -289,15 +291,15 @@ local function quayWall(parent: Instance, a: Vector3, b: Vector3, seaSide: Vecto
 		Name = "QuayWall",
 		Size = Vector3.new(4, 15.5, length + 4),
 		CFrame = cf + outward * -1.6 + Vector3.new(0, -7.5, 0),
-		Color = rgb(88, 88, 86),
+		Color = Kit.weather(rgb(78, 80, 78), mid, 0.06),
 		Material = M.Concrete,
 	})
 	Kit.floor(part(parent, {
 		Name = "Coping",
 		Size = Vector3.new(3, 0.6, length + 3),
 		CFrame = cf + outward * -1.4 + Vector3.new(0, 0.05, 0),
-		Color = rgb(124, 122, 116),
-		Material = M.Concrete,
+		Color = Kit.weather(rgb(112, 110, 106), mid, 0.06),
+		Material = M.Granite,
 	}), true)
 	if bollards then
 		local count = math.floor(length / 26)
@@ -321,7 +323,7 @@ local function customsHouse(parent: Instance, rng: Random)
 	local model = Kit.building(parent, cf, Vector2.new(92, 40), {
 		Name = "CustomsHouse",
 		Color = STONE,
-		Material = M.Concrete,
+		Material = M.Plaster,
 		Roof = "Flat",
 		RoofColor = rgb(60, 60, 62),
 		Floors = 3,
@@ -334,13 +336,14 @@ local function customsHouse(parent: Instance, rng: Random)
 	})
 	-- Clock tower over the middle.
 	local towerBase = base + Vector3.new(0, 32, 0)
-	part(model, { Name = "Tower", Size = Vector3.new(14, 20, 14), CFrame = CFrame.new(towerBase + Vector3.new(0, 10, 0)), Color = STONE, Material = M.Concrete })
+	part(model, { Name = "Tower", Size = Vector3.new(14, 20, 14), CFrame = CFrame.new(towerBase + Vector3.new(0, 10, 0)), Color = Kit.weather(STONE, towerBase, 0.05), Material = M.Plaster })
 	deco(model, { Name = "TowerCap", Size = Vector3.new(16, 1.2, 16), CFrame = CFrame.new(towerBase + Vector3.new(0, 20.6, 0)), Color = STONE_LIGHT, Material = M.Concrete })
 	for _, s in { -1, 1 } do
 		Kit.wedge(model, { Name = "Spire", Size = Vector3.new(15, 9, 7.5), CFrame = CFrame.new(towerBase + Vector3.new(0, 25.7, s * 3.75)) * CFrame.Angles(0, if s < 0 then 0 else math.pi, 0), Color = rgb(60, 76, 72), Material = M.Slate, CanCollide = false })
 	end
-	local face = deco(model, { Name = "ClockFace", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 9, 9), CFrame = CFrame.new(towerBase + Vector3.new(0, 11, 7.2)) * CFrame.Angles(0, math.rad(90), 0), Color = rgb(236, 222, 180), Material = M.Neon })
-	Kit.light(face, rgb(255, 230, 180), 16, 0.6)
+	-- A back-lit clock dial: a dim glow, not a lamp.
+	local face = deco(model, { Name = "ClockFace", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 9, 9), CFrame = CFrame.new(towerBase + Vector3.new(0, 11, 7.2)) * CFrame.Angles(0, math.rad(90), 0), Color = rgb(178, 164, 128), Material = M.Neon, Transparency = 0.15 })
+	Kit.light(face, rgb(255, 222, 170), 16, 0.6)
 	Kit.tagLamp(face, nil)
 	deco(model, { Name = "HourHand", Size = Vector3.new(0.4, 2.6, 0.2), CFrame = CFrame.new(towerBase + Vector3.new(0.6, 12, 7.5)) * CFrame.Angles(0, 0, math.rad(-40)), Color = rgb(20, 20, 20), Material = M.Metal })
 	deco(model, { Name = "MinuteHand", Size = Vector3.new(0.3, 3.8, 0.2), CFrame = CFrame.new(towerBase + Vector3.new(-1.2, 11.6, 7.5)) * CFrame.Angles(0, 0, math.rad(60)), Color = rgb(20, 20, 20), Material = M.Metal })
@@ -353,7 +356,7 @@ local function customsHouse(parent: Instance, rng: Random)
 		Kit.wedge(model, { Name = "Pediment", Size = Vector3.new(16, 6, 8), CFrame = CFrame.new(base + Vector3.new(s * 8, 21.4, 22)) * CFrame.Angles(0, math.rad(s * 90), 0), Color = STONE_LIGHT, Material = M.Concrete, CanCollide = false })
 	end
 	for step = 0, 2 do
-		Kit.floor(part(model, { Name = "Step", Size = Vector3.new(34 - step * 2, 0.5, 10 - step * 2), CFrame = CFrame.new(base + Vector3.new(0, 0.25 + step * 0.5, 23 - step)), Color = STONE_LIGHT, Material = M.Concrete }), true)
+		Kit.floor(part(model, { Name = "Step", Size = Vector3.new(34 - step * 2, 0.5, 10 - step * 2), CFrame = CFrame.new(base + Vector3.new(0, 0.25 + step * 0.5, 23 - step)), Color = STONE_LIGHT:Lerp(rgb(96, 96, 96), 0.3), Material = M.Granite }), true)
 	end
 	deco(model, { Name = "Doors", Size = Vector3.new(8, 10, 0.4), CFrame = CFrame.new(base + Vector3.new(0, 5, 20.1)), Color = COLORS.TimberDark, Material = M.Wood })
 	for _, x in { -30, 30 } do
@@ -383,7 +386,7 @@ local function cannery(parent: Instance, rng: Random)
 	deco(model, { Name = "Board", Size = Vector3.new(0.4, 4, 60), CFrame = CFrame.new(-452.6, 22, 40), Color = rgb(200, 194, 176), Material = M.Wood })
 	for i = 0, 4 do
 		local z = -6 + i * 24
-		deco(model, { Name = "RollerDoor", Size = Vector3.new(0.3, 11, 13), CFrame = CFrame.new(-452.7, 8.5, z), Color = rgb(120, 126, 130), Material = M.Metal })
+		deco(model, { Name = "RollerDoor", Size = Vector3.new(0.3, 11, 13), CFrame = CFrame.new(-452.7, 8.5, z), Color = Kit.weather(rgb(120, 126, 130), Vector3.new(-452, 0, z), 0.12), Material = M.CorrodedMetal })
 	end
 	-- The loading dock: a raised concrete deck with ramps at both ends.
 	local dock = part(model, { Name = "Dock", Size = Vector3.new(10, 3, 112), CFrame = CFrame.new(-448, 1.5, 40), Color = COLORS.Concrete, Material = M.Concrete })
@@ -420,7 +423,7 @@ local function cannery(parent: Instance, rng: Random)
 		Rng = rng,
 	})
 	for _, x in { -426, -388 } do
-		deco(parent, { Name = "RollerDoor", Size = Vector3.new(12, 10, 0.3), CFrame = CFrame.new(x, 5, -28.9), Color = rgb(130, 134, 136), Material = M.Metal })
+		deco(parent, { Name = "RollerDoor", Size = Vector3.new(12, 10, 0.3), CFrame = CFrame.new(x, 5, -28.9), Color = Kit.weather(rgb(130, 134, 136), Vector3.new(x, 0, -29), 0.12), Material = M.CorrodedMetal })
 	end
 	Kit.wallLamp(parent, CFrame.lookAt(Vector3.new(-406, 11, -28.8), Vector3.new(-406, 11, 0)), "Cannery", COLORS.Cold, 30)
 	-- Fishing trawler at the wharf, and a derrick.
@@ -539,7 +542,7 @@ local function seaWall(parent: Instance, rng: Random)
 	local model = Kit.model("SeaWall", parent)
 	-- Promenade on a berm along the coast, a parapet on the sea side, ramps up from the land.
 	local x0, x1 = 182, 304
-	local walk = part(model, { Name = "Promenade", Size = Vector3.new(x1 - x0, 4, 20), CFrame = CFrame.new((x0 + x1) / 2, 2, 124), Color = rgb(120, 118, 112), Material = M.Concrete })
+	local walk = part(model, { Name = "Promenade", Size = Vector3.new(x1 - x0, 4, 20), CFrame = CFrame.new((x0 + x1) / 2, 2, 124), Color = rgb(112, 110, 104), Material = M.Pavement })
 	Kit.floor(walk, true)
 	part(model, { Name = "Parapet", Size = Vector3.new(x1 - x0, 3.6, 2.4), CFrame = CFrame.new((x0 + x1) / 2, 5.8, 134.6), Color = rgb(104, 102, 98), Material = M.Concrete })
 	part(model, { Name = "SeaFace", Size = Vector3.new(x1 - x0 + 2, 22, 3), CFrame = CFrame.new((x0 + x1) / 2, -6, 136.5), Color = rgb(84, 84, 82), Material = M.Concrete })
@@ -632,7 +635,7 @@ local function ferryTerminal(parent: Instance, rng: Random)
 	Kit.wallLamp(parent, CFrame.lookAt(Vector3.new(446, 12, 116.2), Vector3.new(446, 12, 160)), "Ferry", COLORS.Cold, 34)
 	-- Painted vehicle lanes and ticket booths.
 	for i = 0, 4 do
-		deco(parent, { Name = "LaneLine", Size = Vector3.new(0.5, 0.06, 70), CFrame = CFrame.new(372 + i * 18, 0.05, 196), Color = COLORS.White, Material = M.SmoothPlastic })
+		deco(parent, { Name = "LaneLine", Size = Vector3.new(0.5, 0.06, 70), CFrame = CFrame.new(372 + i * 18, 0.05, 196), Color = rgb(168, 168, 160), Material = M.Concrete })
 	end
 	for _, x in { 381, 417 } do
 		Kit.building(parent, CFrame.lookAt(Vector3.new(x, 0, 150), Vector3.new(x, 0, 120)), Vector2.new(6, 6), {
@@ -658,9 +661,9 @@ local function ferryTerminal(parent: Instance, rng: Random)
 	deco(link, { Name = "Header", Size = Vector3.new(32, 2.4, 2.4), CFrame = CFrame.new(376, 24, 262), Color = rgb(150, 120, 40), Material = M.Metal })
 	-- The pier south to the evac and its head.
 	local pier = Kit.model("Pier", parent)
-	local deck = part(pier, { Name = "PierDeck", Size = Vector3.new(16, 1.6, 92), CFrame = CFrame.new(436, -0.8, 306), Color = rgb(84, 72, 58), Material = M.WoodPlanks })
+	local deck = part(pier, { Name = "PierDeck", Size = Vector3.new(16, 1.6, 92), CFrame = CFrame.new(436, -0.8, 306), Color = rgb(78, 68, 56), Material = M.WoodPlanks })
 	Kit.floor(deck, true)
-	local head = part(pier, { Name = "PierHead", Size = Vector3.new(58, 1.6, 50), CFrame = CFrame.new(438, -0.8, 375), Color = rgb(84, 72, 58), Material = M.WoodPlanks })
+	local head = part(pier, { Name = "PierHead", Size = Vector3.new(58, 1.6, 50), CFrame = CFrame.new(438, -0.8, 375), Color = rgb(88, 76, 60), Material = M.WoodPlanks })
 	Kit.floor(head, true)
 	for z = 268, 344, 12 do
 		for _, x in { 429, 443 } do
@@ -728,7 +731,7 @@ local function ferryTerminal(parent: Instance, rng: Random)
 	})
 	-- Painted landing box.
 	for _, spec in { { 0, -15, 30, 1 }, { 0, 15, 30, 1 }, { -15, 0, 1, 30 }, { 15, 0, 1, 30 } } do
-		deco(pier, { Name = "Marking", Size = Vector3.new(spec[3], 0.06, spec[4]), CFrame = CFrame.new(LANDING_ZONE + Vector3.new(spec[1], 0.03, spec[2])), Color = COLORS.Paint, Material = M.SmoothPlastic })
+		deco(pier, { Name = "Marking", Size = Vector3.new(spec[3], 0.06, spec[4]), CFrame = CFrame.new(LANDING_ZONE + Vector3.new(spec[1], 0.03, spec[2])), Color = COLORS.Paint, Material = M.WoodPlanks })
 	end
 end
 
@@ -753,7 +756,7 @@ local function dressSites(parent: Instance, rng: Random)
 	local folder = Kit.folder("Sites", parent)
 	-- Customs square: a statue, a burnt car, a bus shelter, barricades, lamps on the corners.
 	local cu = Vector3.new(-300, 6, -190)
-	part(folder, { Name = "Plinth", Size = Vector3.new(8, 5, 8), CFrame = CFrame.new(cu + Vector3.new(0, 2.5, 34)), Color = STONE_LIGHT, Material = M.Concrete })
+	part(folder, { Name = "Plinth", Size = Vector3.new(8, 5, 8), CFrame = CFrame.new(cu + Vector3.new(0, 2.5, 34)), Color = rgb(118, 116, 112), Material = M.Granite })
 	part(folder, { Name = "Statue", Size = Vector3.new(2.6, 7, 2.2), CFrame = CFrame.new(cu + Vector3.new(0, 8.5, 34)), Color = rgb(52, 70, 62), Material = M.Metal })
 	Kit.car(folder, CFrame.new(cu + Vector3.new(-30, 0, -14)) * CFrame.Angles(0, math.rad(64), 0), rgb(60, 60, 64), true)
 	Kit.car(folder, CFrame.new(cu + Vector3.new(26, 0, 22)) * CFrame.Angles(0, math.rad(-20), 0), rgb(130, 120, 96))
@@ -888,15 +891,24 @@ function LowTide.build(): Kit.Map
 		return x < BOUNDS.Min.X - 40 or x > BOUNDS.Max.X + 40 or z < BOUNDS.Min.Z - 60
 	end)
 
+	-- Rain-darkened ground: wet asphalt, paving and cobbles; wiry grass on the hills (with blades).
 	local terrain = workspace.Terrain
-	terrain:SetMaterialColor(M.Asphalt, rgb(40, 42, 46))
-	terrain:SetMaterialColor(M.Pavement, rgb(88, 88, 86))
-	terrain:SetMaterialColor(M.Concrete, rgb(96, 96, 92))
-	terrain:SetMaterialColor(M.Cobblestone, rgb(90, 84, 78))
-	terrain:SetMaterialColor(M.Ground, rgb(62, 56, 48))
-	terrain:SetMaterialColor(M.Grass, rgb(52, 64, 46))
-	terrain:SetMaterialColor(M.Mud, rgb(44, 40, 34))
-	terrain:SetMaterialColor(M.Rock, rgb(76, 76, 74))
+	terrain:SetMaterialColor(M.Asphalt, rgb(36, 38, 42))
+	terrain:SetMaterialColor(M.Pavement, rgb(80, 80, 78))
+	terrain:SetMaterialColor(M.Concrete, rgb(88, 88, 85))
+	terrain:SetMaterialColor(M.Cobblestone, rgb(82, 78, 74))
+	terrain:SetMaterialColor(M.Ground, rgb(58, 52, 44))
+	terrain:SetMaterialColor(M.Grass, rgb(56, 66, 46))
+	terrain:SetMaterialColor(M.Mud, rgb(42, 38, 32))
+	terrain:SetMaterialColor(M.Rock, rgb(72, 72, 70))
+	terrain.Decoration = true
+	terrain.GrassLength = 0.55
+	-- No terrain water here (the harbour is the tide plane below), but keep any the same murky green-grey.
+	terrain.WaterColor = rgb(26, 40, 42)
+	terrain.WaterTransparency = 0.15
+	terrain.WaterReflectance = 0.6
+	terrain.WaterWaveSize = 0.12
+	terrain.WaterWaveSpeed = 8
 	Kit.terrain({
 		MinX = -768,
 		MinZ = -640,
@@ -908,15 +920,16 @@ function LowTide.build(): Kit.Map
 		Deep = M.Rock,
 	})
 
-	-- The harbour water: one plane the tide lifts.
+	-- The harbour water: one plane the tide lifts. Murky green-grey sea water: nearly opaque, with the
+	-- glass's reflections of the sky and the lamps.
 	local water = part(root, {
 		Name = "Water",
 		Size = Vector3.new(1536, 1, 1280),
 		CFrame = CFrame.new(0, WATER_LOW - 0.5, 0),
-		Color = rgb(20, 32, 40),
+		Color = rgb(18, 30, 32),
 		Material = M.Glass,
-		Transparency = 0.12,
-		Reflectance = 0.28,
+		Transparency = 0.08,
+		Reflectance = 0.3,
 		CanCollide = false,
 		CanQuery = false,
 		CanTouch = false,
@@ -994,10 +1007,11 @@ function LowTide.build(): Kit.Map
 				Shape = Enum.PartType.Cylinder,
 				Size = Vector3.new(0.05, w, w * rng:NextNumber(0.5, 0.9)),
 				CFrame = CFrame.new(x, y + 0.04, z) * CFrame.Angles(0, rng:NextNumber(0, 3), math.rad(90)),
-				Color = rgb(18, 22, 28),
+				Color = rgb(16, 20, 24),
 				Material = M.Glass,
-				Reflectance = 0.35,
-				Transparency = 0.2,
+				Reflectance = 0.4,
+				Transparency = 0.25,
+				CastShadow = false,
 			})
 		end
 	end

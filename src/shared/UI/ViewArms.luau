@@ -102,7 +102,7 @@ local function blockSegment(key: string, length: number, color: Color3, parent: 
 	part.Name = key
 	part.Size = if key == "Hand" then Vector3.new(ARM_WIDTH, ARM_WIDTH * 0.3, ARM_WIDTH) else Vector3.new(ARM_WIDTH, length, ARM_WIDTH)
 	part.Color = color
-	part.Material = Enum.Material.SmoothPlastic
+	part.Material = if key == "Hand" then Enum.Material.Plastic else Enum.Material.Fabric
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	prepareClone(part, parent)

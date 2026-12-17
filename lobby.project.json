@@ -45,9 +45,23 @@
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
-        "ClockTime": 17.6,
-        "Brightness": 2.2,
+        "ClockTime": 22.2,
+        "Brightness": 1.1,
+        "ExposureCompensation": 0.3,
         "GlobalShadows": true,
+        "OutdoorAmbient": [
+          0.204,
+          0.227,
+          0.282
+        ],
+        "Ambient": [
+          0.094,
+          0.102,
+          0.133
+        ],
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "ShadowSoftness": 0.45,
         "Technology": "Future"
       }
     },
@@ -56,6 +70,12 @@
       "$properties": {
         "RespawnTime": 3,
         "CharacterAutoLoads": true
+      }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "$properties": {
+        "Use2022Materials": true
       }
     }
   }

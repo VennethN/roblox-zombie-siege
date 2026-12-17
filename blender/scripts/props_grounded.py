@@ -23,19 +23,39 @@ from rig import get_material
 # Materials
 # ---------------------------------------------------------------------------
 
-# docs/ASSETS.md material keys -> Roblox Enum.Material names
+# docs/ASSETS.md material keys -> Roblox Enum.Material names. The places use the 2022 material set, where
+# SmoothPlastic reads as a toy, so nothing maps to it: polymer is Plastic (matte, fine grain), paint is
+# painted metal (most painted parts are steel), flesh is Leather.
 ROBLOX_MATERIAL = {
     "gunmetal": "Metal", "steel": "Metal", "blued": "Metal",
-    "polymer": "SmoothPlastic", "rubber": "SmoothPlastic",
+    "polymer": "Plastic", "rubber": "Rubber",
     "wood": "Wood",
     "canvas": "Fabric", "cloth": "Fabric", "webbing": "Fabric",
     "leather": "Leather",
-    "paint": "SmoothPlastic", "plate": "SmoothPlastic",
+    "paint": "Metal", "plate": "Plastic",
     "concrete": "Concrete", "sandbag": "Fabric",
     "glass": "Glass", "lens": "Glass",
     "glow": "Neon",
-    "organic": "Slate",
+    "organic": "Leather",
 }
+
+# Finishes whose Roblox material isn't their key's (finish name -> Enum.Material name).
+FINISH_MATERIAL = {
+    # painted, but not painted metal
+    "med_white": "Plastic", "br_shells": "Plastic", "vg_helmet": "Plastic", "paint_flare": "Plastic",
+    "paper": "Plaster",
+    # rust
+    "mt_rust": "CorrodedMetal",
+    # the infected: bone and crust, roots, fungal shelves, frozen plates
+    "rp_bone": "Limestone", "hw_jaw": "Limestone", "hw_skull": "Limestone", "bd_ridge": "Limestone",
+    "br_plate": "Limestone", "br_callus": "Limestone", "mt_barnacle": "Limestone",
+    "bm_root": "Wood", "bm_shelf": "Slate", "wd_plate": "Slate",
+}
+
+
+def roblox_material(key, finish=None):
+    """Roblox Enum.Material name for a part with material key `key` and finish name `finish`."""
+    return FINISH_MATERIAL.get(finish) or ROBLOX_MATERIAL[key]
 
 # finish name: (material key, sRGB colour, roughness, metallic)
 FINISHES = {

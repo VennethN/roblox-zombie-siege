@@ -236,7 +236,7 @@ local function jetty(parent: Instance, from: Vector3, to: Vector3, width: number
 	local flat = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
 	local mid = (from + to) / 2
 	local cf = CFrame.lookAt(Vector3.new(mid.X, from.Y - 0.6, mid.Z), Vector3.new(to.X, from.Y - 0.6, to.Z))
-	local deck = part(model, { Name = "Deck", Size = Vector3.new(width, 1.2, flat.Magnitude), CFrame = cf, Color = TIMBER, Material = M.WoodPlanks })
+	local deck = part(model, { Name = "Deck", Size = Vector3.new(width, 1.2, flat.Magnitude), CFrame = cf, Color = Kit.weather(TIMBER, mid, 0.12), Material = M.WoodPlanks })
 	Kit.floor(deck, true)
 	local count = math.floor(flat.Magnitude / 8)
 	for i = 0, count do
@@ -259,14 +259,14 @@ local function stiltHouse(parent: Instance, cf: CFrame, rng: Random, siteId: str
 			part(model, { Name = "Stilt", Size = Vector3.new(0.8, lift + 6, 0.8), CFrame = p * CFrame.new(0, (lift + 6) / 2 - 6, 0), Color = rgb(70, 54, 40), Material = M.Wood })
 		end
 	end
-	part(model, { Name = "Platform", Size = Vector3.new(w + 3, 0.8, d + 3), CFrame = cf * CFrame.new(0, lift + 0.4, 0), Color = TIMBER, Material = M.WoodPlanks })
-	local wallColor = ({ rgb(96, 78, 56), rgb(84, 92, 80), rgb(110, 96, 70) })[rng:NextInteger(1, 3)]
+	part(model, { Name = "Platform", Size = Vector3.new(w + 3, 0.8, d + 3), CFrame = cf * CFrame.new(0, lift + 0.4, 0), Color = Kit.weather(TIMBER, cf.Position, 0.12), Material = M.WoodPlanks })
+	local wallColor = Kit.weather(({ rgb(96, 78, 56), rgb(84, 92, 80), rgb(110, 96, 70) })[rng:NextInteger(1, 3)], cf.Position + Vector3.new(0, 8, 0), 0.12)
 	part(model, { Name = "Walls", Size = Vector3.new(w, 7, d), CFrame = cf * CFrame.new(0, lift + 4.3, 0), Color = wallColor, Material = M.WoodPlanks })
 	for _, s in { -1, 1 } do
 		Kit.wedge(model, { Name = "Roof", Size = Vector3.new(w + 2, 4, d / 2 + 1.4), CFrame = cf * CFrame.new(0, lift + 9.8, s * (d / 4 + 0.35)) * CFrame.Angles(0, if s < 0 then 0 else math.pi, 0), Color = if rng:NextNumber() < 0.5 then TIN else rgb(120, 100, 60), Material = if rng:NextNumber() < 0.5 then M.CorrodedMetal else M.Fabric })
 	end
 	local lit = rng:NextNumber() < 0.5
-	deco(model, { Name = if lit then "LitWindow" else "Window", Size = Vector3.new(2.6, 2.4, 0.2), CFrame = cf * CFrame.new(w * 0.2, lift + 4.6, -d / 2 - 0.1), Color = if lit then COLORS.Warm else rgb(20, 18, 16), Material = if lit then M.Neon else M.Wood })
+	deco(model, { Name = if lit then "LitWindow" else "Window", Size = Vector3.new(2.6, 2.4, 0.2), CFrame = cf * CFrame.new(w * 0.2, lift + 4.6, -d / 2 - 0.1), Color = if lit then COLORS.Window else rgb(20, 18, 16), Material = if lit then M.Neon else M.Wood, Transparency = if lit then 0.2 else 0 })
 	deco(model, { Name = "Door", Size = Vector3.new(2.6, 5, 0.2), CFrame = cf * CFrame.new(-w * 0.2, lift + 3.3, -d / 2 - 0.1), Color = rgb(50, 40, 30), Material = M.Wood })
 	-- A ladder (decoration) down to the ground.
 	local ladder = cf * CFrame.new(-w * 0.2, 0, -d / 2 - 2)
@@ -367,7 +367,7 @@ local function crashSite(parent: Instance, rng: Random)
 	local site = SITES[3]
 	local y = site.Y
 	local plane = Kit.model("SurveyPlane", parent)
-	local white, stripe = rgb(196, 196, 190), rgb(170, 70, 40)
+	local white, stripe = Kit.weather(rgb(190, 190, 184), Vector3.new(-120, 0, -90), 0.06), rgb(164, 68, 40)
 	-- Forward fuselage nosed into the ground.
 	local front = CFrame.new(-102, y + 3.2, -112) * CFrame.Angles(0, math.rad(40), 0) * CFrame.Angles(math.rad(-8), 0, math.rad(12))
 	part(plane, { Name = "Fuselage", Size = Vector3.new(6.4, 6.4, 22), CFrame = front, Color = white, Material = M.Metal })
@@ -430,12 +430,12 @@ local function gatehouse(parent: Instance, rng: Random)
 	for _, z in { -46, -14 } do
 		part(parent, { Name = "GatePost", Size = Vector3.new(2, 11, 2), CFrame = CFrame.new(FENCE_X, Kit.heightAt(FENCE_X, z) + 5, z), Color = rgb(70, 72, 70), Material = M.Concrete })
 	end
-	deco(parent, { Name = "BarrierArm", Size = Vector3.new(0.6, 18, 0.6), CFrame = CFrame.new(FENCE_X - 3, y + 10, -40) * CFrame.Angles(math.rad(-10), 0, 0), Color = rgb(200, 190, 60), Material = M.SmoothPlastic })
+	deco(parent, { Name = "BarrierArm", Size = Vector3.new(0.6, 18, 0.6), CFrame = CFrame.new(FENCE_X - 3, y + 10, -40) * CFrame.Angles(math.rad(-10), 0, 0), Color = rgb(186, 172, 58), Material = M.Metal })
 	-- The guard house and the watchtower.
 	Kit.building(parent, CFrame.lookAt(Vector3.new(146, y, -82), Vector3.new(146, y, -30)), Vector2.new(18, 12), {
 		Name = "GuardHouse",
 		Color = rgb(150, 146, 132),
-		Material = M.Concrete,
+		Material = M.Plaster,
 		Roof = "Flat",
 		RoofColor = rgb(80, 80, 76),
 		Floors = 2,
@@ -543,7 +543,7 @@ local function mine(parent: Instance, rng: Random)
 	for i = 0, 3 do
 		part(frame, { Name = "Set", Size = Vector3.new(1.4, 1.4, 17), CFrame = CFrame.new(CLIFF_X + 6 + i * 8, y + 13, portalZ), Color = TIMBER, Material = M.Wood })
 	end
-	deco(frame, { Name = "Dark", Size = Vector3.new(0.4, 12, 15.4), CFrame = CFrame.new(CLIFF_X + 37, y + 6, portalZ), Color = rgb(6, 6, 6), Material = M.SmoothPlastic })
+	deco(frame, { Name = "Dark", Size = Vector3.new(0.4, 12, 15.4), CFrame = CFrame.new(CLIFF_X + 37, y + 6, portalZ), Color = rgb(8, 8, 8), Material = M.Rock })
 	for _, s in { -1, 1 } do
 		Kit.wallLamp(frame, CFrame.lookAt(Vector3.new(CLIFF_X - 2.2, y + 11, portalZ + s * 11), Vector3.new(site.X, y + 11, site.Z)), site.Id, COLORS.Sodium, 40)
 	end
@@ -561,7 +561,7 @@ local function mine(parent: Instance, rng: Random)
 	local hx, hz = 410, 262
 	for _, dx in { -4, 4 } do
 		for _, dz in { -4, 4 } do
-			Kit.strut(head, Vector3.new(hx + dx, y, hz + dz), Vector3.new(hx + dx * 0.4, y + 40, hz + dz * 0.4), 1, rgb(96, 60, 44))
+			Kit.strut(head, Vector3.new(hx + dx, y, hz + dz), Vector3.new(hx + dx * 0.4, y + 40, hz + dz * 0.4), 1, rgb(96, 60, 44), M.CorrodedMetal)
 		end
 	end
 	deco(head, { Name = "Sheave", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 8, 8), CFrame = CFrame.new(hx, y + 42, hz) * CFrame.Angles(0, math.rad(90), 0), Color = rgb(70, 70, 70), Material = M.Metal })
@@ -630,12 +630,14 @@ function GreenSilence.build(): Kit.Map
 	terrain:SetMaterialColor(M.Ground, rgb(78, 64, 48))
 	terrain:SetMaterialColor(M.Rock, rgb(84, 80, 72))
 	terrain:SetMaterialColor(M.Slate, rgb(66, 64, 60))
-	terrain.WaterColor = rgb(40, 54, 38)
-	terrain.WaterTransparency = 0.35
-	terrain.WaterReflectance = 0.5
-	terrain.WaterWaveSize = 0.06
-	terrain.WaterWaveSpeed = 4
+	-- A slow brown-green jungle river: murky, a little reflective, small ripples.
+	terrain.WaterColor = rgb(44, 52, 34)
+	terrain.WaterTransparency = 0.22
+	terrain.WaterReflectance = 0.45
+	terrain.WaterWaveSize = 0.08
+	terrain.WaterWaveSpeed = 5
 	terrain.Decoration = true
+	terrain.GrassLength = 0.8
 	Kit.terrain({
 		MinX = -704,
 		MinZ = -640,

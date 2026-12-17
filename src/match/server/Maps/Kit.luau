@@ -71,17 +71,70 @@ Kit.COLORS = {
 	Sandbag = rgb(118, 106, 80),
 	Paint = rgb(190, 156, 44), -- worn yellow road paint, no glow
 	White = rgb(200, 200, 194),
+	-- Lamp colours: high-pressure sodium (about 2,100 K), halogen (3,000 K), cool-white LED and
+	-- metal-halide work lights (about 6,500 K), fire. The *Light colours are the light itself; the others
+	-- are the lenses, a little paler.
 	Sodium = rgb(255, 170, 90),
 	SodiumLight = rgb(255, 158, 78),
 	Warm = rgb(255, 196, 128),
 	WarmLight = rgb(255, 184, 116),
-	Cold = rgb(214, 228, 255),
-	ColdLight = rgb(200, 218, 255),
+	Cold = rgb(232, 238, 255),
+	ColdLight = rgb(218, 228, 255),
 	Fire = rgb(255, 126, 46),
 	Warning = rgb(190, 28, 22),
-	Window = rgb(255, 190, 120),
+	-- A lit window: a room light behind glass, not a lamp, so dimmer than the lenses (it barely blooms).
+	Window = rgb(214, 152, 96),
 }
 local COLORS = Kit.COLORS
+
+---------------------------------------------------------------------------------------------------
+-- Weathering: repeated surfaces (walls, roofs, barriers, containers, drums) each get a slightly different
+-- shade so large areas don't come out one flat colour. The shade comes from the part's position (a hash
+-- for part-to-part variation and smooth noise for patches of grime), not from the map's random generator,
+-- so it never changes a map's layout.
+
+local function hash(x: number, y: number, z: number): number
+	local n = math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453
+	return n - math.floor(n)
+end
+
+local GRIME = rgb(58, 54, 48)
+
+-- `color` weathered for a surface at `at`: brightness varies by about ±`amount` (default 0.07), saturation
+-- a little, and some surfaces pick up grime.
+function Kit.weather(color: Color3, at: Vector3, amount: number?): Color3
+	local a = amount or 0.07
+	local h, s, v = color:ToHSV()
+	local jitter = hash(at.X, at.Y, at.Z) * 2 - 1
+	local patch = math.noise(at.X / 37.3 + 0.31, at.Z / 37.3 + 0.17, 2.9)
+	v = math.clamp(v * (1 + a * (0.65 * jitter + 1.1 * patch)), 0, 1)
+	s = math.clamp(s * (1 + a * 0.8 * (hash(at.Z, at.X, at.Y) * 2 - 1)), 0, 1)
+	local weathered = Color3.fromHSV(h, s, v)
+	local dirt = math.clamp(hash(at.Y + 3.7, at.Z, at.X) - 0.55, 0, 1) * a * 2.2
+	return weathered:Lerp(GRIME, dirt)
+end
+
+-- The material for a facade colour: reds are brick; with `drawn` Brick, other colours are painted brick;
+-- otherwise light colours are render (plaster) and greys are concrete.
+function Kit.facade(color: Color3, drawn: Enum.Material?): Enum.Material
+	if color.R > color.G * 1.3 and color.R > color.B * 1.3 then
+		return Enum.Material.Brick
+	end
+	if drawn == Enum.Material.Brick then
+		return Enum.Material.Brick
+	end
+	if drawn == nil or drawn == Enum.Material.Concrete then
+		local _, _, v = color:ToHSV()
+		return if v > 0.44 and color.R >= color.B then Enum.Material.Plaster else Enum.Material.Concrete
+	end
+	return drawn
+end
+
+-- Roof covering for a roof colour: reddish roofs are clay tiles, the rest shingles.
+local function roofCovering(color: Color3): Enum.Material
+	return if color.R > color.B * 1.25 and color.R > color.G * 1.15 then Enum.Material.ClayRoofTiles else Enum.Material.RoofShingles
+end
+Kit.roofCovering = roofCovering
 
 ---------------------------------------------------------------------------------------------------
 -- Per-build state: the map folder, the parts that count as ground, building footprints, roads and
@@ -145,12 +198,14 @@ local function apply(p: BasePart, props: { [string]: any })
 	end
 end
 
+-- Parts default to Concrete: the maps use the 2022 materials, and anything left SmoothPlastic would read
+-- as a toy. Pass Material for everything that isn't concrete.
 function Kit.part(parent: Instance, props: { [string]: any }): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Material = Enum.Material.SmoothPlastic
+	p.Material = Enum.Material.Concrete
 	apply(p, props)
 	p.Parent = parent
 	return p
@@ -171,7 +226,7 @@ function Kit.wedge(parent: Instance, props: { [string]: any }): WedgePart
 	p.Anchored = true
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Material = Enum.Material.SmoothPlastic
+	p.Material = Enum.Material.Concrete
 	apply(p, props)
 	if props.CanCollide == false then
 		p.CanQuery = false
@@ -290,6 +345,18 @@ function Kit.spot(p: BasePart, color: Color3, range: number, brightness: number,
 	return spot
 end
 
+-- The light a lamp with lens colour `lens` gives (the lens colours are a little paler than their light).
+function Kit.lightColor(lens: Color3): Color3
+	if lens == COLORS.Sodium then
+		return COLORS.SodiumLight
+	elseif lens == COLORS.Warm then
+		return COLORS.WarmLight
+	elseif lens == COLORS.Cold then
+		return COLORS.ColdLight
+	end
+	return lens
+end
+
 -- A sodium street lamp: pole at `base`, arm reaching towards `toward`. `off` builds a dead lamp.
 function Kit.streetLamp(parent: Instance, base: Vector3, toward: Vector3, siteId: string?, options: { Off: boolean?, Height: number?, Color: Color3?, Range: number? }?): BasePart
 	local opts = options or {}
@@ -297,11 +364,12 @@ function Kit.streetLamp(parent: Instance, base: Vector3, toward: Vector3, siteId
 	local model = Kit.model("StreetLamp", parent)
 	local flat = Vector3.new(toward.X - base.X, 0, toward.Z - base.Z)
 	local dir = if flat.Magnitude > 0.01 then flat.Unit else Vector3.new(0, 0, -1)
-	Kit.part(model, { Name = "Pole", Size = Vector3.new(0.7, height, 0.7), CFrame = CFrame.new(base + Vector3.new(0, height / 2 - 0.5, 0)), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
-	Kit.deco(model, { Name = "Foot", Size = Vector3.new(1.3, 1.4, 1.3), CFrame = CFrame.new(base + Vector3.new(0, 0.5, 0)), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
+	local paint = Kit.weather(COLORS.SteelDark, base, 0.12)
+	Kit.part(model, { Name = "Pole", Size = Vector3.new(0.7, height, 0.7), CFrame = CFrame.new(base + Vector3.new(0, height / 2 - 0.5, 0)), Color = paint, Material = Enum.Material.Metal })
+	Kit.deco(model, { Name = "Foot", Size = Vector3.new(1.3, 1.4, 1.3), CFrame = CFrame.new(base + Vector3.new(0, 0.5, 0)), Color = paint:Lerp(GRIME, 0.3), Material = Enum.Material.CorrodedMetal })
 	local top = base + Vector3.new(0, height - 0.6, 0)
 	local tip = top + dir * 4 + Vector3.new(0, 0.6, 0)
-	Kit.beam(model, top, tip, 0.35, COLORS.SteelDark)
+	Kit.beam(model, top, tip, 0.35, paint)
 	local headCf = CFrame.lookAt(tip + dir * 1.1, tip + dir * 3)
 	Kit.deco(model, { Name = "Head", Size = Vector3.new(1.3, 0.55, 2.6), CFrame = headCf, Color = COLORS.Steel, Material = Enum.Material.Metal })
 	local color = opts.Color or COLORS.Sodium
@@ -341,7 +409,7 @@ function Kit.floodlight(parent: Instance, base: Vector3, target: Vector3, siteId
 		Kit.deco(model, { Name = "Housing", Size = Vector3.new(2, 1.5, 1.1), CFrame = cf * CFrame.new(0, 0, 0.45), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
 		local lens = Kit.deco(model, { Name = "Lens", Size = Vector3.new(1.7, 1.2, 0.2), CFrame = cf * CFrame.new(0, 0, -0.15), Color = color, Material = Enum.Material.Neon })
 		if i == 1 or count <= 2 then
-			Kit.spot(lens, color, opts.Range or 90, opts.Brightness or 3, 62, opts.Shadows == true and i == 1)
+			Kit.spot(lens, Kit.lightColor(color), opts.Range or 90, opts.Brightness or 2.8, 62, opts.Shadows == true and i == 1)
 			Kit.tagLamp(lens, siteId)
 		end
 		table.insert(lenses, lens)
@@ -355,9 +423,9 @@ function Kit.lightTower(parent: Instance, base: Vector3, target: Vector3, siteId
 	local flat = Vector3.new(target.X - base.X, 0, target.Z - base.Z)
 	local dir = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, -1)
 	local cf = CFrame.lookAt(base, base + dir)
-	Kit.part(model, { Name = "Trailer", Size = Vector3.new(3.4, 2.4, 6), CFrame = cf * CFrame.new(0, 1.8, 0), Color = rgb(170, 150, 60), Material = Enum.Material.Metal })
+	Kit.part(model, { Name = "Trailer", Size = Vector3.new(3.4, 2.4, 6), CFrame = cf * CFrame.new(0, 1.8, 0), Color = Kit.weather(rgb(170, 150, 60), base, 0.1), Material = Enum.Material.Metal })
 	for _, x in { -1.8, 1.8 } do
-		Kit.deco(model, { Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 2, 2), CFrame = cf * CFrame.new(x, 1, 0.8), Color = rgb(26, 26, 26), Material = Enum.Material.Fabric })
+		Kit.deco(model, { Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 2, 2), CFrame = cf * CFrame.new(x, 1, 0.8), Color = rgb(26, 26, 26), Material = Enum.Material.Rubber })
 	end
 	for _, s in { -1, 1 } do
 		Kit.deco(model, { Name = "Outrigger", Size = Vector3.new(0.4, 1.4, 0.4), CFrame = cf * CFrame.new(s * 2.8, 0.7, -2.4), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
@@ -367,8 +435,9 @@ function Kit.lightTower(parent: Instance, base: Vector3, target: Vector3, siteId
 	local head = CFrame.lookAt(mastTop, Vector3.new(target.X, base.Y, target.Z))
 	Kit.deco(model, { Name = "LampFrame", Size = Vector3.new(4.6, 2.6, 0.5), CFrame = head * CFrame.new(0, 0, 0.3), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
 	local glow = color or COLORS.Cold
-	local lens = Kit.deco(model, { Name = "Lens", Size = Vector3.new(4.2, 2.2, 0.2), CFrame = head * CFrame.new(0, 0, -0.05), Color = glow, Material = Enum.Material.Neon })
-	Kit.spot(lens, glow, 80, 3, 75, false)
+	-- Four lamps behind one lens: the lens is a little dimmer than a bare bulb so it doesn't glare.
+	local lens = Kit.deco(model, { Name = "Lens", Size = Vector3.new(4.2, 2.2, 0.2), CFrame = head * CFrame.new(0, 0, -0.05), Color = glow:Lerp(rgb(0, 0, 0), 0.18), Material = Enum.Material.Neon })
+	Kit.spot(lens, Kit.lightColor(glow), 80, 2.8, 75, false)
 	Kit.tagLamp(lens, siteId)
 	return lens
 end
@@ -1119,7 +1188,7 @@ function Kit.sandbags(parent: Instance, cf: CFrame, length: number, rows: number
 				Name = "Sandbag",
 				Size = Vector3.new(2.5, 0.95, 1.5 - row * 0.12),
 				CFrame = cf * CFrame.new(-span / 2 + 1.3 + i * 2.6, 0.48 + row * 0.92, 0) * CFrame.Angles(0, math.rad(((i + row) % 3 - 1) * 3), 0),
-				Color = if (i + row) % 2 == 0 then COLORS.Sandbag else COLORS.Sandbag:Lerp(rgb(90, 84, 64), 0.4),
+				Color = Kit.weather(if (i + row) % 2 == 0 then COLORS.Sandbag else COLORS.Sandbag:Lerp(rgb(90, 84, 64), 0.4), (cf * CFrame.new(i * 2.6, row, 0)).Position, 0.1),
 				Material = Enum.Material.Fabric,
 			})
 		end
@@ -1139,9 +1208,9 @@ end
 
 -- A concrete jersey barrier, 8 long along the CFrame's X axis.
 function Kit.jersey(parent: Instance, cf: CFrame, color: Color3?)
-	local c = color or COLORS.Concrete
+	local c = Kit.weather(color or COLORS.Concrete, cf.Position, 0.1)
 	local model = Kit.model("Barrier", parent)
-	Kit.part(model, { Name = "Base", Size = Vector3.new(8, 1.3, 2.4), CFrame = cf * CFrame.new(0, 0.65, 0), Color = c, Material = Enum.Material.Concrete })
+	Kit.part(model, { Name = "Base", Size = Vector3.new(8, 1.3, 2.4), CFrame = cf * CFrame.new(0, 0.65, 0), Color = c:Lerp(GRIME, 0.18), Material = Enum.Material.Concrete })
 	Kit.part(model, { Name = "Top", Size = Vector3.new(8, 1.8, 1.1), CFrame = cf * CFrame.new(0, 2.1, 0), Color = c, Material = Enum.Material.Concrete })
 	return model
 end
@@ -1181,13 +1250,13 @@ end
 -- A pallet with an optional load of sacks or boxes.
 function Kit.pallet(parent: Instance, cf: CFrame, load: string?)
 	local model = Kit.model("Pallet", parent)
-	Kit.part(model, { Name = "Pallet", Size = Vector3.new(4, 0.6, 4), CFrame = cf * CFrame.new(0, 0.3, 0), Color = rgb(120, 96, 66), Material = Enum.Material.WoodPlanks })
+	Kit.part(model, { Name = "Pallet", Size = Vector3.new(4, 0.6, 4), CFrame = cf * CFrame.new(0, 0.3, 0), Color = Kit.weather(rgb(120, 96, 66), cf.Position, 0.12), Material = Enum.Material.WoodPlanks })
 	if load == "Sacks" then
 		for i = 0, 2 do
-			Kit.part(model, { Name = "Sack", Size = Vector3.new(3.6, 0.9, 1.2), CFrame = cf * CFrame.new(0, 1.05, (i - 1) * 1.25), Color = rgb(150, 140, 110), Material = Enum.Material.Fabric })
+			Kit.part(model, { Name = "Sack", Size = Vector3.new(3.6, 0.9, 1.2), CFrame = cf * CFrame.new(0, 1.05, (i - 1) * 1.25), Color = Kit.weather(rgb(150, 140, 110), (cf * CFrame.new(0, i, 0)).Position, 0.1), Material = Enum.Material.Fabric })
 		end
 	elseif load == "Boxes" then
-		Kit.part(model, { Name = "Boxes", Size = Vector3.new(3.6, 2.6, 3.6), CFrame = cf * CFrame.new(0, 1.9, 0), Color = rgb(150, 124, 86), Material = Enum.Material.Cardboard })
+		Kit.part(model, { Name = "Boxes", Size = Vector3.new(3.6, 2.6, 3.6), CFrame = cf * CFrame.new(0, 1.9, 0), Color = Kit.weather(rgb(150, 124, 86), cf.Position, 0.1), Material = Enum.Material.Cardboard })
 	end
 	return model
 end
@@ -1201,7 +1270,7 @@ function Kit.drums(parent: Instance, base: Vector3, rng: Random, count: number, 
 		local x, z = base.X + math.cos(angle) * r, base.Z + math.sin(angle) * r
 		local y = Kit.heightAt(x, z)
 		local c = color or ({ rgb(120, 52, 36), rgb(46, 66, 96), rgb(70, 78, 52), rgb(90, 90, 86) })[rng:NextInteger(1, 4)]
-		Kit.cylinder(model, Vector3.new(x, y + 1.6, z), 2.2, 3.2, { Name = "Drum", Color = c, Material = Enum.Material.CorrodedMetal })
+		Kit.cylinder(model, Vector3.new(x, y + 1.6, z), 2.2, 3.2, { Name = "Drum", Color = Kit.weather(c, Vector3.new(x, y, z), 0.12), Material = Enum.Material.CorrodedMetal })
 	end
 	return model
 end
@@ -1216,7 +1285,7 @@ end
 -- A car (wrecked if `burnt`) at `cf` (its front is -Z).
 function Kit.car(parent: Instance, cf: CFrame, color: Color3, burnt: boolean?)
 	local model = Kit.model("Car", parent)
-	local body = if burnt then rgb(46, 40, 36) else color
+	local body = Kit.weather(if burnt then rgb(46, 40, 36) else color, cf.Position, 0.1)
 	Kit.part(model, { Name = "Body", Size = Vector3.new(6.4, 2.2, 13), CFrame = cf * CFrame.new(0, 1.7, 0), Color = body, Material = if burnt then Enum.Material.CorrodedMetal else Enum.Material.Metal })
 	Kit.part(model, { Name = "Cabin", Size = Vector3.new(5.8, 2, 6.6), CFrame = cf * CFrame.new(0, 3.8, 0.8), Color = body, Material = if burnt then Enum.Material.CorrodedMetal else Enum.Material.Metal })
 	Kit.deco(model, { Name = "Glass", Size = Vector3.new(5.9, 1.4, 6.7), CFrame = cf * CFrame.new(0, 3.9, 0.8), Color = if burnt then rgb(20, 18, 16) else COLORS.Glass, Material = Enum.Material.Glass, Transparency = if burnt then 0 else 0.2 })
@@ -1236,7 +1305,7 @@ end
 -- A forklift at `cf` (forks towards -Z), optionally carrying a pallet of boxes.
 function Kit.forklift(parent: Instance, cf: CFrame, loaded: boolean?)
 	local model = Kit.model("Forklift", parent)
-	local paint = rgb(196, 150, 40)
+	local paint = Kit.weather(rgb(196, 150, 40), cf.Position, 0.1)
 	Kit.part(model, { Name = "Body", Size = Vector3.new(4.4, 3, 7), CFrame = cf * CFrame.new(0, 2.1, 1), Color = paint, Material = Enum.Material.Metal })
 	Kit.part(model, { Name = "Counterweight", Size = Vector3.new(4.4, 2.4, 1.6), CFrame = cf * CFrame.new(0, 2.6, 4.6), Color = rgb(50, 50, 50), Material = Enum.Material.Metal })
 	for _, x in { -1.9, 1.9 } do
@@ -1257,14 +1326,15 @@ function Kit.forklift(parent: Instance, cf: CFrame, loaded: boolean?)
 end
 
 -- A box truck or military truck at `cf` (front -Z).
-function Kit.truck(parent: Instance, cf: CFrame, color: Color3, canvas: boolean?)
+function Kit.truck(parent: Instance, cf: CFrame, paint: Color3, canvas: boolean?)
 	local model = Kit.model("Truck", parent)
+	local color = Kit.weather(paint, cf.Position, 0.08)
 	Kit.part(model, { Name = "Chassis", Size = Vector3.new(6.6, 1.4, 22), CFrame = cf * CFrame.new(0, 2, 0), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
 	Kit.part(model, { Name = "Cab", Size = Vector3.new(7, 5.6, 6), CFrame = cf * CFrame.new(0, 5.2, -7.6), Color = color, Material = Enum.Material.Metal })
 	Kit.deco(model, { Name = "Windscreen", Size = Vector3.new(6.2, 2, 0.2), CFrame = cf * CFrame.new(0, 6.4, -10.65), Color = COLORS.Glass, Material = Enum.Material.Glass })
 	if canvas then
 		Kit.part(model, { Name = "Bed", Size = Vector3.new(7, 1.2, 14.4), CFrame = cf * CFrame.new(0, 3.3, 3.4), Color = color, Material = Enum.Material.Metal })
-		Kit.part(model, { Name = "Canvas", Size = Vector3.new(7.2, 5.6, 14), CFrame = cf * CFrame.new(0, 6.7, 3.4), Color = COLORS.Canvas, Material = Enum.Material.Fabric })
+		Kit.part(model, { Name = "Canvas", Size = Vector3.new(7.2, 5.6, 14), CFrame = cf * CFrame.new(0, 6.7, 3.4), Color = Kit.weather(COLORS.Canvas, cf.Position, 0.1), Material = Enum.Material.Fabric })
 	else
 		Kit.part(model, { Name = "Box", Size = Vector3.new(7.4, 8, 14.4), CFrame = cf * CFrame.new(0, 6.6, 3.4), Color = color:Lerp(rgb(200, 200, 196), 0.5), Material = Enum.Material.Metal })
 	end
@@ -1287,7 +1357,7 @@ function Kit.fence(parent: Instance, a: Vector3, b: Vector3, height: number?, co
 	for i = 0, posts do
 		local p = a:Lerp(b, i / posts)
 		local y = Kit.heightAt(p.X, p.Z)
-		Kit.part(model, { Name = "Post", Size = Vector3.new(0.4, h + 1, 0.4), CFrame = CFrame.new(p.X, y + (h + 1) / 2 - 0.5, p.Z), Color = c, Material = Enum.Material.Metal })
+		Kit.part(model, { Name = "Post", Size = Vector3.new(0.4, h + 1, 0.4), CFrame = CFrame.new(p.X, y + (h + 1) / 2 - 0.5, p.Z), Color = Kit.weather(c, p, 0.12), Material = Enum.Material.Metal })
 	end
 	for i = 0, posts - 1 do
 		local p, q = a:Lerp(b, i / posts), a:Lerp(b, (i + 1) / posts)
@@ -1335,7 +1405,7 @@ function Kit.rock(parent: Instance, position: Vector3, rng: Random, color: Color
 		Name = "Rock",
 		Size = Vector3.new(size, size * rng:NextNumber(0.5, 0.85), size * rng:NextNumber(0.7, 1.2)),
 		CFrame = CFrame.new(position + Vector3.new(0, size * 0.18, 0)) * CFrame.Angles(math.rad(rng:NextNumber(-14, 14)), math.rad(rng:NextNumber(0, 180)), math.rad(rng:NextNumber(-14, 14))),
-		Color = color or rgb(70, 72, 74),
+		Color = Kit.weather(color or rgb(70, 72, 74), position, 0.12),
 		Material = material or Enum.Material.Slate,
 	})
 end
@@ -1374,10 +1444,11 @@ function Kit.boat(parent: Instance, cf: CFrame, length: number, color: Color3, r
 	local model = Kit.model("Boat", parent)
 	model:AddTag("Floating")
 	local w = length * 0.32
+	color = Kit.weather(color, cf.Position, 0.1)
 	Kit.deco(model, { Name = "Hull", Size = Vector3.new(w, 3.4, length * 0.72), CFrame = cf * CFrame.new(0, -0.6, length * 0.1), Color = color, Material = Enum.Material.Metal })
 	Kit.wedge(model, { Name = "Bow", Size = Vector3.new(w, 3.4, length * 0.28), CFrame = cf * CFrame.new(0, -0.6, -length * 0.4) * CFrame.Angles(0, math.rad(180), 0), Color = color, Material = Enum.Material.Metal, CanCollide = false })
 	Kit.deco(model, { Name = "Deck", Size = Vector3.new(w - 0.3, 0.3, length * 0.95), CFrame = cf * CFrame.new(0, 1.2, -length * 0.02), Color = rgb(96, 84, 66), Material = Enum.Material.WoodPlanks })
-	Kit.deco(model, { Name = "Cabin", Size = Vector3.new(w * 0.7, 4, length * 0.22), CFrame = cf * CFrame.new(0, 3.3, length * 0.12), Color = rgb(200, 198, 190), Material = Enum.Material.Metal })
+	Kit.deco(model, { Name = "Cabin", Size = Vector3.new(w * 0.7, 4, length * 0.22), CFrame = cf * CFrame.new(0, 3.3, length * 0.12), Color = Kit.weather(rgb(196, 194, 186), cf.Position + Vector3.new(0, 4, 0), 0.08), Material = Enum.Material.Metal })
 	Kit.deco(model, { Name = "CabinGlass", Size = Vector3.new(w * 0.72, 1.2, length * 0.23), CFrame = cf * CFrame.new(0, 4.2, length * 0.12), Color = COLORS.Glass, Material = Enum.Material.Glass })
 	Kit.beam(model, (cf * CFrame.new(0, 5.2, -length * 0.15)).Position, (cf * CFrame.new(0, 5.2 + length * 0.4, -length * 0.15)).Position, 0.4, rgb(70, 70, 70))
 	if rng:NextNumber() < 0.5 then
@@ -1393,7 +1464,7 @@ function Kit.pine(parent: Instance, base: Vector3, rng: Random, snow: boolean?)
 	local scale = rng:NextNumber(0.85, 1.6)
 	local green = Color3.fromHSV(rng:NextNumber(0.36, 0.44), 0.42, rng:NextNumber(0.13, 0.2))
 	local snowColor = rgb(222, 230, 240)
-	Kit.part(model, { Name = "Trunk", Size = Vector3.new(1.4 * scale, 10 * scale, 1.4 * scale), CFrame = CFrame.new(base + Vector3.new(0, 4 * scale, 0)), Color = rgb(56, 44, 36), Material = Enum.Material.Wood })
+	Kit.part(model, { Name = "Trunk", Size = Vector3.new(1.4 * scale, 10 * scale, 1.4 * scale), CFrame = CFrame.new(base + Vector3.new(0, 4 * scale, 0)), Color = Kit.weather(rgb(56, 44, 36), base, 0.15), Material = Enum.Material.Wood })
 	for tier = 0, 2 do
 		local diameter = (11 - tier * 3) * scale
 		local y = (5 + tier * 4.2) * scale
@@ -1417,10 +1488,11 @@ function Kit.jungleTree(parent: Instance, base: Vector3, rng: Random)
 	local height = rng:NextNumber(18, 34)
 	local lean = CFrame.Angles(math.rad(rng:NextNumber(-4, 4)), 0, math.rad(rng:NextNumber(-4, 4)))
 	local trunkCf = CFrame.new(base) * lean
-	Kit.part(model, { Name = "Trunk", Size = Vector3.new(2, height, 2), CFrame = trunkCf * CFrame.new(0, height / 2 - 1, 0), Color = rgb(70, 60, 48), Material = Enum.Material.Wood })
+	local bark = Kit.weather(rgb(70, 60, 48), base, 0.15)
+	Kit.part(model, { Name = "Trunk", Size = Vector3.new(2, height, 2), CFrame = trunkCf * CFrame.new(0, height / 2 - 1, 0), Color = bark, Material = Enum.Material.Wood })
 	for k = 0, 2 do
 		local a = k * 2.1 + rng:NextNumber(0, 1)
-		Kit.deco(model, { Name = "Root", Size = Vector3.new(0.7, 3.4, 4), CFrame = CFrame.new(base + Vector3.new(math.cos(a) * 1.6, 1.2, math.sin(a) * 1.6)) * CFrame.Angles(0, -a, 0) * CFrame.Angles(math.rad(-30), 0, 0), Color = rgb(64, 54, 44), Material = Enum.Material.Wood })
+		Kit.deco(model, { Name = "Root", Size = Vector3.new(0.7, 3.4, 4), CFrame = CFrame.new(base + Vector3.new(math.cos(a) * 1.6, 1.2, math.sin(a) * 1.6)) * CFrame.Angles(0, -a, 0) * CFrame.Angles(math.rad(-30), 0, 0), Color = bark:Lerp(GRIME, 0.2), Material = Enum.Material.Wood })
 	end
 	local top = (trunkCf * CFrame.new(0, height, 0)).Position
 	local leaf = Color3.fromHSV(rng:NextNumber(0.26, 0.36), rng:NextNumber(0.45, 0.6), rng:NextNumber(0.16, 0.26))
@@ -1433,7 +1505,7 @@ function Kit.jungleTree(parent: Instance, base: Vector3, rng: Random)
 			Size = Vector3.one * size,
 			CFrame = CFrame.new(top + offset),
 			Color = leaf:Lerp(rgb(30, 40, 26), k * 0.1),
-			Material = Enum.Material.Grass,
+			Material = Enum.Material.LeafyGrass,
 		})
 	end
 	return model
@@ -1446,8 +1518,9 @@ function Kit.palm(parent: Instance, base: Vector3, rng: Random)
 	local bend = Vector3.new(rng:NextNumber(-3, 3), 0, rng:NextNumber(-3, 3))
 	local mid = base + Vector3.new(0, height * 0.5, 0) + bend * 0.4
 	local top = base + Vector3.new(0, height, 0) + bend
-	Kit.strut(model, base, mid, 1.2, rgb(96, 84, 66), Enum.Material.Wood)
-	Kit.strut(model, mid, top, 1, rgb(96, 84, 66), Enum.Material.Wood)
+	local bark = Kit.weather(rgb(96, 84, 66), base, 0.15)
+	Kit.strut(model, base, mid, 1.2, bark, Enum.Material.Wood)
+	Kit.strut(model, mid, top, 1, bark, Enum.Material.Wood)
 	local leaf = Color3.fromHSV(rng:NextNumber(0.24, 0.32), 0.55, rng:NextNumber(0.2, 0.3))
 	for k = 0, 5 do
 		local a = k * math.pi / 3 + rng:NextNumber(-0.2, 0.2)
@@ -1457,7 +1530,7 @@ function Kit.palm(parent: Instance, base: Vector3, rng: Random)
 			Size = Vector3.new(2.4, 0.3, length),
 			CFrame = CFrame.new(top) * CFrame.Angles(0, a, 0) * CFrame.Angles(math.rad(rng:NextNumber(18, 34)), 0, 0) * CFrame.new(0, 0, -length / 2),
 			Color = leaf,
-			Material = Enum.Material.Grass,
+			Material = Enum.Material.LeafyGrass,
 		})
 	end
 	return model
@@ -1473,7 +1546,7 @@ function Kit.fern(parent: Instance, base: Vector3, rng: Random)
 			Size = Vector3.new(0.3, rng:NextNumber(3, 5), 1.6),
 			CFrame = CFrame.new(base) * CFrame.Angles(0, math.rad(k * 120 + rng:NextNumber(-20, 20)), math.rad(rng:NextNumber(25, 45))) * CFrame.new(0, 1.8, 0),
 			Color = color,
-			Material = Enum.Material.Grass,
+			Material = Enum.Material.LeafyGrass,
 		})
 	end
 	return model
@@ -1482,7 +1555,7 @@ end
 -- A canvas ridge tent at `cf` (ground, door facing -Z), `size` = width, height, length.
 function Kit.tent(parent: Instance, cf: CFrame, size: Vector3, color: Color3?): Model
 	local model = Kit.model("Tent", parent)
-	local c = color or COLORS.Canvas
+	local c = Kit.weather(color or COLORS.Canvas, cf.Position, 0.1)
 	local w, h, l = size.X, size.Y, size.Z
 	local slant = math.sqrt((w / 2) ^ 2 + h * h)
 	local angle = math.atan2(h, w / 2)
@@ -1512,16 +1585,16 @@ end
 -- A concrete helipad centred on `center` (its surface at center.Y) with markings and edge lights.
 function Kit.helipad(parent: Instance, center: Vector3, radius: number): Model
 	local model = Kit.model("Helipad", parent)
-	local pad = Kit.part(model, { Name = "Pad", Size = Vector3.new(radius * 2 + 6, 1.2, radius * 2 + 6), CFrame = CFrame.new(center - Vector3.new(0, 0.5, 0)), Color = rgb(96, 96, 92), Material = Enum.Material.Concrete })
+	local pad = Kit.part(model, { Name = "Pad", Size = Vector3.new(radius * 2 + 6, 1.2, radius * 2 + 6), CFrame = CFrame.new(center - Vector3.new(0, 0.5, 0)), Color = Kit.weather(rgb(96, 96, 92), center, 0.08), Material = Enum.Material.Concrete })
 	Kit.floor(pad, true)
 	local paint = rgb(196, 192, 180)
 	for _, spec in { { -4, 0, 1.6, 12 }, { 4, 0, 1.6, 12 }, { 0, 0, 8, 1.6 } } do
-		Kit.deco(model, { Name = "H", Size = Vector3.new(spec[3], 0.06, spec[4]), CFrame = CFrame.new(center + Vector3.new(spec[1], 0.12, spec[2])), Color = paint, Material = Enum.Material.SmoothPlastic })
+		Kit.deco(model, { Name = "H", Size = Vector3.new(spec[3], 0.06, spec[4]), CFrame = CFrame.new(center + Vector3.new(spec[1], 0.12, spec[2])), Color = paint, Material = Enum.Material.Concrete })
 	end
 	local ring = 18
 	for i = 0, ring - 1 do
 		local a = i / ring * math.pi * 2
-		Kit.deco(model, { Name = "Ring", Size = Vector3.new(1, 0.06, radius * 2 * math.pi / ring * 0.55), CFrame = CFrame.new(center + Vector3.new(math.cos(a) * radius * 0.8, 0.12, math.sin(a) * radius * 0.8)) * CFrame.Angles(0, -a, 0), Color = COLORS.Paint, Material = Enum.Material.SmoothPlastic })
+		Kit.deco(model, { Name = "Ring", Size = Vector3.new(1, 0.06, radius * 2 * math.pi / ring * 0.55), CFrame = CFrame.new(center + Vector3.new(math.cos(a) * radius * 0.8, 0.12, math.sin(a) * radius * 0.8)) * CFrame.Angles(0, -a, 0), Color = COLORS.Paint, Material = Enum.Material.Concrete })
 	end
 	for i = 0, 7 do
 		local a = i / 8 * math.pi * 2
@@ -1601,6 +1674,7 @@ export type BuildingOptions = {
 	WindowColor: Color3?,
 	Trim: Color3?,
 	Name: string?,
+	RoofMaterial: Enum.Material?, -- default: clay tiles or shingles by the roof's colour (gable), metal (shed), bitumen (flat)
 }
 
 -- A solid building with its footprint `size` (X wide, Z deep) centred on `cf` (the ground point,
@@ -1612,33 +1686,39 @@ function Kit.building(parent: Instance, cf: CFrame, size: Vector2, options: Buil
 	local floorHeight = opts.FloorHeight or 10
 	local height = floors * floorHeight + 2
 	local model = Kit.model(opts.Name or "Building", parent)
-	local color = opts.Color or COLORS.Plaster
-	local material = opts.Material or Enum.Material.Concrete
+	local at = cf.Position
+	local color = Kit.weather(opts.Color or COLORS.Plaster, at, 0.07)
+	local material = opts.Material or Kit.facade(color)
 	local w, d = size.X, size.Y
 	Kit.part(model, { Name = "Body", Size = Vector3.new(w, height + 4, d), CFrame = cf * CFrame.new(0, height / 2 - 2, 0), Color = color, Material = material })
-	Kit.deco(model, { Name = "Plinth", Size = Vector3.new(w + 0.4, 2.2, d + 0.4), CFrame = cf * CFrame.new(0, 0.6, 0), Color = color:Lerp(rgb(30, 30, 30), 0.45), Material = Enum.Material.Concrete })
+	-- A darker, grimier base course where rain splashes the wall.
+	Kit.deco(model, { Name = "Plinth", Size = Vector3.new(w + 0.4, 2.2, d + 0.4), CFrame = cf * CFrame.new(0, 0.6, 0), Color = color:Lerp(GRIME, 0.5), Material = Enum.Material.Concrete })
 	local roof = opts.Roof or "Gable"
-	local roofColor = opts.RoofColor or COLORS.RoofTile
+	-- Roofs are dark, so they need a larger share of variation to show it (moss, soot, newer patches).
+	local roofColor = Kit.weather(opts.RoofColor or COLORS.RoofTile, at + Vector3.new(0, 40, 0), 0.16)
 	if roof == "Gable" then
 		local rise = math.min(w, d) * 0.32
 		-- Ridge along the longer side.
 		local along = if w >= d then CFrame.new() else CFrame.Angles(0, math.rad(90), 0)
 		local rw, rd = if w >= d then w + 1 else d + 1, if w >= d then d + 1.4 else w + 1.4
 		local top = cf * CFrame.new(0, height, 0) * along
-		Kit.wedge(model, { Name = "Roof", Size = Vector3.new(rw, rise, rd / 2), CFrame = top * CFrame.new(0, rise / 2, -rd / 4), Color = roofColor, Material = Enum.Material.Slate })
-		Kit.wedge(model, { Name = "Roof", Size = Vector3.new(rw, rise, rd / 2), CFrame = top * CFrame.new(0, rise / 2, rd / 4) * CFrame.Angles(0, math.rad(180), 0), Color = roofColor, Material = Enum.Material.Slate })
+		local covering = opts.RoofMaterial or roofCovering(roofColor)
+		Kit.wedge(model, { Name = "Roof", Size = Vector3.new(rw, rise, rd / 2), CFrame = top * CFrame.new(0, rise / 2, -rd / 4), Color = roofColor, Material = covering })
+		-- The other slope weathers a shade differently (sun and rain fall on one side more).
+		Kit.wedge(model, { Name = "Roof", Size = Vector3.new(rw, rise, rd / 2), CFrame = top * CFrame.new(0, rise / 2, rd / 4) * CFrame.Angles(0, math.rad(180), 0), Color = roofColor:Lerp(GRIME, 0.12), Material = covering })
 		if rng:NextNumber() < 0.6 then
-			Kit.deco(model, { Name = "Chimney", Size = Vector3.new(2, rise + 3, 2), CFrame = top * CFrame.new(rw * rng:NextNumber(-0.35, 0.35), (rise + 3) / 2, rd * 0.12), Color = COLORS.BrickDark, Material = Enum.Material.Brick })
+			Kit.deco(model, { Name = "Chimney", Size = Vector3.new(2, rise + 3, 2), CFrame = top * CFrame.new(rw * rng:NextNumber(-0.35, 0.35), (rise + 3) / 2, rd * 0.12), Color = Kit.weather(COLORS.BrickDark, at, 0.1), Material = Enum.Material.Brick })
 		end
 	elseif roof == "Shed" then
 		local rise = d * 0.18
-		Kit.wedge(model, { Name = "Roof", Size = Vector3.new(w + 1, rise, d + 1), CFrame = cf * CFrame.new(0, height + rise / 2, 0) * CFrame.Angles(0, math.rad(180), 0), Color = roofColor, Material = Enum.Material.Metal })
+		local sheet = opts.RoofMaterial or (if hash(at.Z, at.X, 1.7) < 0.4 then Enum.Material.CorrodedMetal else Enum.Material.Metal)
+		Kit.wedge(model, { Name = "Roof", Size = Vector3.new(w + 1, rise, d + 1), CFrame = cf * CFrame.new(0, height + rise / 2, 0) * CFrame.Angles(0, math.rad(180), 0), Color = roofColor, Material = sheet })
 	else
-		Kit.deco(model, { Name = "Parapet", Size = Vector3.new(w + 0.6, 1.4, d + 0.6), CFrame = cf * CFrame.new(0, height + 0.3, 0), Color = color:Lerp(rgb(30, 30, 30), 0.3), Material = material })
-		-- The roof membrane sits a little above the parapet's top so the two faces never z-fight.
-		Kit.deco(model, { Name = "RoofTop", Size = Vector3.new(w - 1, 0.4, d - 1), CFrame = cf * CFrame.new(0, height + 0.88, 0), Color = roofColor, Material = Enum.Material.Concrete })
+		Kit.deco(model, { Name = "Parapet", Size = Vector3.new(w + 0.6, 1.4, d + 0.6), CFrame = cf * CFrame.new(0, height + 0.3, 0), Color = color:Lerp(GRIME, 0.3), Material = material })
+		-- The roof membrane (bitumen) sits a little above the parapet's top so the two faces never z-fight.
+		Kit.deco(model, { Name = "RoofTop", Size = Vector3.new(w - 1, 0.4, d - 1), CFrame = cf * CFrame.new(0, height + 0.88, 0), Color = roofColor, Material = opts.RoofMaterial or Enum.Material.Asphalt })
 	end
-	-- Windows: dark glass, a few lit warm.
+	-- Windows: dark glass (some with a curtain or blind behind), a few lit warm.
 	local litChance = opts.LitChance or 0.08
 	local faces = opts.Faces or { "Front" }
 	local windowColor = opts.WindowColor or COLORS.Window
@@ -1660,24 +1740,26 @@ function Kit.building(parent: Instance, cf: CFrame, size: Vector2, options: Buil
 				local x = -faceWidth / 2 + 1 + (c - 0.5) * spacing
 				local y = (floor - 1) * floorHeight + floorHeight * 0.55 + 1
 				if face == "Front" and floor == 1 and opts.Door ~= false and c == math.ceil(cols / 2) then
-					Kit.deco(model, { Name = "Door", Size = Vector3.new(4, 7.5, 0.3), CFrame = faceCf * CFrame.new(x, 3.75, -0.1), Color = COLORS.TimberDark, Material = Enum.Material.Wood })
+					Kit.deco(model, { Name = "Door", Size = Vector3.new(4, 7.5, 0.3), CFrame = faceCf * CFrame.new(x, 3.75, -0.1), Color = Kit.weather(COLORS.TimberDark, at + Vector3.new(x, 0, 0), 0.15), Material = Enum.Material.Wood })
 				else
 					local lit = rng:NextNumber() < litChance
+					local spot = (faceCf * CFrame.new(x, y, 0)).Position
+					local shade = hash(spot.X, spot.Y, spot.Z)
 					Kit.deco(model, {
 						Name = if lit then "LitWindow" else "Window",
 						Size = Vector3.new(3, 4.4, 0.3),
 						CFrame = faceCf * CFrame.new(x, y, -0.1),
-						Color = if lit then windowColor else COLORS.Glass,
+						Color = if lit then windowColor:Lerp(rgb(0, 0, 0), 0.08 + shade * 0.22) else COLORS.Glass:Lerp(rgb(52, 46, 40), shade * shade * 0.6),
 						Material = if lit then Enum.Material.Neon else Enum.Material.Glass,
-						Transparency = if lit then 0.15 else 0,
-						Reflectance = if lit then 0 else 0.15,
+						Transparency = if lit then 0.2 else 0,
+						Reflectance = if lit then 0 else 0.12,
 					})
 				end
 			end
 		end
 	end
 	if opts.Trim then
-		Kit.deco(model, { Name = "Cornice", Size = Vector3.new(w + 0.8, 0.8, d + 0.8), CFrame = cf * CFrame.new(0, height - 0.4, 0), Color = opts.Trim, Material = Enum.Material.Concrete })
+		Kit.deco(model, { Name = "Cornice", Size = Vector3.new(w + 0.8, 0.8, d + 0.8), CFrame = cf * CFrame.new(0, height - 0.4, 0), Color = Kit.weather(opts.Trim, at, 0.05), Material = Enum.Material.Concrete })
 	end
 	Kit.claim(cf, w, d)
 	return model
@@ -1686,13 +1768,13 @@ end
 -- An open-fronted shed (roof on a back wall and posts), its open side facing -Z.
 function Kit.shed(parent: Instance, cf: CFrame, size: Vector3, color: Color3?, roofColor: Color3?): Model
 	local model = Kit.model("Shed", parent)
-	local c = color or COLORS.Corrugated
+	local c = Kit.weather(color or COLORS.Corrugated, cf.Position, 0.1)
 	local w, h, d = size.X, size.Y, size.Z
 	Kit.part(model, { Name = "BackWall", Size = Vector3.new(w, h + 2, 0.6), CFrame = cf * CFrame.new(0, h / 2 - 1, d / 2), Color = c, Material = Enum.Material.Metal })
 	for _, s in { -1, 1 } do
 		Kit.part(model, { Name = "SideWall", Size = Vector3.new(0.6, h + 2, d), CFrame = cf * CFrame.new(s * w / 2, h / 2 - 1, 0), Color = c, Material = Enum.Material.Metal })
 	end
-	Kit.part(model, { Name = "Roof", Size = Vector3.new(w + 1.2, 0.5, d + 1.6), CFrame = cf * CFrame.new(0, h + 0.2, -0.2) * CFrame.Angles(math.rad(-4), 0, 0), Color = roofColor or COLORS.Roof, Material = Enum.Material.Metal })
+	Kit.part(model, { Name = "Roof", Size = Vector3.new(w + 1.2, 0.5, d + 1.6), CFrame = cf * CFrame.new(0, h + 0.2, -0.2) * CFrame.Angles(math.rad(-4), 0, 0), Color = Kit.weather(roofColor or COLORS.Roof, cf.Position + Vector3.new(0, 20, 0), 0.1), Material = Enum.Material.CorrodedMetal })
 	for i = 0, math.floor(w / 14) do
 		local x = -w / 2 + 0.4 + i * ((w - 0.8) / math.max(1, math.floor(w / 14)))
 		Kit.part(model, { Name = "Post", Size = Vector3.new(0.6, h, 0.6), CFrame = cf * CFrame.new(x, h / 2, -d / 2 + 0.4), Color = COLORS.SteelDark, Material = Enum.Material.Metal })
@@ -1760,9 +1842,13 @@ function Kit.rowsAlong(parent: Instance, points: { Vector3 }, rng: Random, optio
 				-- The front (-Z of the CFrame) faces the street.
 				local cf = CFrame.lookAt(Vector3.new(centre.X, y, centre.Z), Vector3.new(centre.X, y, centre.Z) - normal * side)
 				if Kit.footprintFree(cf, width, depth, 0.6) then
+					-- Draw colour then material (the draws keep the layout's random sequence); the material
+					-- follows the colour: brick, painted brick, render or concrete.
+					local color = colors[rng:NextInteger(1, #colors)]
+					local drawn = materials[rng:NextInteger(1, #materials)]
 					Kit.building(parent, cf, Vector2.new(width, depth), {
-						Color = colors[rng:NextInteger(1, #colors)],
-						Material = materials[rng:NextInteger(1, #materials)],
+						Color = color,
+						Material = Kit.facade(color, drawn),
 						Roof = roofs[rng:NextInteger(1, #roofs)],
 						RoofColor = roofColors[rng:NextInteger(1, #roofColors)],
 						Floors = rng:NextInteger(floorRange[1], floorRange[2]),
@@ -1823,9 +1909,11 @@ function Kit.fillLots(parent: Instance, min: Vector2, max: Vector2, rng: Random,
 				local y = math.min(Kit.heightAt(px - w / 2, pz - d / 2), Kit.heightAt(px + w / 2, pz + d / 2), Kit.heightAt(px, pz))
 				local cf = CFrame.new(px, y, pz) * CFrame.Angles(0, yaw + turn, 0)
 				if Kit.footprintFree(cf, w, d, gap) then
+					local color = colors[rng:NextInteger(1, #colors)]
+					local drawn = materials[rng:NextInteger(1, #materials)]
 					Kit.building(parent, cf, Vector2.new(w, d), {
-						Color = colors[rng:NextInteger(1, #colors)],
-						Material = materials[rng:NextInteger(1, #materials)],
+						Color = color,
+						Material = Kit.facade(color, drawn),
 						Roof = roofs[rng:NextInteger(1, #roofs)],
 						RoofColor = roofColors[rng:NextInteger(1, #roofColors)],
 						Floors = rng:NextInteger(floorRange[1], floorRange[2]),

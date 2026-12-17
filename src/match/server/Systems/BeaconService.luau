@@ -51,7 +51,7 @@ end
 
 local function setGlow(b: Beacon, on: boolean, strength: number?)
 	for _, part in glowParts(b.Model) do
-		part.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		part.Material = if on then Enum.Material.Neon else Enum.Material.Glass
 		part.Color = if on then WARM else Color3.fromRGB(70, 70, 66)
 	end
 	for _, light in b.Lights do
@@ -296,7 +296,7 @@ function BeaconService.powerFail(on: boolean)
 			end
 			if part:IsA("BasePart") and part.Material == Enum.Material.Neon and on then
 				part:SetAttribute("WasNeon", true)
-				part.Material = Enum.Material.SmoothPlastic
+				part.Material = Enum.Material.Glass
 			elseif part:IsA("BasePart") and part:GetAttribute("WasNeon") and not on then
 				part.Material = Enum.Material.Neon
 			end

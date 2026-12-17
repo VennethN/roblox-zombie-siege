@@ -192,8 +192,8 @@ function EffectsController.impact(position: Vector3, normal: Vector3, materialNa
 		Size = Vector3.new(0.35, 0.35, 0.35),
 		CFrame = CFrame.new(position + normal * 0.1),
 		Color = color,
-		Material = if metal then Enum.Material.Neon else Enum.Material.SmoothPlastic,
-		Transparency = 0.2,
+		Material = if metal then Enum.Material.Neon else Enum.Material.Fabric,
+		Transparency = if metal then 0.2 else 0.45,
 	})
 	fadeOut(puff, if metal then 0.12 else 0.35, Vector3.new(1.1, 1.1, 1.1))
 	if not flesh and not metal then
@@ -201,7 +201,7 @@ function EffectsController.impact(position: Vector3, normal: Vector3, materialNa
 			Size = Vector3.new(0.18, 0.18, 0.02),
 			CFrame = CFrame.lookAt(position + normal * 0.02, position + normal),
 			Color = Color3.fromRGB(25, 25, 25),
-			Material = Enum.Material.SmoothPlastic,
+			Material = Enum.Material.Asphalt,
 			Transparency = 0.1,
 		})
 		Debris:AddItem(mark, 8)
@@ -241,8 +241,8 @@ local function explosion(position: Vector3, radius: number)
 		Size = Vector3.new(radius * 0.6, radius * 0.6, radius * 0.6),
 		CFrame = CFrame.new(position + Vector3.new(0, 1, 0)),
 		Color = Color3.fromRGB(55, 52, 50),
-		Material = Enum.Material.SmoothPlastic,
-		Transparency = 0.35,
+		Material = Enum.Material.Fabric,
+		Transparency = 0.45,
 	})
 	fadeOut(smoke, 2.2, Vector3.new(radius * 1.4, radius * 1.1, radius * 1.4))
 	EffectsController.playSound("Explosion", position, 1)

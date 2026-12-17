@@ -221,6 +221,7 @@ local function depot(parent: Instance, rng: Random)
 		Material = M.Metal,
 		Roof = "Gable",
 		RoofColor = rgb(70, 74, 80),
+		RoofMaterial = M.Metal,
 		Floors = 1,
 		FloorHeight = 16,
 		Faces = {},
@@ -241,7 +242,7 @@ local function depot(parent: Instance, rng: Random)
 	end
 	-- The salt barn: an A-frame over a grey pile.
 	Kit.tent(parent, CFrame.lookAt(Vector3.new(-232, y, 312), Vector3.new(-290, y, 270)), Vector3.new(34, 18, 40), rgb(110, 96, 74))
-	part(parent, { Name = "SaltPile", Size = Vector3.new(20, 8, 22), CFrame = CFrame.new(-232, y + 1, 312) * CFrame.Angles(0, 0.4, 0), Color = rgb(186, 186, 182), Material = M.Sand })
+	part(parent, { Name = "SaltPile", Size = Vector3.new(20, 8, 22), CFrame = CFrame.new(-232, y + 1, 312) * CFrame.Angles(0, 0.4, 0), Color = rgb(178, 176, 170), Material = M.Salt })
 	-- Fuel island with a canopy.
 	local fuel = Kit.model("FuelIsland", parent)
 	part(fuel, { Name = "Island", Size = Vector3.new(4, 0.8, 16), CFrame = CFrame.new(-296, y + 0.4, 270), Color = COLORS.Concrete, Material = M.Concrete })
@@ -258,7 +259,7 @@ local function depot(parent: Instance, rng: Random)
 	-- Yard clutter: grit piles, a gritter, drums, barriers.
 	plough(parent, CFrame.new(-284, y, 214) * CFrame.Angles(0, math.rad(-120), 0), rng)
 	for _, spec in { { -340, 196, 0.3 }, { -268, 236, 1.1 } } do
-		part(parent, { Name = "GritPile", Size = Vector3.new(10, 4, 12), CFrame = CFrame.new(spec[1], y + 0.8, spec[2]) * CFrame.Angles(0, spec[3], 0), Color = rgb(120, 104, 90), Material = M.Sand })
+		part(parent, { Name = "GritPile", Size = Vector3.new(10, 4, 12), CFrame = CFrame.new(spec[1], y + 0.8, spec[2]) * CFrame.Angles(0, spec[3], 0), Color = rgb(112, 98, 86), Material = M.Pebble })
 	end
 	Kit.drums(parent, Vector3.new(-350, y, 270), rng, 4)
 	Kit.jersey(parent, CFrame.new(-334, y, 214) * CFrame.Angles(0, math.rad(30), 0))
@@ -280,6 +281,7 @@ local function chapel(parent: Instance, rng: Random)
 		Material = M.Slate,
 		Roof = "Gable",
 		RoofColor = rgb(44, 46, 52),
+		RoofMaterial = M.Slate,
 		Floors = 1,
 		FloorHeight = 15,
 		Faces = { "Left", "Right" },
@@ -341,39 +343,39 @@ local function bridge(parent: Instance, rng: Random)
 	local y = site.Y
 	local x0, x1, zc, width = -152, -6, -110, 22
 	local model = Kit.model("GorgeBridge", parent)
-	local deck = part(model, { Name = "Deck", Size = Vector3.new(x1 - x0, 2, width), CFrame = CFrame.new((x0 + x1) / 2, y - 1, zc), Color = rgb(70, 72, 76), Material = M.Concrete })
+	local deck = part(model, { Name = "Deck", Size = Vector3.new(x1 - x0, 2, width), CFrame = CFrame.new((x0 + x1) / 2, y - 1, zc), Color = rgb(62, 64, 68), Material = M.Asphalt })
 	Kit.floor(deck)
 	local steel = rgb(96, 46, 40)
 	for _, s in { -1, 1 } do
 		local z = zc + s * (width / 2 + 0.6)
 		part(model, { Name = "Railing", Size = Vector3.new(x1 - x0, 4.2, 0.6), CFrame = CFrame.new((x0 + x1) / 2, y + 2.1, zc + s * (width / 2 - 0.3)), Color = rgb(120, 122, 126), Material = M.Metal })
-		deco(model, { Name = "TopChord", Size = Vector3.new(x1 - x0 - 16, 1.6, 1.6), CFrame = CFrame.new((x0 + x1) / 2, y + 16, z), Color = steel, Material = M.Metal })
-		deco(model, { Name = "BottomChord", Size = Vector3.new(x1 - x0, 2.4, 1.6), CFrame = CFrame.new((x0 + x1) / 2, y - 1.6, z), Color = steel, Material = M.Metal })
+		deco(model, { Name = "TopChord", Size = Vector3.new(x1 - x0 - 16, 1.6, 1.6), CFrame = CFrame.new((x0 + x1) / 2, y + 16, z), Color = steel, Material = M.CorrodedMetal })
+		deco(model, { Name = "BottomChord", Size = Vector3.new(x1 - x0, 2.4, 1.6), CFrame = CFrame.new((x0 + x1) / 2, y - 1.6, z), Color = steel, Material = M.CorrodedMetal })
 		local bays = 9
 		local step = (x1 - x0) / bays
 		for i = 0, bays do
 			local x = x0 + i * step
 			local topY = if i == 0 or i == bays then y else y + 16
 			if i > 0 and i < bays then
-				Kit.beam(model, Vector3.new(x, y, z), Vector3.new(x, y + 16, z), 0.9, steel)
+				Kit.beam(model, Vector3.new(x, y, z), Vector3.new(x, y + 16, z), 0.9, steel, M.CorrodedMetal)
 			end
 			if i < bays then
 				local nextTop = if i + 1 == bays then y else y + 16
 				if i % 2 == 0 then
-					Kit.beam(model, Vector3.new(x, topY, z), Vector3.new(x + step, if i + 1 == bays then y else y, z):Lerp(Vector3.new(x + step, nextTop, z), 0), 0.8, steel)
-					Kit.beam(model, Vector3.new(x, y, z), Vector3.new(x + step, nextTop, z), 0.8, steel)
+					Kit.beam(model, Vector3.new(x, topY, z), Vector3.new(x + step, if i + 1 == bays then y else y, z):Lerp(Vector3.new(x + step, nextTop, z), 0), 0.8, steel, M.CorrodedMetal)
+					Kit.beam(model, Vector3.new(x, y, z), Vector3.new(x + step, nextTop, z), 0.8, steel, M.CorrodedMetal)
 				else
-					Kit.beam(model, Vector3.new(x, topY, z), Vector3.new(x + step, y, z), 0.8, steel)
+					Kit.beam(model, Vector3.new(x, topY, z), Vector3.new(x + step, y, z), 0.8, steel, M.CorrodedMetal)
 				end
 			end
 			if s > 0 and i > 0 and i < bays and i % 2 == 1 then
-				deco(model, { Name = "Brace", Size = Vector3.new(1, 1, width + 2.4), CFrame = CFrame.new(x, y + 16, zc), Color = steel, Material = M.Metal })
+				deco(model, { Name = "Brace", Size = Vector3.new(1, 1, width + 2.4), CFrame = CFrame.new(x, y + 16, zc), Color = steel, Material = M.CorrodedMetal })
 			end
 		end
 	end
 	-- Piers down to the gorge floor.
 	for _, x in { -110, -50 } do
-		part(model, { Name = "Pier", Size = Vector3.new(8, y - GORGE_FLOOR + 6, 14), CFrame = CFrame.new(x, (y + GORGE_FLOOR) / 2 - 4, zc), Color = STONE, Material = M.Concrete })
+		part(model, { Name = "Pier", Size = Vector3.new(8, y - GORGE_FLOOR + 6, 14), CFrame = CFrame.new(x, (y + GORGE_FLOOR) / 2 - 4, zc), Color = Kit.weather(STONE, Vector3.new(x, 0, zc), 0.06), Material = M.Concrete })
 	end
 	-- Lamps along the bridge (a few dead) and abandoned cars.
 	for i, x in { -120, -80, -40 } do
@@ -445,7 +447,7 @@ local function mastSite(parent: Instance, rng: Random)
 	-- A satellite dish on a frame.
 	local dish = Kit.model("Dish", parent)
 	part(dish, { Name = "Stand", Size = Vector3.new(4, 7, 4), CFrame = CFrame.new(148, y + 3.5, -190), Color = COLORS.Concrete, Material = M.Concrete })
-	deco(dish, { Name = "Dish", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 14, 14), CFrame = CFrame.new(148, y + 12, -190) * CFrame.Angles(0, math.rad(200), math.rad(35)), Color = rgb(214, 218, 224), Material = M.SmoothPlastic })
+	deco(dish, { Name = "Dish", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 14, 14), CFrame = CFrame.new(148, y + 12, -190) * CFrame.Angles(0, math.rad(200), math.rad(35)), Color = rgb(198, 202, 206), Material = M.Metal })
 	-- A tracked snow vehicle, crates and sandbags in the circle.
 	local cat = Kit.model("SnowCat", parent)
 	local catCf = CFrame.new(70, y, -150) * CFrame.Angles(0, math.rad(35), 0)
@@ -476,9 +478,10 @@ local function sanatorium(parent: Instance, rng: Random)
 	local main = Kit.building(parent, CFrame.lookAt(Vector3.new(265, y, -114), Vector3.new(265, y, 0)), Vector2.new(96, 26), {
 		Name = "Sanatorium",
 		Color = plaster,
-		Material = M.Concrete,
+		Material = M.Plaster,
 		Roof = "Gable",
 		RoofColor = rgb(52, 56, 64),
+		RoofMaterial = M.Slate,
 		Floors = 3,
 		FloorHeight = 11,
 		Faces = { "Front" },
@@ -491,9 +494,10 @@ local function sanatorium(parent: Instance, rng: Random)
 		Kit.building(parent, CFrame.lookAt(Vector3.new(x, y, -94), Vector3.new(x, y, 0)), Vector2.new(26, 52), {
 			Name = "Wing",
 			Color = plaster,
-			Material = M.Concrete,
+			Material = M.Plaster,
 			Roof = "Gable",
 			RoofColor = rgb(52, 56, 64),
+			RoofMaterial = M.Slate,
 			Floors = 3,
 			FloorHeight = 11,
 			Faces = { "Front", if x < 265 then "Right" else "Left" },
@@ -515,7 +519,7 @@ local function sanatorium(parent: Instance, rng: Random)
 	Kit.cylinder(parent, Vector3.new(265, y + 4, -66), 2.4, 6, { Name = "Pedestal", Color = rgb(150, 148, 142), Material = M.Concrete })
 	for _, spec in { { 226, -50, 0 }, { 304, -50, 0 }, { 226, -6, 0 }, { 304, -6, 0 }, { 240, 18, 90 }, { 290, 18, 90 } } do
 		local cf = CFrame.new(spec[1], y, spec[2]) * CFrame.Angles(0, math.rad(spec[3]), 0)
-		part(parent, { Name = "Hedge", Size = Vector3.new(3, 3.2, 16), CFrame = cf * CFrame.new(0, 1.6, 0), Color = rgb(40, 56, 44), Material = M.Grass })
+		part(parent, { Name = "Hedge", Size = Vector3.new(3, 3.2, 16), CFrame = cf * CFrame.new(0, 1.6, 0), Color = rgb(40, 56, 44), Material = M.LeafyGrass })
 		deco(parent, { Name = "HedgeSnow", Size = Vector3.new(3.2, 0.5, 16.2), CFrame = cf * CFrame.new(0, 3.3, 0), Color = rgb(222, 230, 240), Material = M.Snow })
 	end
 	-- Old lamp posts round the forecourt and an ambulance.
@@ -619,6 +623,12 @@ function ColdIron.build(): Kit.Map
 	terrain:SetMaterialColor(M.Ice, rgb(150, 182, 206))
 	terrain:SetMaterialColor(M.Asphalt, rgb(56, 58, 62))
 	terrain:SetMaterialColor(M.Pavement, rgb(118, 118, 116))
+	terrain.Decoration = false -- no grass under the snow
+	terrain.WaterColor = rgb(40, 62, 74)
+	terrain.WaterTransparency = 0.2
+	terrain.WaterReflectance = 0.7
+	terrain.WaterWaveSize = 0.05
+	terrain.WaterWaveSpeed = 3
 	Kit.terrain({
 		MinX = -768,
 		MinZ = -640,

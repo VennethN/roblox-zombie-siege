@@ -159,6 +159,44 @@ Retcher and the Stalker as the Late Man. The table uses the internal ids the cod
 Modifiers the host can switch on (+XP each): Dark Hours (no lamps all run), Horde (alive cap ×1.5),
 Titans (half the spawns, double health), Sudden Death (no downed state), Bloodlust (every hit bleeds).
 
+## Look: materials and light
+
+Both places use Future lighting (`Lighting.Technology = Future` in the project files; the engine's
+`LightingStyle` Realistic with lighting quality first, which `StageLighting.apply` and the lobby also set)
+and the 2022 material set (`MaterialService.Use2022Materials`, set in the project files; game scripts can't
+read it, so `tests/check_look.luau` checks it in the built place files with Lune).
+
+- **Materials.** Nothing the map and lobby builders make is SmoothPlastic, and only real plastics (fish
+  boxes, the life ring) are Plastic. `Kit.part` defaults to Concrete. Facades follow their colour (`Kit.facade`):
+  reds are brick, light colours render (Plaster) or painted brick, greys concrete; gable roofs are clay
+  tiles or shingles by colour (slate on the chapel and the sanatorium), shed roofs sheet metal, flat roofs
+  bitumen (Asphalt). Paint on the ground is painted concrete or planks, not plastic. Trees are Wood with
+  Grass (pine needles) or LeafyGrass (jungle crowns, palms, ferns). The models' materials come from
+  `docs/ASSETS.md` ("Generated styles"); NPC clothes are Fabric, skin the avatar's matte Plastic.
+- **Weathering.** Repeated surfaces (walls, roofs, barriers, containers, drums, sandbags, posts, vehicles)
+  each get a slightly different shade from their position (`Kit.weather`: a hash plus smooth noise, never
+  the map's random generator, so layouts don't change); bases of walls and barriers are grimier.
+- **Terrain.** Grass carries decoration (blades) where there is grass: Low Tide's hills, Green Silence's
+  jungle, the lobby's field. Low Tide's harbour is the tide plane (murky green-grey glass, slightly
+  reflective); Green Silence's river is murky brown-green terrain water.
+- **Glow.** Neon only on things that give light (lamp lenses, fires, warning and nav lights, the beacon),
+  kept modest: lit windows are a dim, half-transparent warm glow, not lamps.
+- **Light per campaign** (`StageLighting.Presets`, dusk at act I blending to night by act VI): environment
+  diffuse light and reflections at 1 so the materials read, low flat ambient that drops at night, exposure
+  carrying the level, Atmosphere, a sky (stars, moon) and clouds per place, mild desaturation and contrast
+  with a campaign tint, bloom that only catches the lamps (intensity 0.3–0.5, threshold 1.1–1.6), sun rays
+  at dusk and a slight far depth of field. Low Tide: grey-blue rain haze under unbroken overcast, soft
+  shadows, no stars. Cold Iron: thin clear air, low sun on the snow with a violet sky away from it, then a
+  moonlit night with broken high cloud and many stars. Green Silence: a low humid yellow-green haze with
+  sun shafts, then a dark green veiled night. The act II storm thickens the haze; the act III blackout
+  drops the light to the lamps that are left.
+- **Lamps.** Sodium street lamps (about 2,100 K), halogen floods and lanterns (3,000 K), cool-white LED and
+  metal-halide work lights (about 6,500 K, not blue); each lens is a little paler than its light.
+
+`tests/check_look.luau` reports, per map, the visible surface by material, the colour spread of the main
+materials, the lights, terrain and the values of every preset, and fails on SmoothPlastic or Plastic in
+the maps, SmoothPlastic in the models, environment light far from 1 or a glaring bloom.
+
 ## Progression
 
 Saved per player: XP and level per class (level 3 unlocks a second primary, level 6 +2 perk capacity),
