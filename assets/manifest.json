@@ -341,8 +341,11 @@
           "sha256": "4826695ece0375dee3dd01aa036215ef90bd5de0a0bd1c6a52dbeb597c0ca857"
         },
         "SFX_Weapons": {
-          "id": 100279459053731,
-          "sha256": "bcab4ec98e614ee0cbda13bba81a7adae7b00529fe3074a92be52fdf46d4831c"
+          "id": 85329443420421,
+          "previous_ids": [
+            100279459053731
+          ],
+          "sha256": "8508b6f4889ca4a2ca6c7b04f42454e6385b346b56bb8c8fa4a5e816cb9c9727"
         },
         "SFX_World": {
           "id": 95659013545118,

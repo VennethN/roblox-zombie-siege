@@ -195,3 +195,12 @@ above exist with these names, variant counts and loop flags. The build checks th
   against the built regions (reading names the way `Sounds.luau` does), `tests/validate.luau` checks
   `AudioRegions.luau` against `regions.json`, and `tests/smoke_audio.luau` checks on a real server that
   every uploaded file loads and is long enough for its regions.
+- **Gunshots reworked after the first playtest ("sounds like plastic").** Measured on the first build: almost
+  nothing above 5 kHz even in the first 30 ms, and after it the low end was one clean falling sine (the
+  Kicker body), which rings like a toy. The layer stack is now: a millisecond-long saturated snap above
+  6.5 kHz, a high-passed broadband crack (up to ~16 kHz), a blast that starts bright and closes down, a
+  low-passed noise rumble for weight, a shorter and dirtier sine thump under it, and a longer tail; the
+  action tick is 4 dB quieter. Rifle shot now: 5-16 kHz in the first 30 ms about 14 dB under the loudest
+  band (was 24); after it no band rules (low, low-mid and mid within 1.5 dB); it holds 13 dB under its peak
+  from 40 to 150 ms and fades over about a second. The offsets are `SNAP_DB` ... `MECH_DB` in
+  `audio/lmms/weapons.py`.

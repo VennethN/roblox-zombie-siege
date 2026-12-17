@@ -1,6 +1,7 @@
--- The first-person view model: your gun (cloned from ReplicatedStorage.Assets) and part-built arms,
--- drawn in front of the camera every frame. Aiming lines the gun's own Sight marker up with the centre of
--- the screen; the arms reach the Grip and Support markers with two-bone IK. Everything moves
+-- The first-person view model: your gun (cloned from ReplicatedStorage.Assets) and your arms (copies of
+-- your character's own R15 upper arms, lower arms and hands, wearing the class kit's sleeves), drawn in
+-- front of the camera every frame. Aiming lines the gun's own Sight marker up with the centre of the
+-- screen; the hands reach the Grip and Support markers with two-bone IK. Everything moves
 -- procedurally: mouse sway, walk bob, the sprint pose, recoil springs, equip, reloads (magazine, shell by
 -- shell, bolt, belt box), melee swings, blocking, medical items and throws, and the gun's moving parts
 -- (slide, bolt, pump, magazine, cover).
@@ -13,6 +14,7 @@ local Weapons = require(Shared.Config.Weapons)
 local Classes = require(Shared.Config.Classes)
 local Spring = require(Shared.Combat.Spring)
 local ClientState = require(Shared.UI.ClientState)
+local ViewArms = require(Shared.UI.ViewArms)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -64,7 +66,8 @@ local muzzle: Attachment? = nil
 local eject: Attachment? = nil
 local motors: { [string]: Motor } = {}
 local hiddenParts: { [BasePart]: number } = {}
-local arms: { [string]: BasePart } = {}
+-- First-person arms (see Shared.UI.ViewArms): per side the upper arm, lower arm and hand.
+local segments: { [string]: ViewArms.Segment } = {}
 local itemModel: Model? = nil
 
 local sway = Spring.new(Vector3.zero, 90, 0.65)
@@ -116,39 +119,14 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Building
 
-local function armPart(name: string, color: Color3, size: Vector3, shape: Enum.PartType): BasePart
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Shape = shape
-	part.Size = size
-	part.Color = color
-	part.Material = if name:find("Hand") then Enum.Material.SmoothPlastic else Enum.Material.Fabric
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Parent = container
-	return part
-end
-
 local function buildArms()
-	for _, part in arms do
-		part:Destroy()
+	if not container then
+		return
 	end
-	arms = {}
-	local classId = LocalPlayer:GetAttribute("Class")
-	local class = Classes.get(classId)
+	ViewArms.clear(segments)
+	local class = Classes.get(LocalPlayer:GetAttribute("Class"))
 	local sleeve = if class then class.Color:Lerp(Color3.fromRGB(40, 42, 40), 0.45) else Color3.fromRGB(70, 75, 65)
-	local glove = Color3.fromRGB(34, 34, 36)
-	for _, side in { "R", "L" } do
-		arms[side .. "Upper"] = armPart(side .. "Upper", sleeve, Vector3.new(UPPER_ARM, 0.42, 0.42), Enum.PartType.Cylinder)
-		arms[side .. "Fore"] = armPart(side .. "Fore", sleeve:Lerp(Color3.new(0, 0, 0), 0.08), Vector3.new(FOREARM, 0.36, 0.36), Enum.PartType.Cylinder)
-		arms[side .. "Cuff"] = armPart(side .. "Cuff", glove, Vector3.new(0.18, 0.37, 0.37), Enum.PartType.Cylinder)
-		arms[side .. "Hand"] = armPart(side .. "Hand", glove, Vector3.new(0.3, 0.34, 0.4), Enum.PartType.Block)
-	end
+	segments = ViewArms.build(LocalPlayer.Character, container, UPPER_ARM, FOREARM, sleeve)
 end
 
 local function ensureContainer(): Model
@@ -409,16 +387,6 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Per frame
 
-local function placeCylinder(part: BasePart, a: Vector3, b: Vector3)
-	local mid = (a + b) / 2
-	local length = (b - a).Magnitude
-	if length < 1e-3 then
-		return
-	end
-	part.Size = Vector3.new(length, part.Size.Y, part.Size.Z)
-	part.CFrame = CFrame.lookAt(mid, b) * CFrame.Angles(0, math.rad(90), 0)
-end
-
 -- Two-bone IK: elbow position for shoulder → target with a pole hint (both in world space).
 local function solveArm(shoulder: Vector3, target: Vector3, pole: Vector3): Vector3
 	local toTarget = target - shoulder
@@ -434,20 +402,23 @@ local function solveArm(shoulder: Vector3, target: Vector3, pole: Vector3): Vect
 	return shoulder + (dir * math.cos(angle) + poleDir * math.sin(angle)) * UPPER_ARM
 end
 
-local function drawArm(side: string, shoulder: Vector3, hand: CFrame, pole: Vector3)
-	local wrist = hand.Position
+-- One arm: the hand's grip point goes to `hand` (turned with it), the wrist sits a hand's length back
+-- towards the shoulder, and the two-bone IK finds the elbow.
+local function drawArm(side: string, shoulder: Vector3, hand: CFrame, pole: Vector3, right: Vector3)
+	local handSegment = segments[side .. "Hand"]
+	local grip = hand.Position
+	local handLength = ViewArms.length(handSegment)
+	local towardShoulder = shoulder - grip
+	local wrist = grip + (if towardShoulder.Magnitude > 1e-3 then towardShoulder.Unit else Vector3.new(0, -1, 0)) * handLength
 	local elbow = solveArm(shoulder, wrist, pole)
-	-- If the hand is out of reach the forearm stretches to it.
-	placeCylinder(arms[side .. "Upper"], shoulder, elbow)
-	placeCylinder(arms[side .. "Fore"], elbow, wrist + (elbow - wrist).Unit * 0.05)
-	local cuffDir = (wrist - elbow).Unit
-	arms[side .. "Cuff"].CFrame = CFrame.lookAt(wrist - cuffDir * 0.12, wrist) * CFrame.Angles(0, math.rad(90), 0)
-	arms[side .. "Hand"].CFrame = hand
+	ViewArms.place(segments[side .. "Upper"], shoulder, elbow, right)
+	ViewArms.place(segments[side .. "Lower"], elbow, wrist, right)
+	ViewArms.place(handSegment, wrist, grip, hand.RightVector)
 end
 
 local function setArmsVisible(visible: boolean)
-	for _, part in arms do
-		part.Transparency = if visible then 0 else 1
+	for _, segment in segments do
+		ViewArms.setVisible(segment, visible)
 	end
 end
 
@@ -783,10 +754,10 @@ function ViewModel.update(dt: number, camera: CFrame)
 	else
 		leftHand = gunWorld * CFrame.new(-0.12, 0.1, 0.18)
 	end
-	drawArm("R", shoulderR, rightHand, down)
-	drawArm("L", shoulderL, leftHand, downL)
+	drawArm("R", shoulderR, rightHand, down, camera.RightVector)
+	drawArm("L", shoulderL, leftHand, downL, camera.RightVector)
 	if rightHidden then
-		arms.RHand.Transparency = 1
+		ViewArms.setVisible(segments.RHand, false)
 	end
 end
 
@@ -859,14 +830,37 @@ function ViewModel.init()
 			buildArms()
 		end
 	end)
-	LocalPlayer.CharacterAdded:Connect(function()
+	local rebuildQueued = false
+	local function rebuildSoon()
+		if rebuildQueued then
+			return
+		end
+		rebuildQueued = true
+		task.delay(0.3, function()
+			rebuildQueued = false
+			buildArms()
+		end)
+	end
+	local function watchCharacter(character: Model)
+		character.ChildAdded:Connect(function(child)
+			if child.Name == "Kit" or string.find(child.Name, "Arm") or string.find(child.Name, "Hand") then
+				rebuildSoon()
+			end
+		end)
+		rebuildSoon()
+	end
+	LocalPlayer.CharacterAdded:Connect(function(character)
 		action = nil
 		if itemModel then
 			itemModel:Destroy()
 			itemModel = nil
 		end
-		task.defer(buildArms)
+		watchCharacter(character)
 	end)
+	LocalPlayer.CharacterAppearanceLoaded:Connect(rebuildSoon)
+	if LocalPlayer.Character then
+		watchCharacter(LocalPlayer.Character)
+	end
 end
 
 return ViewModel

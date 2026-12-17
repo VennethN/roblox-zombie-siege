@@ -108,6 +108,46 @@ def ik_elbow(shoulder, target, pole):
     return shoulder + (direction * math.cos(a) + pole_dir * math.sin(a)) * UPPER
 
 
+ARM_WIDTH = 0.5  # ViewModel.luau: first-person arm thickness
+HAND_LENGTH = 0.15  # an R15 hand (1 x 0.3 x 1) at the arm's scale
+
+
+def segment(top, bottom, width, color, name, right=Vector((1, 0, 0))):
+    """An R15 arm segment as in ViewModel.luau: a square block from `top` to `bottom`, rolled by `right`."""
+    bone = top - bottom
+    length = bone.length
+    y = bone.normalized()
+    x = right - y * right.dot(y)
+    x = x.normalized() if x.length > 1e-3 else Vector((1, 0, 0))
+    z = x.cross(y)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(top + bottom) / 2)
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.matrix_world = Matrix((
+        (x.x * width, y.x * length, z.x * width, (top.x + bottom.x) / 2),
+        (x.y * width, y.y * length, z.y * width, (top.y + bottom.y) / 2),
+        (x.z * width, y.z * length, z.z * width, (top.z + bottom.z) / 2),
+        (0, 0, 0, 1),
+    ))
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*color, 1)
+    mat.use_nodes = True
+    mat.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (*color, 1)
+    obj.data.materials.append(mat)
+    return obj
+
+
+def arm(shoulder, grip, pole, side):
+    """The view model's arm: the wrist a hand's length back towards the shoulder, IK to the elbow."""
+    wrist = grip + (shoulder - grip).normalized() * HAND_LENGTH
+    elbow = ik_elbow(shoulder, wrist, pole)
+    sleeve, skin = (0.33, 0.36, 0.28), (0.92, 0.72, 0.57)
+    segment(shoulder, elbow, ARM_WIDTH, sleeve, side + "Upper")
+    segment(elbow, wrist, ARM_WIDTH, tuple(c * 0.92 for c in sleeve), side + "Lower")
+    segment(wrist, grip, ARM_WIDTH, skin, side + "Hand")
+    return wrist
+
+
 def cylinder(a, b, radius, color, name):
     mid = (a + b) / 2
     length = (b - a).length
@@ -168,17 +208,13 @@ def render(name, mode):
     down_r = to_blender(Vector((0.35, -1, 0.3)))
     down_l = to_blender(Vector((-0.5, -1, 0.3)))
     sr, sl = to_blender(SHOULDER_R), to_blender(SHOULDER_L)
-    er = ik_elbow(sr, right, down_r)
-    cylinder(sr, er, 0.21, (0.35, 0.37, 0.3), "RUpper")
-    cylinder(er, right, 0.18, (0.3, 0.32, 0.27), "RFore")
+    arm(sr, right, down_r, "R")
     if support_sfu is not None:
         left = to_blender(cam_point(support_sfu + Vector((0, 0, -0.12)), pos, rot))
     else:
         left = to_blender(cam_point(Vector((-0.12, -0.1, -0.18)), pos, rot))
-    el = ik_elbow(sl, left, down_l)
-    cylinder(sl, el, 0.21, (0.35, 0.37, 0.3), "LUpper")
-    cylinder(el, left, 0.18, (0.3, 0.32, 0.27), "LFore")
-    reach_l = (left - sl).length
+    wrist_l = arm(sl, left, down_l, "L")
+    reach_l = (wrist_l - sl).length
     # Camera at the origin looking along Roblox -Z = Blender +Y.
     cam_data = bpy.data.cameras.new("cam")
     cam_data.sensor_fit = "VERTICAL"

@@ -4,13 +4,57 @@
   <head timesig_numerator="4" timesig_denominator="4" bpm="525" masterpitch="0" mastervol="100"/>
   <song>
     <trackcontainer type="song" visible="1" x="0" y="0" width="900" height="500" maximized="0" minimized="0">
+      <track type="0" name="Shot_Bolt1 snap" muted="0" solo="0">
+        <instrumenttrack vol="200" pan="0" fxch="3" pitch="0" basenote="57" usemasterpitch="1" pitchrange="1">
+          <instrument name="tripleoscillator">
+            <tripleoscillator vol0="100" pan0="0" coarse0="0" finel0="0" finer0="0" phoffset0="0" stphdetun0="0" wavetype0="6" userwavefile0="" modalgo1="2" vol1="0" pan1="0" coarse1="0" finel1="0" finer1="0" phoffset1="0" stphdetun1="0" wavetype1="0" userwavefile1="" modalgo2="2" vol2="0" pan2="0" coarse2="0" finel2="0" finer2="0" phoffset2="0" stphdetun2="0" wavetype2="0" userwavefile2="" modalgo3="2"/>
+          </instrument>
+          <eldata fwet="1" ftype="1" fcut="6500" fres="0.3">
+            <elvol pdel="0" att="0" hold="0" dec="0.0173205" sustain="0" rel="0.0282843" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+            <elcut pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+            <elres pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+          </eldata>
+          <chordcreator chord="0" chordrange="1" chord-enabled="0"/>
+          <arpeggiator arp="0" arprange="1" arptime="100" arpgate="100" arpdir="0" arpmode="0" arp-enabled="0" arptime_numerator="4" arptime_denominator="4" syncmode="0"/>
+          <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
+          <fxchain numofeffects="6" enabled="1">
+            <effect name="waveshaper" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <waveshapercontrols inputGain="1" outputGain="1" clipInput="0" waveShape="NIcZPRBQmT3bbuU9WHUYPgTIPT7clmI+V2WDPvMmlT5dhqY+pnq3PuL7xz4uA9g+uYrnPryN9j49hAI/GnwJP5EtED8vmBY/7bscPyaZIj+OMCg/KIMtPz2SMj9TXzc/JOw7P5M6QD+lTEQ/fiRIP1LESz9jLk8//WRSP2xqVT/8QFg/8+paP45qXT/+wV8/ZvNhP9kAZD9Z7GU/1bdnPyplaT8f9mo/aWxsP6bJbT9kD28/Gj9wPyxacT/rYXI/lldzP1k8dD9REXU/iNd1P/iPdj+PO3c/KNt3P5RveD+U+Xg/4Hl5PyDxeT/1X3o/9MZ6P6cmez+Pf3s/KNJ7P+AefD8iZnw/UKh8P8XlfD/WHn0/1FN9PweFfT+0sn0/HN19P3oEfj8FKX4/8Up+P21qfj+mh34/xqJ+P/O7fj9Q034//+h+Px79fj/LD38/HyF/PzQxfz8hQH8/+k1/P9Nafz/AZn8/0HF/PxV8fz+bhX8/co5/P6aWfz9Cnn8/UaV/P96rfz/ysX8/lrd/P9K8fz+swX8/LsZ/P1vKfz88zn8/1dF/PyzVfz9E2H8/JNt/P87dfz9H4H8/k+J/P7Tkfz+t5n8/guh/PzXqfz/J638/QO1/P5vufz/e738/CfF/Px7yfz8g838/D/R/P+z0fz+69X8/efZ/Pyr3fz/O938/Zvh/P/T4fz93+X8/8Pl/P2H6fz/K+n8/K/t/P4X7fz/Z+38/Jvx/P278fz+x/H8/7/x/Pyj9fz9e/X8/j/1/P739fz/o/X8/D/5/PzT+fz9W/n8/df5/P5P+fz+u/n8/x/5/P97+fz/0/n8/CP9/Pxv/fz8s/38/PP9/P0v/fz9Z/38/Zv9/P3L/fz99/38/h/9/P5D/fz+Z/38/of9/P6n/fz+w/38/tv9/P73/fz/C/38/x/9/P8z/fz/R/38/1f9/P9n/fz/c/38/4P9/P+P/fz/m/38/6P9/P+v/fz/t/38/7/9/P/H/fz/z/38/9f9/P/b/fz/4/38/+f9/P/r/fz/7/38//P9/P/3/fz/+/38///9/PwAAgD8="/>
+              <key/>
+            </effect>
+            <effect name="eq" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <Eq Inputgain="0" Outputgain="0" HPactive="0" HPfreq="30" HPres="0.707" HP12="1" HP24="0" HP48="0" LPactive="1" LPfreq="17000" LPres="0.707" LP12="1" LP24="0" LP48="0" Lowshelfactive="0" LowShelffreq="80" Lowshelfgain="0" LowShelfres="1.4" Highshelfactive="0" Highshelffreq="12000" HighShelfgain="0" HighShelfres="1.4" AnalyseIn="0" AnalyseOut="0" Peak1active="0" Peak1freq="120" Peak1gain="0" Peak1bw="0.3" Peak2active="0" Peak2freq="250" Peak2gain="0" Peak2bw="0.3" Peak3active="0" Peak3freq="2000" Peak3gain="0" Peak3bw="0.3" Peak4active="0" Peak4freq="4000" Peak4gain="0" Peak4bw="0.3"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="141.254" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+          </fxchain>
+        </instrumenttrack>
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 snap" pos="0" len="1536">
+          <note key="48" pos="0" len="1" vol="100" pan="0"/>
+        </pattern>
+      </track>
       <track type="0" name="Shot_Bolt1 crack" muted="0" solo="0">
         <instrumenttrack vol="200" pan="0" fxch="3" pitch="0" basenote="57" usemasterpitch="1" pitchrange="1">
           <instrument name="tripleoscillator">
             <tripleoscillator vol0="100" pan0="0" coarse0="0" finel0="0" finer0="0" phoffset0="0" stphdetun0="0" wavetype0="6" userwavefile0="" modalgo1="2" vol1="0" pan1="0" coarse1="0" finel1="0" finer1="0" phoffset1="0" stphdetun1="0" wavetype1="0" userwavefile1="" modalgo2="2" vol2="0" pan2="0" coarse2="0" finel2="0" finer2="0" phoffset2="0" stphdetun2="0" wavetype2="0" userwavefile2="" modalgo3="2"/>
           </instrument>
-          <eldata fwet="1" ftype="17" fcut="2890" fres="0.25">
-            <elvol pdel="0" att="0" hold="0" dec="0.0447214" sustain="0.12" rel="0.0774597" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+          <eldata fwet="1" ftype="1" fcut="1700" fres="0.35">
+            <elvol pdel="0" att="0" hold="0" dec="0.0374166" sustain="0.14" rel="0.083666" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
             <elcut pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
             <elres pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
           </eldata>
@@ -23,7 +67,7 @@
               <key/>
             </effect>
             <effect name="eq" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
-              <Eq Inputgain="0" Outputgain="0" HPactive="1" HPfreq="1020" HPres="0.707" HP12="1" HP24="0" HP48="0" LPactive="1" LPfreq="12000" LPres="0.707" LP12="1" LP24="0" LP48="0" Lowshelfactive="0" LowShelffreq="80" Lowshelfgain="0" LowShelfres="1.4" Highshelfactive="0" Highshelffreq="12000" HighShelfgain="0" HighShelfres="1.4" AnalyseIn="0" AnalyseOut="0" Peak1active="0" Peak1freq="120" Peak1gain="0" Peak1bw="0.3" Peak2active="0" Peak2freq="250" Peak2gain="0" Peak2bw="0.3" Peak3active="0" Peak3freq="2000" Peak3gain="0" Peak3bw="0.3" Peak4active="0" Peak4freq="4000" Peak4gain="0" Peak4bw="0.3"/>
+              <Eq Inputgain="0" Outputgain="0" HPactive="1" HPfreq="1190" HPres="0.707" HP12="1" HP24="0" HP48="0" LPactive="1" LPfreq="16500" LPres="0.707" LP12="1" LP24="0" LP48="0" Lowshelfactive="0" LowShelffreq="80" Lowshelfgain="0" LowShelfres="1.4" Highshelfactive="0" Highshelffreq="12000" HighShelfgain="0" HighShelfres="1.4" AnalyseIn="0" AnalyseOut="0" Peak1active="0" Peak1freq="120" Peak1gain="0" Peak1bw="0.3" Peak2active="0" Peak2freq="250" Peak2gain="0" Peak2bw="0.3" Peak3active="0" Peak3freq="2000" Peak3gain="0" Peak3bw="0.3" Peak4active="0" Peak4freq="4000" Peak4gain="0" Peak4bw="0.3"/>
               <key/>
             </effect>
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
@@ -44,8 +88,8 @@
             </effect>
           </fxchain>
         </instrumenttrack>
-        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 crack" pos="0" len="1344">
-          <note key="48" pos="0" len="4" vol="100" pan="0"/>
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 crack" pos="0" len="1536">
+          <note key="48" pos="0" len="3" vol="100" pan="0"/>
         </pattern>
       </track>
       <track type="0" name="Shot_Bolt1 blast" muted="0" solo="0">
@@ -53,17 +97,17 @@
           <instrument name="tripleoscillator">
             <tripleoscillator vol0="100" pan0="0" coarse0="0" finel0="0" finer0="0" phoffset0="0" stphdetun0="0" wavetype0="6" userwavefile0="" modalgo1="2" vol1="0" pan1="0" coarse1="0" finel1="0" finer1="0" phoffset1="0" stphdetun1="0" wavetype1="0" userwavefile1="" modalgo2="2" vol2="0" pan2="0" coarse2="0" finel2="0" finer2="0" phoffset2="0" stphdetun2="0" wavetype2="0" userwavefile2="" modalgo3="2"/>
           </instrument>
-          <eldata fwet="1" ftype="7" fcut="2300" fres="0.6">
-            <elvol pdel="0" att="0" hold="0" dec="0.104881" sustain="0.2" rel="0.209762" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
-            <elcut pdel="0" att="0" hold="0" dec="0.1" sustain="0" rel="0.1" amt="0.55" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+          <eldata fwet="1" ftype="7" fcut="2300" fres="0.5">
+            <elvol pdel="0" att="0" hold="0" dec="0.119583" sustain="0.5" rel="0.296648" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+            <elcut pdel="0" att="0" hold="0" dec="0.118322" sustain="0" rel="0.1" amt="0.78" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
             <elres pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
           </eldata>
           <chordcreator chord="0" chordrange="1" chord-enabled="0"/>
           <arpeggiator arp="0" arprange="1" arptime="100" arpgate="100" arpdir="0" arpmode="0" arp-enabled="0" arptime_numerator="4" arptime_denominator="4" syncmode="0"/>
           <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
-          <fxchain numofeffects="3" enabled="1">
+          <fxchain numofeffects="5" enabled="1">
             <effect name="waveshaper" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
-              <waveshapercontrols inputGain="1" outputGain="1" clipInput="0" waveShape="Z5uPPCaQDz0ePFc9OGOPPQISsz3xpNY9mBb6Pc+wDj5jQCA+dLcxPn8TQz4RUlQ+xnBlPk9tdj65ooM+g/uLPv0/lD4rb5w+GoikPuaJrD60c7Q+uES8PjP8wz5wmcs+yRvTPqSC2j51zeE+vPvoPgUN8D7pAPc+D9f9PpRHAj95lAU/G9IIP2UADD9FHw8/si4SP6cuFT8hHxg/JgAbP77RHT/2kyA/30YjP5DqJT8gfyg/rAQrP1N7LT864y8/hTwyP16HND/vwzY/ZfI4P/ASOz/BJT0/DCs/PwQjQT/hDUM/2etEPyW9Rj/9gUg/nTpKPz7nSz8ciE0/ch1PP32nUD94JlI/n5pTPy4EVT9hY1Y/dbhXP6MDWT8nRVo/O31bPxqsXD/90V0/He9eP7IDYD/yD2E/FhRiP1IQYz/cBGQ/6fFkP6rXZT9TtmY/Fo5nPyJfaD+oKWk/1+1pP9uraj/iY2s/GBZsP6jCbD+6aW0/egtuPw6obj+dP28/TtJvP0ZgcD+p6XA/m25xPz3vcT+ya3I/G+RyP5ZYcz9DyXM/QTZ0P6ufdD+gBXU/O2h1P5bHdT/MI3Y/9nx2Py3Tdj+JJnc/IXd3PwzFdz9gEHg/Mll4P5efeD+i43g/aCV5P/tkeT9uonk/0d15PzcXej+wTno/TIR6Pxu4ej8r6no/jBp7P0xJez95dns/H6J7P0zMez8M9Xs/bBx8P3dCfD84Z3w/u4p8PwqtfD8vznw/NO58PyMNfT8GK30/5Ed9P8hjfT+5fn0/v5h9P+OxfT8syn0/oeF9P0n4fT8sDn4/UCN+P7w3fj91S34/gl5+P+lwfj+vgn4/2ZN+P26kfj9ytH4/6cN+P9nSfj9H4X4/Nu9+P6v8fj+rCX8/OBZ/P1gifz8OLn8/XTl/P0hEfz/UTn8/BFl/P9pifz9bbH8/h3V/P2R+fz/yhn8/No9/PzGXfz/mnn8/V6Z/P4etfz94tH8/LLt/P6XBfz/lx38/7s1/P8PTfz9k2X8/1N5/PxTkfz8l6X8/C+5/P8Xyfz9W938/vvt/PwAAgD8="/>
+              <waveshapercontrols inputGain="1" outputGain="1" clipInput="0" waveShape="mO2jPNLcIz1YoXU94ZmjPc5BzD1TwPQ9uYYOPqqQIj4qejY+ez9KPgHdXT47T3E+ZUmCPjnSiz6OQJU+65KePu3Hpz5D3rA+s9S5Phiqwj5iXcs+mO3TPtVZ3D5MoeQ+RsPsPh6/9D5JlPw+JyECP2TkBT+0kwk/+C4NPxu2ED8QKRQ/1YcXP27SGj/nCB4/VCshP9E5JD9/NCc/hRsqPxLvLD9Zry8/kVwyP/j2ND/Ofjc/V/Q5P91XPD+qqT4/DepAP1UZQz/WN0U/40VHP9NDST/8MUs/txBNP1vgTj9DoVA/yFNSP0T4Uz8Oj1U/ghhXP/eUWD/FBFo/RGhbP8u/XD+tC14/QUxfP9iBYD/FrGE/Wc1iP+LjYz+v8GQ/C/RlP0LuZj+c32c/YchoP9eoaT9CgWo/5lFrPwIbbD/Y3Gw/o5dtP6FLbj8M+W4/HaBvPwtBcD8M3HA/VXFxPxgBcj+Gi3I/zxBzPyGRcz+qDHQ/lIN0Pwr2dD80ZHU/Os51P0I0dj9wlnY/6vR2P9FPdz9Gp3c/avt3P1tMeD85mng/IOV4PywteT94cnk/HrV5Pzj1eT/eMno/J256Pyqnej/93Xo/tRJ7P2ZFez8jdns/AaV7PxDSez9i/Xs/CCd8PxNPfD+RdXw/k5p8Pye+fD9Z4Hw/OQF9P9MgfT80P30/Z1x9P3h4fT9yk30/YK19P0zGfT9B3n0/R/V9P2gLfj+tIH4/HTV+P8JIfj+kW34/yW1+Pzl/fj/8j34/F6B+P5Gvfj9xvn4/vcx+P3nafj+t534/XfR+P40Afz9FDH8/hxd/P1gifz+9LH8/uzZ/P1RAfz+NSX8/a1J/P+9afz8eY38//Gp/P4pyfz/NeX8/x4B/P3yHfz/tjX8/HpR/PxCafz/In38/RqV/P4yqfz+er38/frR/Pyy5fz+svX8//sF/PyXGfz8jyn8/+M1/P6fRfz8x1X8/mNh/P93bfz8A338/BeJ/P+vkfz+0538/Yep/P/Psfz9r738/y/F/PxP0fz9E9n8/X/h/P2X6fz9X/H8/Nf5/PwAAgD8="/>
               <key/>
             </effect>
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
@@ -72,18 +116,74 @@
             </effect>
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
               <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="141.254" pan="0" left="100" right="100"/>
               <key/>
             </effect>
           </fxchain>
         </instrumenttrack>
-        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 blast" pos="0" len="1344">
-          <note key="48" pos="0" len="23" vol="100" pan="0"/>
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 blast" pos="0" len="1536">
+          <note key="48" pos="0" len="30" vol="100" pan="0"/>
+        </pattern>
+      </track>
+      <track type="0" name="Shot_Bolt1 rumble" muted="0" solo="0">
+        <instrumenttrack vol="100" pan="0" fxch="3" pitch="0" basenote="57" usemasterpitch="1" pitchrange="1">
+          <instrument name="tripleoscillator">
+            <tripleoscillator vol0="100" pan0="0" coarse0="0" finel0="0" finer0="0" phoffset0="0" stphdetun0="0" wavetype0="6" userwavefile0="" modalgo1="2" vol1="0" pan1="0" coarse1="0" finel1="0" finer1="0" phoffset1="0" stphdetun1="0" wavetype1="0" userwavefile1="" modalgo2="2" vol2="0" pan2="0" coarse2="0" finel2="0" finer2="0" phoffset2="0" stphdetun2="0" wavetype2="0" userwavefile2="" modalgo3="2"/>
+          </instrument>
+          <eldata fwet="1" ftype="7" fcut="240" fres="0.35">
+            <elvol pdel="0" att="0.02" hold="0" dec="0.109545" sustain="0.5" rel="0.379473" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+            <elcut pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+            <elres pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+          </eldata>
+          <chordcreator chord="0" chordrange="1" chord-enabled="0"/>
+          <arpeggiator arp="0" arprange="1" arptime="100" arpgate="100" arpdir="0" arpmode="0" arp-enabled="0" arptime_numerator="4" arptime_denominator="4" syncmode="0"/>
+          <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
+          <fxchain numofeffects="7" enabled="1">
+            <effect name="waveshaper" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <waveshapercontrols inputGain="1" outputGain="1" clipInput="0" waveShape="WpFPPA2JzzxrnBs94WdPPWWRgT2HZJs9TSu1PbHjzj2yi+g9qhABPlLRDT7Xhho+RzAnPq/MMz4kW0A+vdpMPpdKWT7SqWU+lPdxPggzfj6wLYU+6DeLPso3kT73LJc+FBedPsb1oj64yKg+l4+uPhRKtD7j97k+upi/PlUsxT5xsso+zyrQPjSV1T5o8do+Nz/gPm9+5T7iruo+Z9DvPtXi9D4I5vk+4dn+PiHfAT+ISQQ/GqwGP80GCT+ZWQs/dqQNP17nDz9OIhI/Q1UUPzuAFj81oxg/NL4aPzjRHD9G3B4/Yt8gP5LaIj/dzSQ/SrkmP+OcKD+weCo/vUwsPxYZLj/H3S8/3JoxP2RQMz9u/jQ/CaU2P0REOD8x3Dk/4Ww7P2X2PD/PeD4/M/Q/P6NoQT8y1kI/9jxEPwGdRT9p9kY/QUlIP6CVST+a20o/RRtMP7dUTT8EiE4/RLVPP4zcUD/x/VE/ixlTP28vVD+0P1U/b0pWP7dPVz+hT1g/RUpZP7Y/Wj8NMFs/XhtcP74BXT9E410/BcBePxaYXz+Na2A/fTphP/wEYj8ey2I/+IxjP55KZD8kBGU/nbllPx1rZj+4GGc/gMJnP4hoaD/jCmk/o6lpP9tEaj+b3Go/93BrP/4BbD/Dj2w/VhptP8ihbT8pJm4/iaduP/glbz+GoW8/QhpwPzyQcD+BA3E/IXRxPyricT+qTXI/r7ZyP0cdcz9/gXM/ZONzPwJDdD9ooHQ/oPt0P7hUdT+7q3U/tAB2P7FTdj+7pHY/3vN2PyRBdz+ZjHc/RtZ3PzceeD90ZHg/CKl4P/3reD9bLXk/LW15P3qreT9N6Hk/rSN6P6Ndej83lno/cs16P1sDez/6N3s/WGt7P3qdez9qzns/Lf57P8osfD9KWnw/sYZ8PweyfD9T3Hw/mQV9P+ItfT8xVX0/jnt9P/+gfT+HxX0/Lul9P/kLfj/rLX4/DE9+P2Bvfj/rjn4/sq1+P7rLfj8I6X4/oAV/P4Yhfz+/PH8/T1d/Pzlxfz+Cin8/LqN/P0C7fz+80n8/pel/PwAAgD8="/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="177.828" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+          </fxchain>
+        </instrumenttrack>
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 rumble" pos="0" len="1536">
+          <note key="48" pos="0" len="26" vol="100" pan="0"/>
         </pattern>
       </track>
       <track type="0" name="Shot_Bolt1 body" muted="0" solo="0">
         <instrumenttrack vol="100" pan="0" fxch="3" pitch="0" basenote="57" usemasterpitch="1" pitchrange="1">
           <instrument name="kicker">
-            <kicker startfreq="200" endfreq="50" decay="240" dist="45" distend="9" gain="1" env="0.3" noise="0.25" click="0.5" slope="0.1" startnote="0" endnote="0" version="1" decay_numerator="4" decay_denominator="4" syncmode="0"/>
+            <kicker startfreq="200" endfreq="50" decay="144" dist="67.5" distend="18" gain="1" env="0.35" noise="0.6" click="0.6" slope="0.12" startnote="0" endnote="0" version="1" decay_numerator="4" decay_denominator="4" syncmode="0"/>
           </instrument>
           <eldata fwet="0" ftype="0" fcut="14000" fres="0.5">
             <elvol pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.0632456" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
@@ -95,13 +195,13 @@
           <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
           <fxchain numofeffects="1" enabled="1">
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
-              <AmplifierControls volume="31.6228" pan="0" left="100" right="100"/>
+              <AmplifierControls volume="17.7828" pan="0" left="100" right="100"/>
               <key/>
             </effect>
           </fxchain>
         </instrumenttrack>
-        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 body" pos="0" len="1344">
-          <note key="48" pos="0" len="101" vol="100" pan="0"/>
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 body" pos="0" len="1536">
+          <note key="48" pos="0" len="60" vol="100" pan="0"/>
         </pattern>
       </track>
       <track type="0" name="Shot_Bolt1 tail" muted="0" solo="0">
@@ -109,15 +209,23 @@
           <instrument name="tripleoscillator">
             <tripleoscillator vol0="100" pan0="0" coarse0="0" finel0="0" finer0="0" phoffset0="0" stphdetun0="0" wavetype0="6" userwavefile0="" modalgo1="2" vol1="0" pan1="0" coarse1="0" finel1="0" finer1="0" phoffset1="0" stphdetun1="0" wavetype1="0" userwavefile1="" modalgo2="2" vol2="0" pan2="0" coarse2="0" finel2="0" finer2="0" phoffset2="0" stphdetun2="0" wavetype2="0" userwavefile2="" modalgo3="2"/>
           </instrument>
-          <eldata fwet="1" ftype="0" fcut="950" fres="0.5">
-            <elvol pdel="0" att="0.0282843" hold="0" dec="0.134164" sustain="0.35" rel="0.509902" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+          <eldata fwet="1" ftype="0" fcut="1140" fres="0.5">
+            <elvol pdel="0" att="0.0282843" hold="0" dec="0.154919" sustain="0.4" rel="0.6245" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
             <elcut pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
             <elres pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
           </eldata>
           <chordcreator chord="0" chordrange="1" chord-enabled="0"/>
           <arpeggiator arp="0" arprange="1" arptime="100" arpgate="100" arpdir="0" arpmode="0" arp-enabled="0" arptime_numerator="4" arptime_denominator="4" syncmode="0"/>
           <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
-          <fxchain numofeffects="2" enabled="1">
+          <fxchain numofeffects="4" enabled="1">
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
               <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
               <key/>
@@ -128,8 +236,8 @@
             </effect>
           </fxchain>
         </instrumenttrack>
-        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 tail" pos="0" len="1344">
-          <note key="48" pos="1" len="39" vol="100" pan="0"/>
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 tail" pos="0" len="1536">
+          <note key="48" pos="1" len="52" vol="100" pan="0"/>
         </pattern>
       </track>
       <track type="0" name="Shot_Bolt1 mech" muted="0" solo="0">
@@ -147,12 +255,12 @@
           <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
           <fxchain numofeffects="1" enabled="1">
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
-              <AmplifierControls volume="10" pan="0" left="100" right="100"/>
+              <AmplifierControls volume="6.30957" pan="0" left="100" right="100"/>
               <key/>
             </effect>
           </fxchain>
         </instrumenttrack>
-        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 mech" pos="0" len="1344">
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 mech" pos="0" len="1536">
           <note key="70" pos="3" len="5" vol="100" pan="0"/>
         </pattern>
       </track>
@@ -171,13 +279,57 @@
           <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
           <fxchain numofeffects="1" enabled="1">
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
-              <AmplifierControls volume="5.01187" pan="0" left="100" right="100"/>
+              <AmplifierControls volume="3.16228" pan="0" left="100" right="100"/>
               <key/>
             </effect>
           </fxchain>
         </instrumenttrack>
-        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 mech click" pos="0" len="1344">
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt1 mech click" pos="0" len="1536">
           <note key="48" pos="3" len="1" vol="100" pan="0"/>
+        </pattern>
+      </track>
+      <track type="0" name="Shot_Bolt2 snap" muted="0" solo="0">
+        <instrumenttrack vol="200" pan="0" fxch="4" pitch="0" basenote="57" usemasterpitch="1" pitchrange="1">
+          <instrument name="tripleoscillator">
+            <tripleoscillator vol0="100" pan0="0" coarse0="0" finel0="0" finer0="0" phoffset0="0" stphdetun0="0" wavetype0="6" userwavefile0="" modalgo1="2" vol1="0" pan1="0" coarse1="0" finel1="0" finer1="0" phoffset1="0" stphdetun1="0" wavetype1="0" userwavefile1="" modalgo2="2" vol2="0" pan2="0" coarse2="0" finel2="0" finer2="0" phoffset2="0" stphdetun2="0" wavetype2="0" userwavefile2="" modalgo3="2"/>
+          </instrument>
+          <eldata fwet="1" ftype="1" fcut="6500" fres="0.3">
+            <elvol pdel="0" att="0" hold="0" dec="0.0173205" sustain="0" rel="0.0282843" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+            <elcut pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+            <elres pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+          </eldata>
+          <chordcreator chord="0" chordrange="1" chord-enabled="0"/>
+          <arpeggiator arp="0" arprange="1" arptime="100" arpgate="100" arpdir="0" arpmode="0" arp-enabled="0" arptime_numerator="4" arptime_denominator="4" syncmode="0"/>
+          <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
+          <fxchain numofeffects="6" enabled="1">
+            <effect name="waveshaper" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <waveshapercontrols inputGain="1" outputGain="1" clipInput="0" waveShape="NIcZPRBQmT3bbuU9WHUYPgTIPT7clmI+V2WDPvMmlT5dhqY+pnq3PuL7xz4uA9g+uYrnPryN9j49hAI/GnwJP5EtED8vmBY/7bscPyaZIj+OMCg/KIMtPz2SMj9TXzc/JOw7P5M6QD+lTEQ/fiRIP1LESz9jLk8//WRSP2xqVT/8QFg/8+paP45qXT/+wV8/ZvNhP9kAZD9Z7GU/1bdnPyplaT8f9mo/aWxsP6bJbT9kD28/Gj9wPyxacT/rYXI/lldzP1k8dD9REXU/iNd1P/iPdj+PO3c/KNt3P5RveD+U+Xg/4Hl5PyDxeT/1X3o/9MZ6P6cmez+Pf3s/KNJ7P+AefD8iZnw/UKh8P8XlfD/WHn0/1FN9PweFfT+0sn0/HN19P3oEfj8FKX4/8Up+P21qfj+mh34/xqJ+P/O7fj9Q034//+h+Px79fj/LD38/HyF/PzQxfz8hQH8/+k1/P9Nafz/AZn8/0HF/PxV8fz+bhX8/co5/P6aWfz9Cnn8/UaV/P96rfz/ysX8/lrd/P9K8fz+swX8/LsZ/P1vKfz88zn8/1dF/PyzVfz9E2H8/JNt/P87dfz9H4H8/k+J/P7Tkfz+t5n8/guh/PzXqfz/J638/QO1/P5vufz/e738/CfF/Px7yfz8g838/D/R/P+z0fz+69X8/efZ/Pyr3fz/O938/Zvh/P/T4fz93+X8/8Pl/P2H6fz/K+n8/K/t/P4X7fz/Z+38/Jvx/P278fz+x/H8/7/x/Pyj9fz9e/X8/j/1/P739fz/o/X8/D/5/PzT+fz9W/n8/df5/P5P+fz+u/n8/x/5/P97+fz/0/n8/CP9/Pxv/fz8s/38/PP9/P0v/fz9Z/38/Zv9/P3L/fz99/38/h/9/P5D/fz+Z/38/of9/P6n/fz+w/38/tv9/P73/fz/C/38/x/9/P8z/fz/R/38/1f9/P9n/fz/c/38/4P9/P+P/fz/m/38/6P9/P+v/fz/t/38/7/9/P/H/fz/z/38/9f9/P/b/fz/4/38/+f9/P/r/fz/7/38//P9/P/3/fz/+/38///9/PwAAgD8="/>
+              <key/>
+            </effect>
+            <effect name="eq" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <Eq Inputgain="0" Outputgain="0" HPactive="0" HPfreq="30" HPres="0.707" HP12="1" HP24="0" HP48="0" LPactive="1" LPfreq="17000" LPres="0.707" LP12="1" LP24="0" LP48="0" Lowshelfactive="0" LowShelffreq="80" Lowshelfgain="0" LowShelfres="1.4" Highshelfactive="0" Highshelffreq="12000" HighShelfgain="0" HighShelfres="1.4" AnalyseIn="0" AnalyseOut="0" Peak1active="0" Peak1freq="120" Peak1gain="0" Peak1bw="0.3" Peak2active="0" Peak2freq="250" Peak2gain="0" Peak2bw="0.3" Peak3active="0" Peak3freq="2000" Peak3gain="0" Peak3bw="0.3" Peak4active="0" Peak4freq="4000" Peak4gain="0" Peak4bw="0.3"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="141.254" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+          </fxchain>
+        </instrumenttrack>
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 snap" pos="1536" len="1536">
+          <note key="48" pos="0" len="1" vol="100" pan="0"/>
         </pattern>
       </track>
       <track type="0" name="Shot_Bolt2 crack" muted="0" solo="0">
@@ -185,8 +337,8 @@
           <instrument name="tripleoscillator">
             <tripleoscillator vol0="100" pan0="0" coarse0="0" finel0="0" finer0="0" phoffset0="0" stphdetun0="0" wavetype0="6" userwavefile0="" modalgo1="2" vol1="0" pan1="0" coarse1="0" finel1="0" finer1="0" phoffset1="0" stphdetun1="0" wavetype1="0" userwavefile1="" modalgo2="2" vol2="0" pan2="0" coarse2="0" finel2="0" finer2="0" phoffset2="0" stphdetun2="0" wavetype2="0" userwavefile2="" modalgo3="2"/>
           </instrument>
-          <eldata fwet="1" ftype="17" fcut="3468" fres="0.25">
-            <elvol pdel="0" att="0" hold="0" dec="0.0406202" sustain="0.12" rel="0.0774597" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+          <eldata fwet="1" ftype="1" fcut="2040" fres="0.35">
+            <elvol pdel="0" att="0" hold="0" dec="0.0339853" sustain="0.14" rel="0.083666" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
             <elcut pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
             <elres pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
           </eldata>
@@ -199,7 +351,7 @@
               <key/>
             </effect>
             <effect name="eq" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
-              <Eq Inputgain="0" Outputgain="0" HPactive="1" HPfreq="1224" HPres="0.707" HP12="1" HP24="0" HP48="0" LPactive="1" LPfreq="12000" LPres="0.707" LP12="1" LP24="0" LP48="0" Lowshelfactive="0" LowShelffreq="80" Lowshelfgain="0" LowShelfres="1.4" Highshelfactive="0" Highshelffreq="12000" HighShelfgain="0" HighShelfres="1.4" AnalyseIn="0" AnalyseOut="0" Peak1active="0" Peak1freq="120" Peak1gain="0" Peak1bw="0.3" Peak2active="0" Peak2freq="250" Peak2gain="0" Peak2bw="0.3" Peak3active="0" Peak3freq="2000" Peak3gain="0" Peak3bw="0.3" Peak4active="0" Peak4freq="4000" Peak4gain="0" Peak4bw="0.3"/>
+              <Eq Inputgain="0" Outputgain="0" HPactive="1" HPfreq="1428" HPres="0.707" HP12="1" HP24="0" HP48="0" LPactive="1" LPfreq="16500" LPres="0.707" LP12="1" LP24="0" LP48="0" Lowshelfactive="0" LowShelffreq="80" Lowshelfgain="0" LowShelfres="1.4" Highshelfactive="0" Highshelffreq="12000" HighShelfgain="0" HighShelfres="1.4" AnalyseIn="0" AnalyseOut="0" Peak1active="0" Peak1freq="120" Peak1gain="0" Peak1bw="0.3" Peak2active="0" Peak2freq="250" Peak2gain="0" Peak2bw="0.3" Peak3active="0" Peak3freq="2000" Peak3gain="0" Peak3bw="0.3" Peak4active="0" Peak4freq="4000" Peak4gain="0" Peak4bw="0.3"/>
               <key/>
             </effect>
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
@@ -220,8 +372,8 @@
             </effect>
           </fxchain>
         </instrumenttrack>
-        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 crack" pos="1344" len="1344">
-          <note key="48" pos="0" len="3" vol="100" pan="0"/>
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 crack" pos="1536" len="1536">
+          <note key="48" pos="0" len="2" vol="100" pan="0"/>
         </pattern>
       </track>
       <track type="0" name="Shot_Bolt2 blast" muted="0" solo="0">
@@ -229,17 +381,17 @@
           <instrument name="tripleoscillator">
             <tripleoscillator vol0="100" pan0="0" coarse0="0" finel0="0" finer0="0" phoffset0="0" stphdetun0="0" wavetype0="6" userwavefile0="" modalgo1="2" vol1="0" pan1="0" coarse1="0" finel1="0" finer1="0" phoffset1="0" stphdetun1="0" wavetype1="0" userwavefile1="" modalgo2="2" vol2="0" pan2="0" coarse2="0" finel2="0" finer2="0" phoffset2="0" stphdetun2="0" wavetype2="0" userwavefile2="" modalgo3="2"/>
           </instrument>
-          <eldata fwet="1" ftype="7" fcut="2541.5" fres="0.6">
-            <elvol pdel="0" att="0" hold="0" dec="0.114891" sustain="0.2" rel="0.229783" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
-            <elcut pdel="0" att="0" hold="0" dec="0.1" sustain="0" rel="0.1" amt="0.55" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+          <eldata fwet="1" ftype="7" fcut="2541.5" fres="0.5">
+            <elvol pdel="0" att="0" hold="0" dec="0.130996" sustain="0.5" rel="0.324962" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+            <elcut pdel="0" att="0" hold="0" dec="0.118322" sustain="0" rel="0.1" amt="0.78" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
             <elres pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
           </eldata>
           <chordcreator chord="0" chordrange="1" chord-enabled="0"/>
           <arpeggiator arp="0" arprange="1" arptime="100" arpgate="100" arpdir="0" arpmode="0" arp-enabled="0" arptime_numerator="4" arptime_denominator="4" syncmode="0"/>
           <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
-          <fxchain numofeffects="3" enabled="1">
+          <fxchain numofeffects="5" enabled="1">
             <effect name="waveshaper" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
-              <waveshapercontrols inputGain="1" outputGain="1" clipInput="0" waveShape="Z5uPPCaQDz0ePFc9OGOPPQISsz3xpNY9mBb6Pc+wDj5jQCA+dLcxPn8TQz4RUlQ+xnBlPk9tdj65ooM+g/uLPv0/lD4rb5w+GoikPuaJrD60c7Q+uES8PjP8wz5wmcs+yRvTPqSC2j51zeE+vPvoPgUN8D7pAPc+D9f9PpRHAj95lAU/G9IIP2UADD9FHw8/si4SP6cuFT8hHxg/JgAbP77RHT/2kyA/30YjP5DqJT8gfyg/rAQrP1N7LT864y8/hTwyP16HND/vwzY/ZfI4P/ASOz/BJT0/DCs/PwQjQT/hDUM/2etEPyW9Rj/9gUg/nTpKPz7nSz8ciE0/ch1PP32nUD94JlI/n5pTPy4EVT9hY1Y/dbhXP6MDWT8nRVo/O31bPxqsXD/90V0/He9eP7IDYD/yD2E/FhRiP1IQYz/cBGQ/6fFkP6rXZT9TtmY/Fo5nPyJfaD+oKWk/1+1pP9uraj/iY2s/GBZsP6jCbD+6aW0/egtuPw6obj+dP28/TtJvP0ZgcD+p6XA/m25xPz3vcT+ya3I/G+RyP5ZYcz9DyXM/QTZ0P6ufdD+gBXU/O2h1P5bHdT/MI3Y/9nx2Py3Tdj+JJnc/IXd3PwzFdz9gEHg/Mll4P5efeD+i43g/aCV5P/tkeT9uonk/0d15PzcXej+wTno/TIR6Pxu4ej8r6no/jBp7P0xJez95dns/H6J7P0zMez8M9Xs/bBx8P3dCfD84Z3w/u4p8PwqtfD8vznw/NO58PyMNfT8GK30/5Ed9P8hjfT+5fn0/v5h9P+OxfT8syn0/oeF9P0n4fT8sDn4/UCN+P7w3fj91S34/gl5+P+lwfj+vgn4/2ZN+P26kfj9ytH4/6cN+P9nSfj9H4X4/Nu9+P6v8fj+rCX8/OBZ/P1gifz8OLn8/XTl/P0hEfz/UTn8/BFl/P9pifz9bbH8/h3V/P2R+fz/yhn8/No9/PzGXfz/mnn8/V6Z/P4etfz94tH8/LLt/P6XBfz/lx38/7s1/P8PTfz9k2X8/1N5/PxTkfz8l6X8/C+5/P8Xyfz9W938/vvt/PwAAgD8="/>
+              <waveshapercontrols inputGain="1" outputGain="1" clipInput="0" waveShape="mO2jPNLcIz1YoXU94ZmjPc5BzD1TwPQ9uYYOPqqQIj4qejY+ez9KPgHdXT47T3E+ZUmCPjnSiz6OQJU+65KePu3Hpz5D3rA+s9S5Phiqwj5iXcs+mO3TPtVZ3D5MoeQ+RsPsPh6/9D5JlPw+JyECP2TkBT+0kwk/+C4NPxu2ED8QKRQ/1YcXP27SGj/nCB4/VCshP9E5JD9/NCc/hRsqPxLvLD9Zry8/kVwyP/j2ND/Ofjc/V/Q5P91XPD+qqT4/DepAP1UZQz/WN0U/40VHP9NDST/8MUs/txBNP1vgTj9DoVA/yFNSP0T4Uz8Oj1U/ghhXP/eUWD/FBFo/RGhbP8u/XD+tC14/QUxfP9iBYD/FrGE/Wc1iP+LjYz+v8GQ/C/RlP0LuZj+c32c/YchoP9eoaT9CgWo/5lFrPwIbbD/Y3Gw/o5dtP6FLbj8M+W4/HaBvPwtBcD8M3HA/VXFxPxgBcj+Gi3I/zxBzPyGRcz+qDHQ/lIN0Pwr2dD80ZHU/Os51P0I0dj9wlnY/6vR2P9FPdz9Gp3c/avt3P1tMeD85mng/IOV4PywteT94cnk/HrV5Pzj1eT/eMno/J256Pyqnej/93Xo/tRJ7P2ZFez8jdns/AaV7PxDSez9i/Xs/CCd8PxNPfD+RdXw/k5p8Pye+fD9Z4Hw/OQF9P9MgfT80P30/Z1x9P3h4fT9yk30/YK19P0zGfT9B3n0/R/V9P2gLfj+tIH4/HTV+P8JIfj+kW34/yW1+Pzl/fj/8j34/F6B+P5Gvfj9xvn4/vcx+P3nafj+t534/XfR+P40Afz9FDH8/hxd/P1gifz+9LH8/uzZ/P1RAfz+NSX8/a1J/P+9afz8eY38//Gp/P4pyfz/NeX8/x4B/P3yHfz/tjX8/HpR/PxCafz/In38/RqV/P4yqfz+er38/frR/Pyy5fz+svX8//sF/PyXGfz8jyn8/+M1/P6fRfz8x1X8/mNh/P93bfz8A338/BeJ/P+vkfz+0538/Yep/P/Psfz9r738/y/F/PxP0fz9E9n8/X/h/P2X6fz9X/H8/Nf5/PwAAgD8="/>
               <key/>
             </effect>
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
@@ -248,18 +400,74 @@
             </effect>
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
               <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="141.254" pan="0" left="100" right="100"/>
               <key/>
             </effect>
           </fxchain>
         </instrumenttrack>
-        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 blast" pos="1344" len="1344">
-          <note key="48" pos="0" len="28" vol="100" pan="0"/>
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 blast" pos="1536" len="1536">
+          <note key="48" pos="0" len="36" vol="100" pan="0"/>
+        </pattern>
+      </track>
+      <track type="0" name="Shot_Bolt2 rumble" muted="0" solo="0">
+        <instrumenttrack vol="100" pan="0" fxch="4" pitch="0" basenote="57" usemasterpitch="1" pitchrange="1">
+          <instrument name="tripleoscillator">
+            <tripleoscillator vol0="100" pan0="0" coarse0="0" finel0="0" finer0="0" phoffset0="0" stphdetun0="0" wavetype0="6" userwavefile0="" modalgo1="2" vol1="0" pan1="0" coarse1="0" finel1="0" finer1="0" phoffset1="0" stphdetun1="0" wavetype1="0" userwavefile1="" modalgo2="2" vol2="0" pan2="0" coarse2="0" finel2="0" finer2="0" phoffset2="0" stphdetun2="0" wavetype2="0" userwavefile2="" modalgo3="2"/>
+          </instrument>
+          <eldata fwet="1" ftype="7" fcut="240" fres="0.35">
+            <elvol pdel="0" att="0.02" hold="0" dec="0.109545" sustain="0.5" rel="0.358999" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+            <elcut pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+            <elres pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+          </eldata>
+          <chordcreator chord="0" chordrange="1" chord-enabled="0"/>
+          <arpeggiator arp="0" arprange="1" arptime="100" arpgate="100" arpdir="0" arpmode="0" arp-enabled="0" arptime_numerator="4" arptime_denominator="4" syncmode="0"/>
+          <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
+          <fxchain numofeffects="7" enabled="1">
+            <effect name="waveshaper" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <waveshapercontrols inputGain="1" outputGain="1" clipInput="0" waveShape="WpFPPA2JzzxrnBs94WdPPWWRgT2HZJs9TSu1PbHjzj2yi+g9qhABPlLRDT7Xhho+RzAnPq/MMz4kW0A+vdpMPpdKWT7SqWU+lPdxPggzfj6wLYU+6DeLPso3kT73LJc+FBedPsb1oj64yKg+l4+uPhRKtD7j97k+upi/PlUsxT5xsso+zyrQPjSV1T5o8do+Nz/gPm9+5T7iruo+Z9DvPtXi9D4I5vk+4dn+PiHfAT+ISQQ/GqwGP80GCT+ZWQs/dqQNP17nDz9OIhI/Q1UUPzuAFj81oxg/NL4aPzjRHD9G3B4/Yt8gP5LaIj/dzSQ/SrkmP+OcKD+weCo/vUwsPxYZLj/H3S8/3JoxP2RQMz9u/jQ/CaU2P0REOD8x3Dk/4Ww7P2X2PD/PeD4/M/Q/P6NoQT8y1kI/9jxEPwGdRT9p9kY/QUlIP6CVST+a20o/RRtMP7dUTT8EiE4/RLVPP4zcUD/x/VE/ixlTP28vVD+0P1U/b0pWP7dPVz+hT1g/RUpZP7Y/Wj8NMFs/XhtcP74BXT9E410/BcBePxaYXz+Na2A/fTphP/wEYj8ey2I/+IxjP55KZD8kBGU/nbllPx1rZj+4GGc/gMJnP4hoaD/jCmk/o6lpP9tEaj+b3Go/93BrP/4BbD/Dj2w/VhptP8ihbT8pJm4/iaduP/glbz+GoW8/QhpwPzyQcD+BA3E/IXRxPyricT+qTXI/r7ZyP0cdcz9/gXM/ZONzPwJDdD9ooHQ/oPt0P7hUdT+7q3U/tAB2P7FTdj+7pHY/3vN2PyRBdz+ZjHc/RtZ3PzceeD90ZHg/CKl4P/3reD9bLXk/LW15P3qreT9N6Hk/rSN6P6Ndej83lno/cs16P1sDez/6N3s/WGt7P3qdez9qzns/Lf57P8osfD9KWnw/sYZ8PweyfD9T3Hw/mQV9P+ItfT8xVX0/jnt9P/+gfT+HxX0/Lul9P/kLfj/rLX4/DE9+P2Bvfj/rjn4/sq1+P7rLfj8I6X4/oAV/P4Yhfz+/PH8/T1d/Pzlxfz+Cin8/LqN/P0C7fz+80n8/pel/PwAAgD8="/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="177.828" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+          </fxchain>
+        </instrumenttrack>
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 rumble" pos="1536" len="1536">
+          <note key="48" pos="0" len="26" vol="100" pan="0"/>
         </pattern>
       </track>
       <track type="0" name="Shot_Bolt2 body" muted="0" solo="0">
         <instrumenttrack vol="100" pan="0" fxch="4" pitch="0" basenote="57" usemasterpitch="1" pitchrange="1">
           <instrument name="kicker">
-            <kicker startfreq="176" endfreq="46.5" decay="214.8" dist="45" distend="9" gain="1" env="0.3" noise="0.25" click="0.5" slope="0.1" startnote="0" endnote="0" version="1" decay_numerator="4" decay_denominator="4" syncmode="0"/>
+            <kicker startfreq="176" endfreq="46.5" decay="128.88" dist="67.5" distend="18" gain="1" env="0.35" noise="0.6" click="0.6" slope="0.12" startnote="0" endnote="0" version="1" decay_numerator="4" decay_denominator="4" syncmode="0"/>
           </instrument>
           <eldata fwet="0" ftype="0" fcut="14000" fres="0.5">
             <elvol pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.0632456" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
@@ -271,13 +479,13 @@
           <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
           <fxchain numofeffects="1" enabled="1">
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
-              <AmplifierControls volume="31.6228" pan="0" left="100" right="100"/>
+              <AmplifierControls volume="17.7828" pan="0" left="100" right="100"/>
               <key/>
             </effect>
           </fxchain>
         </instrumenttrack>
-        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 body" pos="1344" len="1344">
-          <note key="48" pos="0" len="90" vol="100" pan="0"/>
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 body" pos="1536" len="1536">
+          <note key="48" pos="0" len="54" vol="100" pan="0"/>
         </pattern>
       </track>
       <track type="0" name="Shot_Bolt2 tail" muted="0" solo="0">
@@ -285,15 +493,23 @@
           <instrument name="tripleoscillator">
             <tripleoscillator vol0="100" pan0="0" coarse0="0" finel0="0" finer0="0" phoffset0="0" stphdetun0="0" wavetype0="6" userwavefile0="" modalgo1="2" vol1="0" pan1="0" coarse1="0" finel1="0" finer1="0" phoffset1="0" stphdetun1="0" wavetype1="0" userwavefile1="" modalgo2="2" vol2="0" pan2="0" coarse2="0" finel2="0" finer2="0" phoffset2="0" stphdetun2="0" wavetype2="0" userwavefile2="" modalgo3="2"/>
           </instrument>
-          <eldata fwet="1" ftype="0" fcut="830.3" fres="0.5">
-            <elvol pdel="0" att="0.0282843" hold="0" dec="0.134164" sustain="0.35" rel="0.53963" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
+          <eldata fwet="1" ftype="0" fcut="996.36" fres="0.5">
+            <elvol pdel="0" att="0.0282843" hold="0" dec="0.154919" sustain="0.4" rel="0.660908" amt="1" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
             <elcut pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
             <elres pdel="0" att="0" hold="0" dec="0.316228" sustain="1" rel="0.1" amt="0" lpdel="0" latt="0" lspd="0.025" lshp="0" lamt="0" x100="0" ctlenvamt="0" syncmode="0" userwavefile="" lspd_numerator="4" lspd_denominator="4"/>
           </eldata>
           <chordcreator chord="0" chordrange="1" chord-enabled="0"/>
           <arpeggiator arp="0" arprange="1" arptime="100" arpgate="100" arpdir="0" arpmode="0" arp-enabled="0" arptime_numerator="4" arptime_denominator="4" syncmode="0"/>
           <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
-          <fxchain numofeffects="2" enabled="1">
+          <fxchain numofeffects="4" enabled="1">
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
+            <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+              <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
+              <key/>
+            </effect>
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
               <AmplifierControls volume="199.526" pan="0" left="100" right="100"/>
               <key/>
@@ -304,8 +520,8 @@
             </effect>
           </fxchain>
         </instrumenttrack>
-        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 tail" pos="1344" len="1344">
-          <note key="48" pos="1" len="39" vol="100" pan="0"/>
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 tail" pos="1536" len="1536">
+          <note key="48" pos="1" len="52" vol="100" pan="0"/>
         </pattern>
       </track>
       <track type="0" name="Shot_Bolt2 mech" muted="0" solo="0">
@@ -323,12 +539,12 @@
           <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
           <fxchain numofeffects="1" enabled="1">
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
-              <AmplifierControls volume="10" pan="0" left="100" right="100"/>
+              <AmplifierControls volume="6.30957" pan="0" left="100" right="100"/>
               <key/>
             </effect>
           </fxchain>
         </instrumenttrack>
-        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 mech" pos="1344" len="1344">
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 mech" pos="1536" len="1536">
           <note key="73" pos="4" len="5" vol="100" pan="0"/>
         </pattern>
       </track>
@@ -347,12 +563,12 @@
           <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
           <fxchain numofeffects="1" enabled="1">
             <effect name="amplifier" on="1" wet="1" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
-              <AmplifierControls volume="5.01187" pan="0" left="100" right="100"/>
+              <AmplifierControls volume="3.16228" pan="0" left="100" right="100"/>
               <key/>
             </effect>
           </fxchain>
         </instrumenttrack>
-        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 mech click" pos="1344" len="1344">
+        <pattern type="1" muted="0" steps="16" name="Shot_Bolt2 mech click" pos="1536" len="1536">
           <note key="48" pos="4" len="1" vol="100" pan="0"/>
         </pattern>
       </track>
@@ -371,8 +587,8 @@
           <midiport inputchannel="0" outputchannel="1" inputcontroller="0" outputcontroller="0" fixedinputvelocity="-1" fixedoutputvelocity="-1" fixedoutputnote="-1" outputprogram="1" basevelocity="127" readable="0" writable="0"/>
           <fxchain numofeffects="0" enabled="0"/>
         </instrumenttrack>
-        <pattern type="1" muted="0" steps="16" name="end" pos="0" len="2688">
-          <note key="48" pos="2687" len="1" vol="0" pan="0"/>
+        <pattern type="1" muted="0" steps="16" name="end" pos="0" len="3072">
+          <note key="48" pos="3071" len="1" vol="0" pan="0"/>
         </pattern>
       </track>
     </trackcontainer>
@@ -416,13 +632,13 @@
       <fxchannel num="3" name="Shot_Bolt1" volume="1" muted="0" soloed="0">
         <fxchain numofeffects="0" enabled="0"/>
         <send channel="0" amount="1"/>
-        <send channel="1" amount="0.35"/>
+        <send channel="1" amount="0.41"/>
         <send channel="2" amount="0.45"/>
       </fxchannel>
       <fxchannel num="4" name="Shot_Bolt2" volume="1" muted="0" soloed="0">
         <fxchain numofeffects="0" enabled="0"/>
         <send channel="0" amount="1"/>
-        <send channel="1" amount="0.35"/>
+        <send channel="1" amount="0.41"/>
         <send channel="2" amount="0.45"/>
       </fxchannel>
     </fxmixer>
@@ -430,7 +646,7 @@
     <pianoroll visible="0" x="0" y="0" width="640" height="480" maximized="0" minimized="0"/>
     <automationeditor visible="0" x="0" y="0" width="640" height="400" maximized="0" minimized="0"/>
     <projectnotes visible="0" x="0" y="0" width="400" height="300" maximized="0" minimized="0"><![CDATA[Shot_Bolt: 2 variants of the same layered gunshot (crack, blast, body, mech, tail).]]></projectnotes>
-    <timeline lp0pos="0" lp1pos="2688" lpstate="0"/>
+    <timeline lp0pos="0" lp1pos="3072" lpstate="0"/>
     <controllers/>
   </song>
 </lmms-project>

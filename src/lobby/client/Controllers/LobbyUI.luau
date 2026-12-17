@@ -110,7 +110,9 @@ local function squadFolder(): Instance?
 end
 
 local function buildHeroMenu()
-	heroMenu = UIKit.frame(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(2, 8, 12), BackgroundTransparency = 0.25, Visible = false, ZIndex = 5 })
+	-- Active: the menu takes the clicks that land on it, so none fall through to the lobby buttons behind
+	-- it (QUICK DEPLOY sits under it).
+	heroMenu = UIKit.frame(gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(2, 8, 12), BackgroundTransparency = 0.25, Visible = false, ZIndex = 5, Active = true })
 	UIKit.label(heroMenu, "CHOOSE YOUR CLASS", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 34),
@@ -478,8 +480,12 @@ function LobbyUI.init()
 		end
 	end)
 
-	-- Show the hero menu once when you arrive.
-	setHeroMenu(true)
+	-- The class menu stays closed until asked for (H or CLASSES); arriving shows the safehouse and a hint.
+	task.delay(1.5, function()
+		if not heroMenu.Visible then
+			showBanner("Press H to choose your class, then QUICK DEPLOY or step onto a squad pad", UIKit.Colors.Text, 6)
+		end
+	end)
 
 	local clock = 0
 	RunService.RenderStepped:Connect(function(dt)

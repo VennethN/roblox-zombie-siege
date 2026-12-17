@@ -79,6 +79,21 @@ GUNS = {
 VARIANTS = {"Pistol": 3, "SMG": 3, "Rifle": 3, "Carbine": 3, "Shotgun": 2, "Bolt": 2, "DMR": 2, "LMG": 3}
 
 
+# Level offsets (dB) of the reworked layer stack against each gun's settings above. Measured targets for a
+# rifle shot: in the first 30 ms the 5-16 kHz band within ~12 dB of the loudest band (a sharp, wide crack);
+# after it, no single band ruling (a noisy blast and rumble rather than a sine thump); about a second of tail.
+SNAP_DB = 1.0
+CRACK_DB = 0.0
+BLAST_DB = 9.0
+RUMBLE_DB = 23.0
+BODY_DB = -5.0
+TAIL_DB = 12.0
+TAIL_STRETCH = 1.5
+MECH_DB = -4.0
+LENGTH_STRETCH = 1.25
+ROOM_EXTRA = 0.06
+
+
 def weapon_rooms() -> dict:
     return {
         # outdoor reverb: dark and fairly long
@@ -111,34 +126,43 @@ def vary(g: Gun, i: int) -> Gun:
 
 
 def gunshot_layers(g: Gun) -> list[Layer]:
-    # crack: a band of noise around 2-6 kHz, a few ms long, driven into a soft clipper
-    env, n = perc(g.crack_ms / 1000, 0.12, 0.03)
-    crack = noise("crack", g.crack_hz * 1.7, "sv_bandpass", 0.25, env, vol=200,
-                  effects=[Waveshaper(tanh_curve(g.drive)), Eq(lp=12000, hp=g.crack_hz * 0.6)]).at(0, n)
-    crack.gain(g.crack_db)
-    # blast: low-passed noise whose cutoff falls from bright to dark
-    env, n = perc(g.blast_ms / 1000, 0.2, g.blast_ms / 1000 * 4)
-    blast = noise("blast", g.blast_hz, "lowpass2x", 0.6, env,
-                  cut_env=Env(amount=0.55, decay=0.05, sustain=0.0, release=0.05),
-                  effects=[Waveshaper(tanh_curve(g.drive * 0.7))]).at(0, n)
-    blast.gain(g.blast_db)
-    # body: a falling sine thump
-    body = kick("body", g.body_start, g.body_end, g.body_ms, dist=g.body_dist, dist_end=g.body_dist * 0.2,
-                noise_amt=0.25, click=0.5, env_slope=0.3, slope=0.1).at(0, g.body_ms / 1000)
-    body.gain(g.body_db)
+    # snap: the supersonic crack's leading edge, a millisecond of saturated high-passed noise
+    env, n = perc(0.0015, 0.0, 0.004)
+    snap = noise("snap", 6500, "highpass", 0.3, env, vol=200,
+                 effects=[Waveshaper(tanh_curve(g.drive * 1.5)), Eq(lp=17000)]).at(0, n)
+    snap.gain(g.crack_db + SNAP_DB)
+    # crack: broadband noise above the crack band (up to ~16 kHz), a few ms long, driven into a soft clipper
+    env, n = perc(g.crack_ms * 0.7 / 1000, 0.14, 0.035)
+    crack = noise("crack", g.crack_hz, "highpass", 0.35, env, vol=200,
+                  effects=[Waveshaper(tanh_curve(g.drive)), Eq(lp=16500, hp=g.crack_hz * 0.7)]).at(0, n)
+    crack.gain(g.crack_db + CRACK_DB)
+    # blast: low-passed noise that starts very bright and closes down to dark
+    env, n = perc(g.blast_ms * 1.3 / 1000, 0.5, g.blast_ms / 1000 * 8)
+    blast = noise("blast", g.blast_hz, "lowpass2x", 0.5, env,
+                  cut_env=Env(amount=0.78, decay=0.07, sustain=0.0, release=0.05),
+                  effects=[Waveshaper(tanh_curve(g.drive * 0.8))]).at(0, n)
+    blast.gain(g.blast_db + BLAST_DB)
+    # rumble: the weight of the shot, low noise rather than a tone
+    env, n = perc(0.06, 0.5, g.body_ms / 1000 * 3, attack=0.002)
+    rumble = noise("rumble", 240, "lowpass2x", 0.35, env, effects=[Waveshaper(tanh_curve(2.5))]).at(0, n)
+    rumble.gain(g.blast_db + RUMBLE_DB)
+    # body: a short falling thump under the rumble, dirtier and quieter than a drum so it doesn't ring
+    body = kick("body", g.body_start, g.body_end, g.body_ms * 0.6, dist=g.body_dist * 1.5, dist_end=g.body_dist * 0.4,
+                noise_amt=0.6, click=0.6, env_slope=0.35, slope=0.12).at(0, g.body_ms * 0.6 / 1000)
+    body.gain(g.body_db + BODY_DB)
     # tail: the shot rolling off the surroundings
-    env, n = perc(0.09, 0.35, g.tail_s, attack=0.004)
-    tail = noise("tail", g.tail_hz, "lowpass", 0.5, env).at(0.002, n)
-    tail.gain(g.tail_db)
-    layers = [crack, blast, body, tail]
+    env, n = perc(0.12, 0.4, g.tail_s * TAIL_STRETCH, attack=0.004)
+    tail = noise("tail", g.tail_hz * 1.2, "lowpass", 0.5, env).at(0.002, n)
+    tail.gain(g.tail_db + TAIL_DB)
+    layers = [snap, crack, blast, rumble, body, tail]
     if g.mech_db > -60:
         # the action cycling: a metallic tick (two sines, phase-modulated at an inharmonic ratio) and a click
         env, n = perc(0.012, 0.15, 0.05)
         tick = fm_clang("mech", 7, 37, 45, env, filt="lowpass", cutoff=7000).at(g.mech_delay, n, g.mech_key)
-        tick.gain(g.mech_db)
+        tick.gain(g.mech_db + MECH_DB)
         env, n = perc(0.002, 0.1, 0.01)
         click = noise("mech click", 4200, "sv_bandpass", 1.5, env).at(g.mech_delay, n)
-        click.gain(g.mech_db - 6)
+        click.gain(g.mech_db + MECH_DB - 6)
         layers += [tick, click]
     return layers
 
@@ -168,8 +192,8 @@ def build_guns() -> list:
                       notes=f"Shot_{gun}: {count} variants of the same layered gunshot (crack, blast, body, mech, tail).")
         for i in range(count):
             g = vary(GUNS[gun], i)
-            sheet.sound(f"Shot_{gun}{i + 1}", g.length, gunshot_layers(g), peak_db=-1.5,
-                        sends={"Room": g.room, "Echo": g.echo})
+            sheet.sound(f"Shot_{gun}{i + 1}", g.length * LENGTH_STRETCH, gunshot_layers(g), peak_db=-1.5,
+                        sends={"Room": g.room + ROOM_EXTRA, "Echo": g.echo})
         out.append((sheet.project, sheet.cues))
     sheet = Sheet("weapons_shot_distant", FILE, rooms=weapon_rooms(), notes="Far-off gunfire: thump and echo, no crack.")
     for i in range(3):

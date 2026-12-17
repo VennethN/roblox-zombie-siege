@@ -97,12 +97,14 @@ python3 tools/run_luau.py --universe-id <universe> --place-id <match place> --ti
 python3 tools/run_luau.py --universe-id <universe> --place-id <match place> --timeout 300 tests/check_maps.luau
 python3 tools/run_luau.py --universe-id <universe> --place-id <match place> --timeout 300 tests/check_infected.luau
 python3 tools/run_luau.py --universe-id <universe> --place-id <match place> --timeout 120 tests/smoke_audio.luau
+python3 tools/run_luau.py --universe-id <universe> --place-id <match place> --timeout 200 tests/check_viewarms.luau
 python3 tools/run_luau.py --universe-id <universe> --place-id <lobby place> --timeout 120 tests/smoke_lobby.luau
 ```
 
 `check_maps.luau` builds each campaign and checks walkability, spawn paths, reachability and lamps;
 `check_infected.luau` covers every infected type, wave spawning, the AI's pathing and every boss attack;
-`smoke_audio.luau` checks that the uploaded audio loads and covers its regions; `smoke_lobby.luau` builds
+`smoke_audio.luau` checks that the uploaded audio loads and covers its regions; `check_viewarms.luau` builds
+the first-person arms from a real R15 character in a class kit and checks how they pose; `smoke_lobby.luau` builds
 the lobby and checks squads, launch data and the class statues.
 
 `check_core.luau` plays a whole run end to end (six acts, supply rounds, boss, evac) with stand-in
