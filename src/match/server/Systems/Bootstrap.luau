@@ -34,6 +34,7 @@ local WeaponService = require(Systems.WeaponService)
 local InfectedService = require(Systems.InfectedService)
 local BossService = require(Systems.BossService)
 local Enemies = require(Shared.Config.Enemies)
+local Campaigns = require(Shared.Config.Campaigns)
 
 local Bootstrap = {}
 
@@ -131,7 +132,28 @@ function Bootstrap.start(options: Options?): any
 	GameState.setPhase("Loading")
 	local launch = if options and options.Campaign then nil else readLaunch(options)
 	local campaign = (options and options.Campaign) or (launch and launch.Campaign) or "Random"
-	local map = MapBuilder.build(campaign)
+	-- The map. If the chosen campaign's map fails to build, say why on everyone's screen (GameState
+	-- MatchNotice) and build another campaign rather than leave the squad in the void.
+	local map
+	local built, buildError = pcall(function()
+		map = MapBuilder.build(campaign)
+	end)
+	if not built or not map then
+		local message = "Building the map failed: " .. tostring(buildError)
+		warn("[Match] " .. message)
+		GameState.set("MatchNotice", string.sub(message, 1, 300))
+		for _, other in Campaigns.Order do
+			if other ~= campaign then
+				local ok = pcall(function()
+					map = MapBuilder.build(other)
+				end)
+				if ok and map then
+					break
+				end
+			end
+		end
+		assert(map, "no campaign map could be built")
+	end
 	local ctx = {
 		Map = map,
 		Launch = launch,

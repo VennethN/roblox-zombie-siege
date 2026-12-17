@@ -831,6 +831,25 @@ function HUD.init()
 	buildWeapon()
 	buildSquad()
 	buildCenter()
+	-- When the map or another part of the match failed to start, the server says what (GameState MatchNotice).
+	local notice = UIKit.label(gui, "", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, -150),
+		Size = UDim2.fromOffset(720, 36),
+		TextSize = 13,
+		Font = F.Mono,
+		TextColor3 = C.Bad,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Bottom,
+		TextStrokeTransparency = 0.5,
+	})
+	local function showNotice()
+		local text = GameState:GetAttribute("MatchNotice")
+		notice.Text = if typeof(text) == "string" then "Match problem: " .. text else ""
+	end
+	GameState:GetAttributeChangedSignal("MatchNotice"):Connect(showNotice)
+	showNotice()
 	EffectsController.onNotify(function(text, color)
 		HUD.notify(text, color, 1.6)
 	end)

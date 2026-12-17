@@ -469,6 +469,26 @@ function LobbyUI.init()
 		ZIndex = 10,
 	})
 
+	-- When a part of the lobby's start-up failed, the server says what (ReplicatedStorage's LobbyNotice).
+	local notice = UIKit.label(gui, "", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, -48),
+		Size = UDim2.fromOffset(720, 36),
+		TextSize = 13,
+		Font = UIKit.Fonts.Mono,
+		TextColor3 = UIKit.Colors.Bad,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Bottom,
+		TextStrokeTransparency = 0.5,
+	})
+	local function showNotice()
+		local text = ReplicatedStorage:GetAttribute("LobbyNotice")
+		notice.Text = if typeof(text) == "string" then "Lobby problem: " .. text else ""
+	end
+	ReplicatedStorage:GetAttributeChangedSignal("LobbyNotice"):Connect(showNotice)
+	showNotice()
+
 	Remotes.get("Notify").OnClientEvent:Connect(function(text, color, duration)
 		if typeof(text) == "string" then
 			showBanner(text, if typeof(color) == "Color3" then color else nil, if typeof(duration) == "number" then duration else nil)
