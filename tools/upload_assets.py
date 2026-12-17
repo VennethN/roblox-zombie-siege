@@ -10,9 +10,13 @@
 
 Look at the renders in assets/previews/ before uploading; --reviewed confirms you did. Uploaded ids
 and file hashes are kept in assets/manifest.json, so a re-run only uploads files that changed (a
-changed model is uploaded as a new version of the same asset). Ids are kept per creator, so switching
-between --group-id and your user does not lose the other set. The ids end up in
-src/shared/Generated/AssetIds.luau.
+changed model is uploaded as a new version of the same asset; a changed image, animation or sound
+becomes a new asset, and the id it replaces stays in the manifest under "previous_ids"). Ids are kept
+per creator, so switching between --group-id and your user does not lose the other set. The ids end
+up in src/shared/Generated/AssetIds.luau.
+
+Part colours and materials are not uploaded: blender/scripts/export_assets.py writes them to
+src/shared/Generated/ModelStyles.luau next to the ids.
 
 The API key needs the "asset" read and write permissions. By default assets belong to the user who
 owns the key; pass --group-id to upload to a group instead. The experience that uses the assets must
@@ -161,13 +165,20 @@ def upload(kind: str, name: str, owner: dict, existing_id: int | None) -> int:
         "description": f"Zombie Siege game asset: {name} (made in Blender)",
         "creationContext": {"creator": owner},
     }
-    # Only model (FBX) content can be updated in place; everything else gets a new asset.
+    # Only model (FBX) content can be updated in place; everything else gets a new asset. If the update is
+    # refused, the model is uploaded as a new asset instead (the old id is kept in the manifest's history).
     if existing_id and kind == "Model":
         meta["assetId"] = str(existing_id)
         body, content_type = multipart({"request": json.dumps(meta)}, path.name, content, spec["content_type"])
-        operation = request("PATCH", f"{API}/assets/v1/assets/{existing_id}", body=body, headers={"Content-Type": content_type})
-        wait_for_operation(operation)
-        return existing_id
+        try:
+            operation = request("PATCH", f"{API}/assets/v1/assets/{existing_id}", body=body,
+                                headers={"Content-Type": content_type})
+            wait_for_operation(operation)
+            return existing_id
+        except ApiError as error:
+            print(f"note: updating Model {name} ({existing_id}) failed, uploading it as a new asset: {error}",
+                  file=sys.stderr)
+            del meta["assetId"]
     body, content_type = multipart({"request": json.dumps(meta)}, path.name, content, spec["content_type"])
     operation = request("POST", f"{API}/assets/v1/assets", body=body, headers={"Content-Type": content_type})
     response = wait_for_operation(operation)
@@ -228,6 +239,7 @@ def main() -> int:
     parser.add_argument("--group-id", type=int, help="upload to this group instead of the key's user")
     parser.add_argument("--only", nargs="*", help="upload only these names")
     parser.add_argument("--dry-run", action="store_true", help="list what would be uploaded")
+    parser.add_argument("--status-all", action="store_true", help="print the moderation state of every recorded asset")
     args = parser.parse_args()
 
     owner_type = "Group" if args.group_id else "User"
@@ -261,16 +273,26 @@ def main() -> int:
         return 2
 
     failures = 0
+    uploaded: list[tuple[str, str, int]] = []
     for kind, name, digest in pending:
-        existing = manifest.get(kind, {}).get(name, {}).get("id")
+        previous = records.get(kind, {}).get(name)
+        existing = previous.get("id") if previous else None
         try:
             asset_id = upload(kind, name, owner, existing)
         except (ApiError, OSError, ValueError) as error:
             failures += 1
             print(f"FAILED {kind} {name}: {error}", file=sys.stderr)
             continue
-        records.setdefault(kind, {})[name] = {"id": asset_id, "sha256": digest}
+        entry = {"id": asset_id, "sha256": digest}
+        if previous:
+            history = list(previous.get("previous_ids", []))
+            if previous.get("id") and int(previous["id"]) != asset_id:
+                history.append(int(previous["id"]))
+            if history:
+                entry["previous_ids"] = history
+        records.setdefault(kind, {})[name] = entry
         save_manifest(manifest)
+        uploaded.append((kind, name, asset_id))
         print(f"ok {kind} {name} -> {asset_id}")
         time.sleep(0.5)
 
@@ -278,10 +300,13 @@ def main() -> int:
     manifest["Active"] = owner_key
     save_manifest(manifest)
     write_asset_ids(records, owner_type, owner_id)
-    print("\nModeration status:")
-    for kind in KINDS:
-        for name, entry in sorted(records.get(kind, {}).items()):
-            print(f"  {kind:9} {name:24} {entry['id']:>14}  {moderation_state(entry['id'])}")
+    if args.status_all:
+        listing = [(kind, name, entry["id"]) for kind in KINDS for name, entry in sorted(records.get(kind, {}).items())]
+    else:
+        listing = uploaded
+    print("\nModeration status%s:" % ("" if args.status_all else " of this run's uploads (--status-all lists every asset)"))
+    for kind, name, asset_id in listing:
+        print(f"  {kind:9} {name:24} {asset_id:>14}  {moderation_state(asset_id)}")
     print(f"\nWrote {ASSET_IDS_PATH.relative_to(ROOT)}")
     return 1 if failures else 0
 

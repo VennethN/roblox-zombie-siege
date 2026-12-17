@@ -619,11 +619,14 @@ local function buildPustule(f: Fight, spot: Vector3): Model
 		end
 	end
 	local _, size = model:GetBoundingBox()
-	-- A Humanoid and a HumanoidRootPart so the core treats it like any other infected.
+	-- A Humanoid and a HumanoidRootPart so the core treats it like any other infected. The root's
+	-- pivot offset keeps the model's pivot at its foot once the root is the primary part.
+	local height = math.max(2, size.Y)
 	local root = Instance.new("Part")
 	root.Name = "HumanoidRootPart"
-	root.Size = Vector3.new(2, math.max(2, size.Y), 2)
-	root.CFrame = model:GetPivot() * CFrame.new(0, math.max(2, size.Y) / 2, 0)
+	root.Size = Vector3.new(2, height, 2)
+	root.CFrame = model:GetPivot() * CFrame.new(0, height / 2, 0)
+	root.PivotOffset = CFrame.new(0, -height / 2, 0)
 	root.Transparency = 1
 	root.Anchored = true
 	root.CanCollide = false

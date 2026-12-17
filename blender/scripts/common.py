@@ -92,7 +92,10 @@ ARM_JOINTS = [
 ]
 UPPER_JOINTS = ["UpperTorso", "Head"] + ARM_JOINTS
 FULL_JOINTS = list(PARTS)
-KEY_SETS = {"Arms": ARM_JOINTS, "Upper": UPPER_JOINTS, "Full": FULL_JOINTS}
+# "Legs": LowerTorso and the legs (docs/ASSETS.md "Legs + LowerTorso", the crouch), so the upper body keeps
+# whatever hold is playing.
+LEG_JOINTS = ["LowerTorso", "RightUpperLeg", "RightLowerLeg", "RightFoot", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot"]
+KEY_SETS = {"Arms": ARM_JOINTS, "Upper": UPPER_JOINTS, "Full": FULL_JOINTS, "Legs": LEG_JOINTS}
 
 # Blocky preview mesh boxes (Roblox coords): part -> (center, size)
 PART_BOXES = {

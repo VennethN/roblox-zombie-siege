@@ -35,9 +35,10 @@ local FULL_COUNTDOWN = 5
 local TICK = 0.25
 local LAUNCH_TIMEOUT = 30
 
-local GLOW_IDLE = Color3.fromRGB(80, 200, 255)
-local GLOW_COUNTING = Color3.fromRGB(110, 255, 140)
-local GLOW_LAUNCHING = Color3.fromRGB(255, 190, 60)
+-- Pad ring: dim lamp-white when open, warm amber while counting down, signal red when launching.
+local GLOW_IDLE = Color3.fromRGB(215, 205, 180)
+local GLOW_COUNTING = Color3.fromRGB(240, 175, 70)
+local GLOW_LAUNCHING = Color3.fromRGB(225, 90, 55)
 
 type Squad = {
 	Id: number,

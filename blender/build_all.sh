@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Rebuild every Blender-made asset for Zombie Siege, headless.
 #
-#   blender/build_all.sh            # build .blend, export, build .rbxm, render previews
+#   blender/build_all.sh            # build .blend, export, build .rbxm, render previews and UI images
 #   SKIP_RENDER=1 blender/build_all.sh
 #   FROM_BLEND=1 blender/build_all.sh   # keep blender/build/zombie_siege_assets.blend
 #                                       # (hand edits made in Blender) and only export
+#   LEGACY=1 blender/build_all.sh       # also re-render the sci-fi previews and UI images
+#                                       # (off by default: re-rendered PNGs differ by noise and would
+#                                       # be uploaded again)
 #
 # Needs: blender (4.2+), rojo (7.x). Optional: luau-lsp (parse check).
 set -euo pipefail
@@ -18,13 +21,13 @@ BLEND="$HERE/build/zombie_siege_assets.blend"
 cd "$REPO"
 
 if [[ "${FROM_BLEND:-0}" != "1" ]]; then
-  echo "== 1/6 build scene (props, rig, actions)"
+  echo "== 1/6 build scene (props, kits, rig, actions)"
   "$BLENDER" -b --factory-startup -P "$HERE/scripts/build_scene.py" 2>&1 | grep -E 'BUILD_OK|Error|Traceback|assert' || true
   [[ -f "$BLEND" ]] || { echo "build failed: $BLEND missing"; exit 1; }
 fi
 
-echo "== 2/6 export FBX, KeyframeSequence .rbxmx and AnimationData.luau"
-"$BLENDER" -b "$BLEND" -P "$HERE/scripts/export_assets.py" 2>&1 | grep -E 'EXPORT_OK|ROUND_TRIP|Error|Traceback' || true
+echo "== 2/6 export FBX, ModelStyles.luau, KeyframeSequence .rbxmx and AnimationData.luau"
+"$BLENDER" -b "$BLEND" -P "$HERE/scripts/export_assets.py" 2>&1 | grep -E 'EXPORT_OK|ROUND_TRIP|ANIMS|Error|Traceback' || true
 
 echo "== 3/6 build binary .rbxm animations with Rojo"
 TMP="$(mktemp -d)"
@@ -40,19 +43,28 @@ for f in assets/animations/*.rbxmx; do
 done
 echo "built $count .rbxm files"
 
-echo "== 4/6 parse-check AnimationData.luau"
+echo "== 4/6 parse-check AnimationData.luau and ModelStyles.luau"
 if command -v luau-lsp > /dev/null; then
-  luau-lsp analyze --platform=standard src/shared/Generated/AnimationData.luau && echo "AnimationData.luau OK"
+  for f in AnimationData ModelStyles; do
+    luau-lsp analyze --platform=standard "src/shared/Generated/$f.luau" && echo "$f.luau OK"
+  done
 else
   echo "luau-lsp not found, skipped"
 fi
 
 if [[ "${SKIP_RENDER:-0}" != "1" ]]; then
-  echo "== 5/6 render previews (Cycles, CPU)"
-  "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_previews.py" 2>&1 | grep -E 'RENDER_OK|Error|Traceback' || true
-  python3 "$HERE/scripts/compose_sheets.py"
-  echo "== 6/6 render UI portraits and icons"
-  "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_ui.py" 2>&1 | grep -E 'UI_OK|Error|Traceback' || true
-  python3 "$HERE/scripts/ui_post.py"
+  echo "== 5/6 render the grounded previews (Cycles, CPU)"
+  "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_grounded.py" 2>&1 | grep -E 'MARKERS|HAND_CHECK|RENDER_OK|Error|Traceback' || true
+  python3 "$HERE/scripts/compose_grounded.py"
+  echo "== 6/6 render the grounded UI images"
+  "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_ui_grounded.py" 2>&1 | grep -E 'UI_OK|Error|Traceback' || true
+  python3 "$HERE/scripts/ui_post.py" grounded
+  if [[ "${LEGACY:-0}" == "1" ]]; then
+    echo "== legacy: sci-fi previews and UI images"
+    "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_previews.py" 2>&1 | grep -E 'RENDER_OK|Error|Traceback' || true
+    python3 "$HERE/scripts/compose_sheets.py"
+    "$BLENDER" -b "$BLEND" -P "$HERE/scripts/render_ui.py" 2>&1 | grep -E 'UI_OK|Error|Traceback' || true
+    python3 "$HERE/scripts/ui_post.py"
+  fi
 fi
 echo "done"

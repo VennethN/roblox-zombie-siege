@@ -112,6 +112,37 @@ def collect() -> list[Job]:
     return jobs
 
 
+def contract_check(jobs: list[Job]) -> list[str]:
+    """Compares the cues with the tables in docs/AUDIO.md (names, variant counts, loops). Returns problems."""
+    import re
+
+    doc = ROOT / "docs" / "AUDIO.md"
+    if not doc.exists():
+        return ["docs/AUDIO.md not found"]
+    have = {c.name: c for j in jobs for c in j.cues}
+    problems = []
+    for line in doc.read_text().splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 2 or not cells[0].startswith("`"):
+            continue
+        names = re.findall(r"`([A-Za-z_]+)`", cells[0])
+        second = cells[1]
+        for name in names:
+            if second == "loop":
+                count, loop_ = 0, True
+            elif re.fullmatch(r"\d+( each)?", second):
+                count, loop_ = int(second.split()[0]), False
+            else:  # music and ambience tables: one cue each
+                count, loop_ = 0, None
+            wanted = [f"{name}{i + 1}" for i in range(count)] if count > 1 else [name]
+            for w in wanted:
+                if w not in have:
+                    problems.append(f"missing cue {w}")
+                elif loop_ is not None and have[w].loop != loop_:
+                    problems.append(f"{w} should {'' if loop_ else 'not '}loop")
+    return problems
+
+
 def write_projects(jobs: list[Job]) -> None:
     PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
     keep = set()
@@ -126,7 +157,7 @@ def write_projects(jobs: list[Job]) -> None:
             stale.unlink()
 
 
-def render_jobs(jobs: list[Job], workers: int) -> dict[str, np.ndarray]:
+def render_jobs(jobs: list[Job], workers: int, prune: bool = True) -> dict[str, np.ndarray]:
     renders_dir = CACHE / "renders"
     renders_dir.mkdir(parents=True, exist_ok=True)
     version = lmms_version()
@@ -148,10 +179,11 @@ def render_jobs(jobs: list[Job], workers: int) -> dict[str, np.ndarray]:
 
     with ThreadPoolExecutor(workers) as pool:
         results = dict(pool.map(one, jobs))
-    live = {p.name for p in results.values()}
-    for old in renders_dir.glob("*.wav"):
-        if old.name not in live:
-            old.unlink()
+    if prune:  # drop renders of projects that no longer exist or have changed
+        live = {p.name for p in results.values()}
+        for old in renders_dir.glob("*.wav"):
+            if old.name not in live:
+                old.unlink()
     return {name: read(path) for name, path in results.items()}
 
 
@@ -216,14 +248,13 @@ def oneshot(audio: np.ndarray, cue: Cue, mono: bool) -> np.ndarray:
     seg[:, :fade_in] *= raised(fade_in)
     fade_out = min(int(SR * 0.06), n // 4)
     seg[:, n - fade_out :] *= raised(fade_out)[::-1]
-    seg = seg - 0  # keep float64
-    target = db(cue.peak_db if cue.peak_db is not None else -1.5)
-    gain = target / np.max(np.abs(seg))
-    if cue.lufs is not None:  # stingers: loudness target, capped by the peak
+    if cue.lufs is not None:  # stingers: the loudness target, with the same peak limiter as the loops
         meter = pyloudnorm.Meter(SR)
-        loud = meter.integrated_loudness(seg.T) if n > SR * 0.4 else -70
-        gain = min(gain, db(cue.lufs - loud)) if loud > -70 else gain
-    return seg * gain
+        for _ in range(6):
+            seg = seg * db(cue.lufs - meter.integrated_loudness(seg.T))
+            seg = limiter(seg, -1.5)
+        return seg
+    return seg * (db(cue.peak_db if cue.peak_db is not None else -1.5) / np.max(np.abs(seg)))
 
 
 def best_length(audio: np.ndarray, start: int, length: int, search: float = 0.02, window: float = 0.03) -> int:
@@ -244,8 +275,8 @@ def best_length(audio: np.ndarray, start: int, length: int, search: float = 0.02
 def loop(audio: np.ndarray, cue: Cue, mono: bool) -> np.ndarray:
     length = int(round(cue.length * SR))
     start = int(round((cue.start + cue.length * (cue.cycles - 1)) * SR))
-    if not cue.bpm:  # musical loops keep their exact bar length
-        length = best_length(audio, start, length)
+    if not cue.bpm:  # musical loops keep their exact bar length; rhythmic ones move by 2 ms at most
+        length = best_length(audio, start, length, search=0.002 if cue.period else 0.012)
     region = audio[:, start : start + length].copy()
     if region.shape[1] < length:
         raise SystemExit(f"{cue.name}: render too short for its loop")
@@ -265,7 +296,7 @@ def loop(audio: np.ndarray, cue: Cue, mono: bool) -> np.ndarray:
     region = circular_highpass(region)
     if cue.lufs is not None:
         meter = pyloudnorm.Meter(SR)
-        for _ in range(3):
+        for _ in range(6):  # the limiter takes a little loudness away; a few passes settle on the target
             loudness = meter.integrated_loudness(np.concatenate([region, region], axis=1).T)
             region = region * db(cue.lufs - loudness)
             region = limiter(region, -1.5, periodic=True)
@@ -329,6 +360,9 @@ def decode(path: Path) -> np.ndarray:
     return data.T
 
 
+np.seterr(divide="ignore")  # silent stretches in spectrograms
+
+
 def seam_report(audio: np.ndarray, start: float, end: float, period: float | None) -> dict:
     """How cleanly a loop joins after encoding (same method as the old build): plays the region's end
     into its start and compares the energy above 6 kHz in the 4 ms across the join with the same point
@@ -369,22 +403,25 @@ def seam_report(audio: np.ndarray, start: float, end: float, period: float | Non
     }
 
 
+def loudness_curve(x: np.ndarray, window: float = 0.4, hop: float = 0.1) -> tuple[np.ndarray, np.ndarray]:
+    """Momentary loudness (K-weighted, LUFS) of `window`-second blocks every `hop` seconds: (times, levels)."""
+    meter = pyloudnorm.Meter(SR)
+    weighted = x.copy()
+    for stage in meter._filters.values():  # the K-weighting filters pyloudnorm itself uses, per channel
+        weighted = np.stack([stage.apply_filter(channel) for channel in weighted])
+    power = np.sum(weighted**2, axis=0)
+    w, h = int(SR * window), int(SR * hop)
+    if len(power) < w:
+        power = np.pad(power, (0, w - len(power)))
+    csum = np.concatenate([[0.0], np.cumsum(power)])
+    starts = np.arange(0, len(power) - w + 1, h)
+    mean = (csum[starts + w] - csum[starts]) / w
+    return (starts + w / 2) / SR, -0.691 + 10 * np.log10(np.maximum(mean, 1e-12))
+
+
 def momentary_max(x: np.ndarray) -> float:
-    """Loudest 400 ms window (LUFS-like, K-weighted) of a region."""
-    meter = pyloudnorm.Meter(SR, block_size=0.4)
-    if x.shape[1] < int(SR * 0.4):
-        x = np.pad(x, ((0, 0), (0, int(SR * 0.4) - x.shape[1])))
-    hop = int(SR * 0.1)
-    best = -120.0
-    for i in range(0, max(1, x.shape[1] - int(SR * 0.4)) + 1, hop):
-        seg = x[:, i : i + int(SR * 0.4)]
-        if seg.shape[1] < int(SR * 0.4):
-            break
-        try:
-            best = max(best, meter.integrated_loudness(seg.T))
-        except ValueError:
-            pass
-    return round(best, 1)
+    """Loudest 400 ms window (momentary loudness, LUFS) of a region."""
+    return round(float(np.max(loudness_curve(x)[1])), 1)
 
 
 def attack_ms(x: np.ndarray) -> float:
@@ -449,6 +486,16 @@ def check_file(name: str, path: Path, cues: list[Cue], regions: dict) -> dict:
 # Previews
 
 
+def _save(fig, path: Path, **kw) -> None:
+    """Saves a figure as a palette PNG (a quarter of the size of a full-colour one, the same to the eye)."""
+    from PIL import Image
+
+    PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, **kw)
+    image = Image.open(path).convert("RGB").quantize(colors=128, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    image.save(path, optimize=True)
+
+
 def _style(ax):
     ax.set_facecolor("#111418")
     ax.tick_params(colors="#9aa4b2", labelsize=7)
@@ -487,8 +534,7 @@ def preview_file(name: str, path: Path, regions: dict) -> None:
         ax1.text((start + end) / 2, 0.92 - 0.3 * (i % 3), cue, color=colour, fontsize=5.5, ha="center",
                  rotation=0 if len(regions) < 15 else 90, va="top")
     fig.tight_layout()
-    PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(PREVIEW_DIR / f"audio_{name.lower()}.png", dpi=100, facecolor=fig.get_facecolor())
+    _save(fig, PREVIEW_DIR / f"audio_{name.lower()}.png", dpi=100, facecolor=fig.get_facecolor())
     plt.close(fig)
 
 
@@ -525,8 +571,52 @@ def preview_cues(name: str, path: Path, regions: dict, columns: int = 6) -> None
         ax2.set_ylim(0, 14000)
         ax2.set_yticks([0, 2000, 5000, 10000])
         ax2.set_yticklabels(["0", "2k", "5k", "10k"])
-    PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(PREVIEW_DIR / f"audio_{name.lower()}_cues.png", dpi=80, facecolor=fig.get_facecolor(), bbox_inches="tight")
+    _save(fig, PREVIEW_DIR / f"audio_{name.lower()}_cues.png", dpi=80, facecolor=fig.get_facecolor(), bbox_inches="tight")
+    plt.close(fig)
+
+
+def preview_rows(name: str, path: Path, regions: dict, cues: list[Cue]) -> None:
+    """Music and ambience: one wide row per cue with a log-frequency spectrogram, the short-term
+    loudness (400 ms, LUFS-like) and, for music, a line every 4 bars."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    audio = decode(path)
+    by_name = {c.name: c for c in cues}
+    items = list(regions.items())
+    fig, axes = plt.subplots(len(items), 1, figsize=(18, 2.6 * len(items)), squeeze=False)
+    fig.patch.set_facecolor("#111418")
+    for ax, (cue_name, (start, end)) in zip(axes[:, 0], items):
+        _style(ax)
+        seg = audio[:, int(round(start * SR)) : int(round(end * SR))]
+        mono = seg.mean(axis=0)
+        f, t, spec = signal.spectrogram(mono, SR, nperseg=4096, noverlap=3072)
+        keep = (f >= 30) & (f <= 12000)
+        level = 10 * np.log10(spec[keep] + 1e-14)
+        top = float(np.percentile(level, 99.5))
+        ax.pcolormesh(t, f[keep], level, cmap="magma", vmin=top - 75, vmax=top, shading="auto")
+        ax.set_yscale("log")
+        ax.set_ylim(30, 12000)
+        ax.set_yticks([50, 100, 200, 500, 1000, 2000, 5000, 10000])
+        ax.set_yticklabels(["50", "100", "200", "500", "1k", "2k", "5k", "10k"])
+        cue = by_name[cue_name]
+        times, levels = loudness_curve(seg)
+        twin = ax.twinx()
+        twin.plot(times, np.maximum(levels, -60), color="#4fd1c5", linewidth=1.0)
+        twin.set_ylim(-60, -5)
+        twin.tick_params(colors="#4fd1c5", labelsize=7)
+        title = f"{cue_name}: {end - start:.2f} s"
+        if cue.bpm:
+            bar = 4 * 60 / cue.bpm
+            for k in range(0, int((end - start) / bar) + 1, 4):
+                ax.axvline(k * bar, color="#7fdbff", alpha=0.35, linewidth=0.8)
+                ax.text(k * bar + 0.1, 35, str(k + 1), color="#7fdbff", fontsize=7)
+            title += f", {cue.bpm:g} BPM, {(end - start) / bar:.2f} bars"
+        ax.set_title(title + " (cyan: short-term loudness, right axis)", color="white", fontsize=9, loc="left")
+    fig.tight_layout()
+    _save(fig, PREVIEW_DIR / f"audio_{name.lower()}_cues.png", dpi=72, facecolor=fig.get_facecolor())
     plt.close(fig)
 
 
@@ -545,6 +635,9 @@ def main() -> int:
             raise SystemExit(f"{tool} is required")
     started = time.time()
     jobs = collect()
+    problems = contract_check(jobs)
+    for problem in problems:
+        print(f"contract: {problem}")
     write_projects(jobs)
     print(f"wrote {len(jobs)} LMMS projects to {PROJECTS_DIR.relative_to(ROOT)}")
     if args.projects:
@@ -553,7 +646,7 @@ def main() -> int:
     if args.only:
         jobs = [j for j in jobs if any(c.file in args.only for c in j.cues)]
     print("rendering…", flush=True)
-    renders = render_jobs(jobs, args.workers)
+    renders = render_jobs(jobs, args.workers, prune=not args.only)
 
     print("cutting and normalising…", flush=True)
     sounds: dict[str, np.ndarray] = {}
@@ -593,7 +686,10 @@ def main() -> int:
         regions_all[name] = regions
         report["files"][name] = check_file(name, path, cues, regions)
         preview_file(name, path, regions)
-        preview_cues(name, path, regions, columns=3 if name.startswith("Music") or name == "Ambience" else 8)
+        if name.startswith("Music") or name == "Ambience":
+            preview_rows(name, path, regions, cues)
+        else:
+            preview_cues(name, path, regions, columns=8)
         item = report["files"][name]
         print(f"{name}.ogg: {item['size_kb']} KB, {item['seconds']} s, {len(cues)} cues, peak {item['peak_dbfs']} dBFS, "
               f"clipped {item['clipped_samples']}, dc {item['dc_offset']}")

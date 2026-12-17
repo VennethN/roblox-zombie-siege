@@ -189,3 +189,45 @@ weak points. No blood or open wounds.
 Tier 1 (the game needs these first): all weapons, melee and throwables; the six kits; the class gadgets
 and run props; the animations; item, ability and portrait icons. Tier 2: the infected accessories,
 codex portraits and `EvacBoat`.
+
+## Notes from building them
+
+Built by `blender/scripts/props_grounded.py` (weapons, melee, throwables), `kits_grounded.py`,
+`gadgets_grounded.py` and `anim_grounded.py`; review sheets are `assets/previews/sheet_grounded_*.png`,
+`sheet_kits.png` and `ui_sheet_grounded.png`.
+
+- **`PistolGrip`, not `Grip`.** The pistol-grip part of Vesper, R7, C5, D10 and Anvil is named `PistolGrip`:
+  `Grip` is the marker at the hand, and two objects can't share the name (Blender renamed one `Grip.001`, and
+  the game's marker search would be ambiguous).
+- **Extra parts** (they only need a colour from ModelStyles): `Pad` (rubber recoil pad) on Warden12 and L308,
+  `Belt` (the rounds from the ammo box into the feed tray) on Anvil, `Glow` (the red dot, at the reticle) and
+  `Lens` on C5, `Supplies` (dressings in the open case) on TraumaStation, `Crate` (the box under the radio) on
+  RadioSet. Kits use `<BodyPart>_<Anything>` extras as specified.
+- The P9's `Sights` sit on the slide: move them with `Slide`. Moving parts (`Slide`, `Magazine`, `Bolt`,
+  `Pump`, `Cover`) have their origin at their own centre; every other part's origin is the model origin.
+- **Sight lines** (measured): the line from `Sight` along +Y passes through the front post tip, bead or
+  reticle of every gun with 0.000 error. C5 and D10 have their optic axis at u 0.72, where `Commando_ADS`
+  puts the eye; the others sit lower (R7 0.53 with an AK-style rear notch far forward at f 0.83, Vesper 0.625,
+  Warden12 0.395 bead over a low vent rib, L308 0.47 low hunting scope, Anvil 0.64), so in third-person ADS
+  those guns ride up to 0.33 studs below the eye.
+- **Support**: every long gun's `Support` is within 0.1 of (0, 1.15, 0.08); in `Commando_Hold`/`Commando_ADS`
+  the left hand is 0.02-0.10 studs from it. The P9's `Support` (-0.13, -0.02, -0.06) is the palm point for a
+  real-sized hand; `Pistol_Hold` puts the blocky 1-stud left hand block 0.36 from it, beside and under the
+  right hand (fingers forward and down, palm against it), because two 1-stud blocks can't share a palm point.
+  The fire axe's `Support` (1.2 up the handle) is not where `Vanguard_Swing3` puts the left hand (both hands
+  close together on the grip, as for the buster sword): 1.18 away at the impact key.
+- Throwables: Frag, Flashbang and Molotov stand upright (+Z); PipeBomb lies along +Y with the fuse forward;
+  the Flare lies along +Y with the burning tip (`Glow`) forward.
+- Kit heads: `Head` is a 1.3-stud wrap (0.1 bevel) so the corners of a 1.2 head never poke through; helmets
+  and caps are rounded boxes (superellipsoids) rather than domes, for the same reason.
+- AmmoCrate is about 1.7 tall with its lid propped at 30° (the contract says 1.6); RadioSet's antenna is a
+  short stub, 1.4 tall overall.
+- **Animations**: `Crouch_Idle`/`Crouch_Walk` key "Legs" (LowerTorso and the six leg joints). The crouch
+  lowers LowerTorso 1.1 and moves it 0.3 back so both soles stay flat under the body (blocky shins otherwise go
+  through the floor). `Crouch_Walk` covers about 1.7 studs per cycle at speed 1 (scale the track speed with
+  the walk speed). `Slide` drops LowerTorso 1.57; its tucked leg lies on the ground under the leading one.
+  `Boss_Spew`'s impact is 0.5 (the spew runs 0.5-1.2). `Infected_Scream`'s release time is stored as its
+  impact (0.45). Every Full and Legs key keeps the feet on the ground and nothing below it
+  (`blender/tools/check_grounded_anims.py`).
+- UI: `Portrait_Medic` and `Portrait_Vanguard` now hold the grounded class portraits; the sci-fi images stay
+  uploaded, their ids kept in `assets/manifest.json` under `previous_ids`.

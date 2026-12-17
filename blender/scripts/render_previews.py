@@ -217,7 +217,7 @@ def screen_x(cam, point):
 
 def render_animations(cam, layout, kinds_filter=None):
     actions = sorted((a for a in bpy.data.actions if a.get(ANIM_TAG)), key=lambda a: a.name)
-    kinds = sorted({a["preview"] for a in actions})
+    kinds = sorted({a["preview"] for a in actions if a["preview"] in LOADOUT})   # grounded kinds: render_grounded.py
     if kinds_filter:
         kinds = [k for k in kinds if k in kinds_filter]
     span = (N_FRAMES - 1) * SPACING

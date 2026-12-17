@@ -48,6 +48,7 @@ class Gun:
     echo: float = 0.0  # send to the echo
     mech_db: float = -14.0  # level of the action tick (-99 = none)
     mech_key: int = 96
+    mech_delay: float = 0.007  # seconds after the shot that the action ticks
     drive: float = 4.0
 
 
@@ -89,21 +90,23 @@ def weapon_rooms() -> dict:
 
 
 def vary(g: Gun, i: int) -> Gun:
-    """Variant i (0-based): small, different offsets in each layer."""
+    """Variant i (0-based): each layer moves its own way (crack band +-20 %, body sweep +-12 %, decays
+    +-15-25 %, tail +-18 %, the action a few semitones), so takes differ but stay one gun."""
     s = [0.0, 1.0, -1.0, 0.5][i]
-    t = [0.0, -0.6, 0.8, 0.3][i]
+    t = [0.0, -0.7, 0.8, 0.35][i]
     return replace(
         g,
-        crack_hz=g.crack_hz * (1 + 0.12 * s),
-        crack_ms=g.crack_ms * (1 + 0.15 * t),
-        blast_hz=g.blast_hz * (1 - 0.10 * t),
-        blast_ms=g.blast_ms * (1 + 0.12 * s),
-        body_start=g.body_start * (1 - 0.07 * s),
-        body_end=g.body_end * (1 + 0.06 * t),
-        body_ms=g.body_ms * (1 + 0.1 * t),
-        tail_hz=g.tail_hz * (1 + 0.12 * t),
-        tail_s=g.tail_s * (1 + 0.08 * s),
-        mech_key=g.mech_key + [0, 2, -2, 1][i],
+        crack_hz=g.crack_hz * (1 + 0.2 * s),
+        crack_ms=g.crack_ms * (1 + 0.25 * t),
+        blast_hz=g.blast_hz * (1 - 0.15 * t),
+        blast_ms=g.blast_ms * (1 + 0.2 * s),
+        body_start=g.body_start * (1 - 0.12 * s),
+        body_end=g.body_end * (1 + 0.1 * t),
+        body_ms=g.body_ms * (1 + 0.15 * t),
+        tail_hz=g.tail_hz * (1 + 0.18 * t),
+        tail_s=g.tail_s * (1 + 0.12 * s),
+        mech_key=g.mech_key + [0, 3, -3, 2][i],
+        mech_delay=g.mech_delay + [0.0, 0.003, -0.002, 0.0015][i],
     )
 
 
@@ -131,10 +134,10 @@ def gunshot_layers(g: Gun) -> list[Layer]:
     if g.mech_db > -60:
         # the action cycling: a metallic tick (two sines, phase-modulated at an inharmonic ratio) and a click
         env, n = perc(0.012, 0.15, 0.05)
-        tick = fm_clang("mech", 7, 37, 45, env, filt="lowpass", cutoff=7000).at(0.007, n, g.mech_key)
+        tick = fm_clang("mech", 7, 37, 45, env, filt="lowpass", cutoff=7000).at(g.mech_delay, n, g.mech_key)
         tick.gain(g.mech_db)
         env, n = perc(0.002, 0.1, 0.01)
-        click = noise("mech click", 4200, "sv_bandpass", 1.5, env).at(0.007, n)
+        click = noise("mech click", 4200, "sv_bandpass", 1.5, env).at(g.mech_delay, n)
         click.gain(g.mech_db - 6)
         layers += [tick, click]
     return layers

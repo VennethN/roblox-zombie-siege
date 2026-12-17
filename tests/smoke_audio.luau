@@ -7,9 +7,11 @@ local Shared = ReplicatedStorage:FindFirstChild("Shared")
 local AssetIds = Shared and require(Shared.Generated.AssetIds) :: any
 local AudioRegions = Shared and Shared.Generated:FindFirstChild("AudioRegions") and require(Shared.Generated.AudioRegions) :: any
 
--- The live place may predate this test; fall back to the ids it was written against.
-local ids = AssetIds and AssetIds.Audio or { Ambience_Night = 91888285222693, Music = 140394380221535, SFX = 132064304904323 }
-local lastRegionEnd = { Ambience_Night = 60.3, Music = 150.86, SFX = 67.09 }
+local ids = AssetIds and AssetIds.Audio or {}
+local lastRegionEnd: { [string]: number } = {}
+if next(ids) == nil then
+	error("this place has no uploaded audio ids (AssetIds.Audio is empty)")
+end
 if AudioRegions then
 	for file, info in AudioRegions do
 		local latest = 0
@@ -21,6 +23,11 @@ if AudioRegions then
 end
 
 local failures = {}
+for file in lastRegionEnd do
+	if not ids[file] then
+		table.insert(failures, file .. " has regions but no uploaded id")
+	end
+end
 for file, id in ids do
 	local sound = Instance.new("Sound")
 	sound.SoundId = "rbxassetid://" .. tostring(id)

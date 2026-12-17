@@ -150,7 +150,7 @@ local function material(x: number, z: number, h: number, slope: number): Enum.Ma
 	if road < 3 then
 		return M.Pavement
 	end
-	return if math.noise(x / 26, z / 26, 2.2) > 0.25 then M.Ground else M.Pavement
+	return if math.noise(x / 26, z / 26, 2.2) > 0.42 then M.Ground else M.Pavement
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -705,6 +705,27 @@ local function ferryTerminal(parent: Instance, rng: Random)
 	for _, z in { 290, 330 } do
 		Kit.streetLamp(pier, Vector3.new(443, 0, z), Vector3.new(436, 0, z), nil, { Height = 12, Off = z == 290 })
 	end
+	-- Bollards along the head, crates and a life-ring post in the corners, a harbour office hut.
+	for _, spec in { { 412, 360 }, { 412, 390 }, { 464, 356 }, { 464, 394 }, { 425, 398 }, { 451, 398 } } do
+		Kit.cylinder(pier, Vector3.new(spec[1], 0.8, spec[2]), 1.4, 1.6, { Name = "Bollard", Color = rgb(36, 38, 42), Material = M.Metal })
+	end
+	Kit.crates(pier, Vector3.new(458, 0, 394), Random.new(31), 3)
+	Kit.crates(pier, Vector3.new(416, 0, 394), Random.new(32), 2, rgb(70, 110, 140))
+	local ring = Kit.model("LifeRing", pier)
+	part(ring, { Name = "Post", Size = Vector3.new(0.4, 4, 0.4), CFrame = CFrame.new(411.5, 2, 374), Color = COLORS.White, Material = M.Wood })
+	deco(ring, { Name = "Ring", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 2.4, 2.4), CFrame = CFrame.new(411.9, 2.6, 374) * CFrame.Angles(0, 0, 0), Color = rgb(196, 80, 40), Material = M.Plastic })
+	Kit.building(pier, CFrame.lookAt(Vector3.new(459, 0, 359), Vector3.new(438, 0, 375)), Vector2.new(7, 6), {
+		Name = "HarbourHut",
+		Color = rgb(180, 180, 172),
+		Material = M.WoodPlanks,
+		Roof = "Shed",
+		RoofColor = rgb(70, 70, 70),
+		Floors = 1,
+		FloorHeight = 8,
+		Faces = { "Front" },
+		LitChance = 1,
+		Rng = Random.new(33),
+	})
 	-- Painted landing box.
 	for _, spec in { { 0, -15, 30, 1 }, { 0, 15, 30, 1 }, { -15, 0, 1, 30 }, { 15, 0, 1, 30 } } do
 		deco(pier, { Name = "Marking", Size = Vector3.new(spec[3], 0.06, spec[4]), CFrame = CFrame.new(LANDING_ZONE + Vector3.new(spec[1], 0.03, spec[2])), Color = COLORS.Paint, Material = M.SmoothPlastic })
@@ -754,6 +775,13 @@ local function dressSites(parent: Instance, rng: Random)
 	Kit.truck(folder, CFrame.new(ca + Vector3.new(-6, 0, -30)) * CFrame.Angles(0, math.rad(95), 0), rgb(150, 150, 146))
 	Kit.drums(folder, ca + Vector3.new(42, 0, -34), rng, 4)
 	Kit.sandbags(folder, CFrame.new(ca + Vector3.new(16, 0, 44)) * CFrame.Angles(0, math.rad(5), 0), 10)
+	Kit.forklift(folder, CFrame.new(ca + Vector3.new(-24, 0, -6)) * CFrame.Angles(0, math.rad(200), 0), true)
+	stack(folder, ca + Vector3.new(24, 0, -30), math.rad(80), 17.5, 1, rng)
+	for i, offset in { V(8, 26), V(-40, -36), V(40, 18) } do
+		local cf = CFrame.new(ca + offset) * CFrame.Angles(0, math.rad(i * 31), 0)
+		Kit.pallet(folder, cf, "Boxes")
+		Kit.pallet(folder, cf * CFrame.new(0, 4.1, 0) * CFrame.Angles(0, 0.2, 0), "Boxes")
+	end
 	Kit.lightTower(folder, ca + Vector3.new(44, 0, 44), ca, "Cannery", COLORS.Cold)
 	Kit.streetLamp(folder, ca + Vector3.new(50, 0, -10), ca, "Cannery")
 	-- Market: fish boxes and ice crates round the hall, a refrigerated truck.
@@ -910,7 +938,11 @@ function LowTide.build(): Kit.Map
 	Kit.boundary(edges, Vector3.new(BOUNDS.Min.X, 0, BOUNDS.Min.Z), Vector3.new(BOUNDS.Min.X, 0, 130), 140)
 	Kit.boundary(edges, Vector3.new(BOUNDS.Max.X, 0, BOUNDS.Min.Z), Vector3.new(BOUNDS.Max.X, 0, 266), 140)
 
-	Kit.waitForTerrain(V(0, 0))
+	local probes = { INSERTION, LANDING_ZONE }
+	for _, site in SITES do
+		table.insert(probes, V(site.X, site.Z))
+	end
+	Kit.waitForTerrain(probes)
 
 	customsHouse(town, rng)
 	cannery(port, rng)
@@ -933,7 +965,7 @@ function LowTide.build(): Kit.Map
 			Floors = if isOld then { 2, 3 } else { 2, 4 },
 			LitChance = 0.07,
 			LaneEvery = 3 + index % 3,
-			Faces = { "Front", "Back" },
+			Faces = { "Front" },
 		})
 	end
 	Kit.fillLots(town, Vector2.new(-540, -470), Vector2.new(540, 120), rng, {
@@ -1046,9 +1078,9 @@ function LowTide.build(): Kit.Map
 		{ "LT03", "Cannery", Vector3.new(-402, 0, -8), 0.1, "Table" },
 		{ "LT04", "Cannery", Vector3.new(-350, 0, 104), 2.0, "Crate" },
 		{ "LT05", "Market", Vector3.new(-148, 0, 164), 0.0, "Table" },
-		{ "LT06", "Market", Vector3.new(-118, 0, 196), 1.0, "Crate" },
+		{ "LT06", "Cranes", Vector3.new(26, 0, 94), 1.0, "Crate" },
 		{ "LT07", "Cranes", Vector3.new(80, 0, 138), 0.6, "Table" },
-		{ "LT08", "Cranes", Vector3.new(20, 0, 62), 2.4, "Drum" },
+		{ "LT08", "Sluice", Vector3.new(266, 0, 72), 2.4, "Drum" },
 		{ "LT09", "Sluice", Vector3.new(236, 0, -16), 0.2, "Table" },
 		{ "LT10", "Ferry", Vector3.new(396, 0, 140), 1.4, "Table" },
 	}

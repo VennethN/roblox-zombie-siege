@@ -95,6 +95,20 @@ function ScripService.init(context: any)
 	ctx.Infected.Killed.Event:Connect(function(_model, kind, killer, assisters)
 		local enemy = ctx.Enemies and ctx.Enemies[kind]
 		local value = if enemy and enemy.Scrip then enemy.Scrip else 15
+		if enemy and enemy.Boss then
+			-- The boss pays its bounty to everyone in the squad, bots included.
+			local everyone: { any } = {}
+			for _, player in ctx.Squad.players() do
+				table.insert(everyone, player)
+			end
+			for _, bot in ctx.Squad.bots() do
+				table.insert(everyone, bot)
+			end
+			for _, owner in everyone do
+				ScripService.add(owner, value * PlayerStats.get(owner, "ScripGain"), "Boss bounty")
+			end
+			return
+		end
 		if killer then
 			ScripService.add(killer, value * PlayerStats.get(killer, "ScripGain"), nil)
 		end

@@ -333,7 +333,7 @@ def infected_sounds() -> list:
                   notes="Howler, Bloater, Spitter, Binder, Ripper, Brute and Stalker sounds.")
     for i in range(2):
         rng = random.Random(150 + i)
-        key, length = [80, 83][i], [1.8, 1.6][i]
+        key, length = [80, 83][i], [1.7, 1.55][i]
         pts = [(0, -5), (0.25, 0)]
         t = 0.25
         while t < length:  # a wide, uneven vibrato
@@ -347,7 +347,7 @@ def infected_sounds() -> list:
                       rough=0.2, rough_hz=48, breath=70, drive=10, effects=[Eq(peaks=[(3200, 5, 1.2)], hp=400)])
             v.at(0, length, key, 100, bend=[(tt, vv + detune) for tt, vv in contour(pts, rng, 0.3, step=0.04)])
             layers.append(v.gain(-8 - 6 * j))
-        sheet.sound(f"Howler_Scream{i + 1}", length + 0.9, layers, peak_db=-3.0, sends={"Room": 0.15, "Hall": 0.25})
+        sheet.sound(f"Howler_Scream{i + 1}", 2.0, layers, peak_db=-3.0, sends={"Room": 0.15, "Hall": 0.25})
     for i in range(2):
         rng = random.Random(160 + i)
         v = voice("gurgle", 0.2, 0.3, 12000, Env(amount=-0.4, attack=0.4, decay=0.8, sustain=0.4), rough=0.85,
@@ -414,11 +414,11 @@ def infected_sounds() -> list:
     hum = tone("hum", [Osc("saw", 100), Osc("square", 60, coarse=-12), Osc("noise", 15)],
                vol_env(1.5, 0.5, 1.0, 0.2, lfo_amount=0.25, lfo_hz=7, lfo_shape="sine"), filt="lowpass2x", cutoff=200, res=1.2,
                cut_env=Env(amount=0.6, attack=3.4, sustain=1.0, release=0.2), effects=[grit(3)])
-    hum.at(0, 3.5, 36, 100, bend=[(0.0, 0.0), (3.5, 12.0)])
+    hum.at(0, 3.3, 36, 100, bend=[(0.0, 0.0), (3.3, 12.0)])
     breath = noise("breath", 900, "sv_bandpass", 0.8, vol_env(2.5, 0.5, 1.0, 0.15), vol=200,
                    cut_env=Env(amount=0.3, attack=3.4, sustain=1.0))
-    breath.at(0, 3.5, vel=80)
-    sheet.sound("Brute_Windup", 3.8, [hum.gain(-6), breath.gain(6)], peak_db=-6.0, sends={"Room": 0.1})
+    breath.at(0, 3.3, vel=80)
+    sheet.sound("Brute_Windup", 3.55, [hum.gain(-6), breath.gain(6)], peak_db=-6.0, sends={"Room": 0.1})
     rng = random.Random(195)
     slam = kick("slam", 75, 28, 650, dist=40, dist_end=10, noise_amt=0.5, click=0.7, env_slope=0.45)
     crash = noise("crash", 1200, "lowpass2x", 0.7, perc(0.08, 0.3, 0.4)[0], vol=200, effects=[grit(4)])
@@ -482,9 +482,9 @@ def infected_sounds() -> list:
     gush = noise("gush", 1300, "lowpass2x", 0.6, vol_env(0.08, 0.5, 0.7, 0.3, lfo_amount=0.3, lfo_hz=9, lfo_shape="random"),
                  vol=200, effects=[grit(3)])
     throat = voice("throat", 0.05, 0.3, 11000, Env(amount=0.3, decay=1.2, sustain=0.3), rough=0.85, rough_hz=12, breath=70, drive=6)
-    splash = grains(crackle("splash", 1500, 0.006), rng, 0.3, 1.6, 50, vel=(20, 80))
-    gush.at(0, 1.4, vel=100); throat.at(0, 1.4, 38, 100, bend=contour([(0, 0), (1.4, -3)], rng, 0.6))
-    sheet.sound("Boss_Spew", 2.0, [gush.gain(16), throat.gain(-12), splash.gain(-8)], peak_db=-4.0, sends={"Room": 0.15})
+    splash = grains(crackle("splash", 1500, 0.006), rng, 0.3, 1.35, 50, vel=(20, 80))
+    gush.at(0, 1.25, vel=100); throat.at(0, 1.25, 38, 100, bend=contour([(0, 0), (1.25, -3)], rng, 0.6))
+    sheet.sound("Boss_Spew", 1.55, [gush.gain(16), throat.gain(-12), splash.gain(-8)], peak_db=-4.0, sends={"Room": 0.15})
     rng = random.Random(204)
     stomp = kick("stomp", 70, 28, 500, dist=35, noise_amt=0.45, click=0.6, env_slope=0.45)
     crash = noise("crash", 900, "lowpass2x", 0.7, perc(0.06, 0.25, 0.3)[0], vol=200, effects=[grit(3)])
@@ -560,15 +560,15 @@ def infected_loops() -> list:
     hum = tone("hum", [Osc("saw", 100), Osc("sine", 70, coarse=-12)], vol_env(0.01, 0.1, 1.0, 0.01, lfo_amount=0.35, lfo_hz=9,
                lfo_shape="random"), filt="lowpass2x", cutoff=420, res=1.5, cut_env=Env(amount=0.0, lfo_amount=0.2, lfo_hz=3,
                lfo_shape="random"))
-    hum.at(0, 3.0, 33, 100)
+    hum.at(0, 3.0, 33, 100, bend=[(0, -0.1046)])  # 54.67 Hz: 164 cycles (and 82 of the sub) in the loop
     wet = bloops("bubbles", rng, 0.0, 2.9, 14, keys=(48, 62), vel=(20, 60))
     lp.bed(hum.gain(-6)); lp.layer(wet.gain(-10))
     out.append((lp.project, [lp.cue(peak_db=-12.0, cycles=2, note="leech drain")]))
     lp = LoopProject("world_stalker_loop", FILE, "Stalker_Loop", seconds=6.0, notes="Stalker_Loop: a low cluster drone and slow breathing.")
     drone = tone("drone", [Osc("saw", 100), Osc("saw", 100, fine_l=-9, fine_r=9)], swell(0.01, 0.01), filt="lowpass2x",
                  cutoff=260, res=1.0, cut_env=Env(amount=0.0, lfo_amount=0.08, lfo_hz=0.333, lfo_shape="sine"))
-    for key in (31, 32, 38):
-        drone.at(0, 6.0, key, 80)
+    for key, lock in ((31, 0.0), (32, 0.029), (38, -0.0196)):  # 294, 312 and 440 cycles in 6 s
+        drone.at(0, 6.0, key, 80, bend=[(0, lock)])
     inhale = noise("inhale", 10500, "formant", 1.2, vol_env(1.2, 0.8, 0.0, 0.3), vol=200,
                    cut_env=Env(amount=-0.3, attack=1.5, sustain=1.0))
     exhale = noise("exhale", 11500, "formant", 1.2, vol_env(0.3, 1.8, 0.0, 0.4), vol=200)
@@ -754,7 +754,7 @@ def world_loops() -> list:
     lp = LoopProject("world_beacon_charge_loop", FILE, "Beacon_Charge", seconds=2.4,
                      notes="Beacon_Charge: an electric hum with crackle while the beacon charges.")
     hum = hum_layer("hum", cutoff=1200, buzz=45)
-    hum.at(0, 2.4, 31, 100)
+    hum.at(0, 2.4, 31, 100, bend=[(0, 0.349)])  # 50 Hz: 120 whole cycles in the loop
     zap = noise("arc", 3500, "sv_bandpass", 0.8, vol_env(0.01, 0.1, 1.0, 0.01, lfo_amount=0.6, lfo_hz=13, lfo_shape="random"), vol=200)
     zap.at(0, 2.4, vel=70)
     rng = random.Random(500)
@@ -798,7 +798,7 @@ def world_loops() -> list:
     for b in range(24):
         chug.at(b / 12, 0.03, vel=105 if b % 4 == 0 else 85)
     drone = tone("block", [Osc("saw", 100), Osc("square", 50, coarse=-12)], swell(0.01, 0.01), filt="lowpass2x", cutoff=180)
-    drone.at(0, 2.0, 30, 90)
+    drone.at(0, 2.0, 30, 90, bend=[(0, -0.0934)])  # 46 Hz: 92 cycles (and 46 of the sub) in the loop
     wash = noise("wash", 1100, "sv_bandpass", 0.4, vol_env(0.01, 0.1, 1.0, 0.01, lfo_amount=0.25, lfo_hz=0.5, lfo_shape="sine"), vol=200)
     wash.at(0, 2.0, vel=60)
     lp.layer(chug.gain(20)); lp.bed(drone.gain(-12)); lp.bed(wash.gain(-4))

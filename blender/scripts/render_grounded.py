@@ -344,6 +344,190 @@ def render_props(cam, layout):
     scene.render.resolution_x, scene.render.resolution_y = old
 
 
+# ---------------------------------------------------------------------------
+# Animations (key frames with the new weapons and kits) and holds
+# ---------------------------------------------------------------------------
+
+ANIM_LOADOUT = {
+    # preview kind: (kit or None for an infected rig, [(prop, hand)])
+    "pistol": ("Kit_Rifleman", [("P9", "RightHand")]),
+    "melee": ("Kit_Scout", [("Machete", "RightHand")]),
+    "crouch": ("Kit_Rifleman", [("R7", "RightHand")]),
+    "slide": ("Kit_Breacher", []),
+    "kit": ("Kit_Medic", []),
+    "infected": (None, []),
+    "brute": (None, []),
+    "boss": (None, []),
+}
+KIT_FOR = {"Shove_Kick": "Kit_Vanguard", "Rally_Shout": "Kit_Vanguard"}
+INFECTED_PALETTE = {
+    "Head": (0.46, 0.52, 0.40), "Arms": (0.46, 0.52, 0.40), "Hands": (0.40, 0.45, 0.35),
+    "Torso": (0.30, 0.28, 0.26), "Legs": (0.22, 0.23, 0.27), "Feet": (0.15, 0.13, 0.12),
+    "Eyes": (0.85, 0.82, 0.62), "Mouth": (0.10, 0.08, 0.07),
+}
+ANIM_VIEW = Vector((-1.0, -0.55, -0.24))
+ROW_AXIS = Vector((ANIM_VIEW.y, -ANIM_VIEW.x, 0)).normalized()
+SPACING = 8.0
+N_FRAMES = 5
+
+
+def figure(name, kit, loadout, coll, location=(0, 0, 0), palette=None):
+    arm = rig.build_rig(name, palette or (KIT_PALETTE if kit else INFECTED_PALETTE), location=location, collection=coll)
+    bpy.context.view_layer.update()
+    weapons = []
+    for prop, hand in loadout:
+        weapons += mount(prop, arm, hand, coll)
+    if kit:
+        mount_kit(kit, arm, coll)
+    return arm, weapons
+
+
+def render_anims(cam, layout, only=()):
+    import anim_grounded
+    import render_previews as RP
+    scene = bpy.context.scene
+    old = (scene.render.resolution_x, scene.render.resolution_y)
+    scene.render.resolution_x, scene.render.resolution_y = 1300, 440
+    names = [n for n in anim_grounded.GROUNDED if not only or n in only]
+    span = (N_FRAMES - 1) * SPACING
+    mid = ROW_AXIS * (span / 2)
+    aim(cam, (mid.x, mid.y, 4.0), ANIM_VIEW, span + 8.0)
+    groups = {}
+    for name in names:
+        action = bpy.data.actions[name]
+        kind = action["preview"]
+        kit, loadout = ANIM_LOADOUT[kind]
+        kit = KIT_FOR.get(name, kit)
+        key = (kit, tuple(loadout), kind in ("brute", "boss"))
+        if key not in groups:
+            coll = new_collection("GA_%d" % len(groups))
+            arms = []
+            for i in range(N_FRAMES):
+                arm, _w = figure("GA_%d_%d" % (len(groups), i), kit, loadout, coll, tuple(ROW_AXIS * (i * SPACING)))
+                if kind in ("brute", "boss"):
+                    arm.scale = (1.0, 1.0, 1.0)
+                arms.append(arm)
+            groups[key] = (coll, arms)
+        coll, arms = groups[key]
+        for c, _a in groups.values():
+            c.hide_render = c is not coll
+        times = RP.sample_times(action)
+        for arm, t in zip(arms, times):
+            RP.pose_at(arm, action, t)
+        bpy.context.view_layer.update()
+        path = os.path.join(RAW_DIR, "anim_%s.png" % name)
+        render_to(path)
+        group = "infected" if kind in ("infected", "brute", "boss") else "player"
+        layout["anims"] = [e for e in layout["anims"] if e["name"] != name]
+        layout["anims"].append({
+            "name": name, "file": path, "group": group, "length": float(action["length"]), "loop": bool(action["loop"]),
+            "priority": action["priority"], "keys": "Legs + LowerTorso" if action["keys_kind"] == "Legs" else action["keys_kind"],
+            "impact": float(action.get("impact", -1)), "times": times,
+            "label_x": [screen(cam, ROW_AXIS * (i * SPACING))[0] for i in range(N_FRAMES)],
+            "note": ("over Commando_Hold" if action.get("preview_base") == "Commando_Hold" else
+                     "over Pistol_Hold" if action.get("preview_base") == "Pistol_Hold" else ""),
+        })
+        print("RENDERED anim", name)
+    for c, _a in groups.values():
+        c.hide_render = True
+    order = {n: i for i, n in enumerate(anim_grounded.GROUNDED)}
+    layout["anims"].sort(key=lambda e: order.get(e["name"], 999))
+    scene.render.resolution_x, scene.render.resolution_y = old
+
+
+HOLD_ROWS = [
+    ("Long guns in Commando_Hold / Commando_ADS (third person), from the front left", (0.6, -1.0, -0.18), "long"),
+    ("The same from the right side", (-1.0, -0.25, -0.12), "long"),
+    ("Pistol_Hold and Pistol_Reload (seat, rack), Melee1H_Hold, fire axe in Vanguard_Hold and Vanguard_Swing3",
+     (0.55, -1.0, -0.2), "close"),
+    ("The same from the right side", (-1.0, -0.3, -0.15), "close"),
+    ("Leg poses from the right side: Crouch_Idle, Crouch_Walk, Slide (0.18, 0.62), Shove_Kick, Use_Medkit, Shellback_Curl",
+     (-1.0, 0.0, -0.08), "legs"),
+]
+HOLD_SETS = {
+    "long": [("Kit_Rifleman", "R7", "Commando_Hold", 0.0, "R7 hold"), ("Kit_Rifleman", "C5", "Commando_ADS", 0.0, "C5 ADS"),
+             ("Kit_Medic", "Vesper", "Commando_Hold", 0.0, "Vesper hold"),
+             ("Kit_Breacher", "Warden12", "Commando_Hold", 0.0, "Warden12 hold"),
+             ("Kit_Scout", "L308", "Commando_ADS", 0.0, "L308 ADS"), ("Kit_Scout", "D10", "Commando_Hold", 0.0, "D10 hold"),
+             ("Kit_Gunner", "Anvil", "Commando_Hold", 0.0, "Anvil hold")],
+    "close": [("Kit_Rifleman", "P9", "Pistol_Hold", 0.0, "Pistol_Hold"), ("Kit_Breacher", "P9", "Pistol_Reload", 0.72, "Reload seat"),
+              ("Kit_Breacher", "P9", "Pistol_Reload", 1.04, "Reload rack"), ("Kit_Scout", "Machete", "Melee1H_Hold", 0.0, "Machete hold"),
+              ("Kit_Rifleman", "Knife", "Melee1H_Swing1", 0.18, "Knife slash"),
+              ("Kit_Vanguard", "FireAxe", "Vanguard_Hold", 0.0, "Axe hold"),
+              ("Kit_Vanguard", "FireAxe", "Vanguard_Swing3", 0.35, "Axe chop")],
+    "legs": [("Kit_Rifleman", "R7", "Crouch_Idle", 0.0, "Crouch_Idle"), ("Kit_Rifleman", "R7", "Crouch_Walk", 0.0, "Crouch_Walk"),
+             ("Kit_Breacher", None, "Slide", 0.18, "Slide 0.18"), ("Kit_Breacher", None, "Slide", 0.62, "Slide 0.62"),
+             ("Kit_Vanguard", None, "Shove_Kick", 0.25, "Shove_Kick"), ("Kit_Medic", None, "Use_Medkit", 0.0, "Use_Medkit"),
+             (None, None, "Shellback_Curl", 0.0, "Shellback_Curl")],
+}
+HOLD_BASE = {"Crouch_Idle": "Commando_Hold", "Crouch_Walk": "Commando_Hold"}
+
+
+def hand_point(arm, hand):
+    bone = arm.pose.bones[hand]
+    m = arm.matrix_world @ bone.matrix
+    rest = arm.data.bones[hand]
+    local = rest.matrix_local.inverted() @ (rest.head_local + C.r2b_vec(C.HAND_GRIP_OFFSET))
+    return m @ local
+
+
+def render_holds(cam, layout):
+    import render_previews as RP
+    scene = bpy.context.scene
+    old = (scene.render.resolution_x, scene.render.resolution_y)
+    scene.render.resolution_x, scene.render.resolution_y = 1500, 520
+    figures = {}
+    for set_name, poses in HOLD_SETS.items():
+        coll = new_collection("GH_" + set_name)
+        for i, (kit, prop, action_name, t, label) in enumerate(poses):
+            arm, weapon = figure("GH_%s_%d" % (set_name, i), kit, [(prop, "RightHand")] if prop else [], coll, (0, 0, -60))
+            RP.pose_at(arm, bpy.data.actions[action_name], t)
+            if action_name in HOLD_BASE:                      # legs-only animation over a hold
+                RP.pose_at(arm, bpy.data.actions[HOLD_BASE[action_name]], 0.0)
+                RP.pose_at(arm, bpy.data.actions[action_name], t, reset=False)
+            figures[(set_name, i)] = (arm, weapon, prop, action_name, t, label, coll)
+    bpy.context.view_layer.update()
+    checks = {}
+    for (set_name, i), (arm, weapon, prop, action_name, t, label, coll) in sorted(figures.items()):
+        pts = marker_points(prop) if prop else {}
+        if "Support" not in pts or not weapon:
+            continue
+        # world position of the Support marker: the mounted parts carry the weapon frame in their parent chain
+        src = [o for o in props.prop_objects(prop) if part_of(o) not in props.MARKER_NAMES][0]
+        w = [o for o in weapon if o.name.endswith("_" + part_of(src))][0]
+        world_of_frame = w.matrix_world @ src.matrix_world.inverted()
+        support = world_of_frame @ pts["Support"]
+        lh = hand_point(arm, "LeftHand")
+        dist = (lh - support).length
+        checks[(set_name, i)] = dist
+        print("HAND_CHECK %-14s %-16s t=%.2f left hand to %s Support: %.3f studs" % (label, action_name, t, prop, dist))
+    for r, (title, view, set_name) in enumerate(HOLD_ROWS):
+        d = Vector(view).normalized()
+        row_axis = Vector((d.y, -d.x, 0)).normalized()
+        poses = HOLD_SETS[set_name]
+        spacing = 4.8
+        for (sn, i), fig in figures.items():
+            fig[0].location = row_axis * ((i - (len(poses) - 1) / 2) * spacing) if sn == set_name else (0, 0, -60)
+            fig[6].hide_render = sn != set_name
+        bpy.context.view_layer.update()
+        aim(cam, tuple(Vector((0, 0, 2.7))), view, spacing * len(poses) + 1.0)
+        path = os.path.join(RAW_DIR, "holds_%d.png" % r)
+        render_to(path)
+        labels = []
+        for i, p in enumerate(poses):
+            txt = p[4]
+            if (set_name, i) in checks and p[2] in ("Commando_Hold", "Commando_ADS", "Pistol_Hold", "Vanguard_Swing3"):
+                txt += " (%.2f)" % checks[(set_name, i)]
+            labels.append((txt, screen(cam, row_axis * ((i - (len(poses) - 1) / 2) * spacing))[0]))
+        layout["holds"] = [e for e in layout["holds"] if e["file"] != path]
+        layout["holds"].append({"file": path, "title": title, "labels": labels})
+        print("RENDERED holds", r)
+    for fig in figures.values():
+        fig[6].hide_render = True
+    layout["holds"].sort(key=lambda e: e["file"])
+    scene.render.resolution_x, scene.render.resolution_y = old
+
+
 def main():
     os.makedirs(RAW_DIR, exist_ok=True)
     args = C.script_args()
@@ -371,6 +555,10 @@ def main():
     if "props" in what:
         layout["props"] = []
         render_props(cam, layout)
+    if "anims" in what:
+        render_anims(cam, layout, what["anims"])
+    if "holds" in what:
+        render_holds(cam, layout)
     with open(path, "w") as fh:
         json.dump(layout, fh, indent=1)
     print("RENDER_OK")

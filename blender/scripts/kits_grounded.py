@@ -128,8 +128,8 @@ def strip_band(bm, y, h, w, d, cz=0.0, t=0.02, bev=0.01):
     """A band round the torso (hollow rectangle) at height y: outer size w x d, thickness t."""
     rbox(bm, (0, y, cz - d / 2 + t / 2), (w, h, t), bev)
     rbox(bm, (0, y, cz + d / 2 - t / 2), (w, h, t), bev)
-    rbox(bm, (-w / 2 + t / 2, y, cz), (t, h, d), bev)
-    rbox(bm, (w / 2 - t / 2, y, cz), (t, h, d), bev)
+    rbox(bm, (-w / 2 + t / 2, y, cz), (t, h, d - 2 * t), bev)      # sides between the front and back strips
+    rbox(bm, (w / 2 - t / 2, y, cz), (t, h, d - 2 * t), bev)
 
 
 def sheet_arc(bm, cx, cz, r, a0, a1, y0, y1, thick=0.025, n=10):
@@ -277,7 +277,7 @@ def knee_pads(spec, finish):
 
 def build_rifleman(col):
     def helmet(bm):
-        dome(bm, 4.52, 5.47, 0.76, 0.8, flare=0.03, back_drop=0.1, front_lift=0.3)
+        dome(bm, 4.52, 5.47, 0.76, 0.8, flare=0.03, back_drop=0.1, front_lift=0.5)
         rbox(bm, (0, 5.08, -0.74), (0.3, 0.2, 0.1), 0.03)                       # NVG shroud
         for s in (-1, 1):
             rbox(bm, (0.73 * s, 4.82, 0.02), (0.06, 0.1, 0.7), 0.015)           # side rails
@@ -621,7 +621,7 @@ def build_vanguard(col):
         for dz in (-w / 2, w / 2):
             rbox(bm, (x, y, dz), (w, 0.12, 0.03), 0.01)
         for dx in (-w / 2, w / 2):
-            rbox(bm, (x + dx, y, 0), (0.03, 0.12, w), 0.01)
+            rbox(bm, (x + dx, y, 0), (0.03, 0.12, w - 0.04), 0.01)
 
     spec = [
         ("Head", lambda bm: head_wrap(bm), "vg_hood"),

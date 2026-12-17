@@ -114,7 +114,10 @@ def _new(bm, before):
 
 
 def chamfer(bm, verts, offset, segments=1):
-    edges = list({e for v in verts for e in v.link_edges})
+    # Sorted by index: a set's order follows memory addresses, which would change the bevel's output order
+    # (and so the FBX) from one build to the next.
+    bm.edges.index_update()
+    edges = sorted({e for v in verts for e in v.link_edges}, key=lambda e: e.index)
     if offset > 0 and edges:
         bmesh.ops.bevel(bm, geom=edges, offset=offset, segments=segments, affect="EDGES",
                         clamp_overlap=True, profile=0.5)
@@ -192,7 +195,9 @@ def cyl(bm, p0, p1, r, seg=12, r2=None, bev=0.0):
         caps = [e for v in new for e in v.link_edges if len(e.link_faces) == 2 and
                 any(len(f.verts) > 4 for f in e.link_faces)]
         if caps:
-            bmesh.ops.bevel(bm, geom=list(set(caps)), offset=bev, segments=1, affect="EDGES", clamp_overlap=True)
+            bm.edges.index_update()
+            caps = sorted(set(caps), key=lambda e: e.index)
+            bmesh.ops.bevel(bm, geom=caps, offset=bev, segments=1, affect="EDGES", clamp_overlap=True)
 
 
 def tube(bm, f0, f1, r, s=0.0, u=0.0, seg=12, r2=None, bev=0.0):
@@ -349,10 +354,8 @@ def gpart(name, build, finish, col, center=False, smooth=True):
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
     build(bm)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
-    ngons = [f for f in bm.faces if len(f.verts) > 4]
-    if ngons:
-        bmesh.ops.triangulate(bm, faces=ngons, quad_method="BEAUTY", ngon_method="BEAUTY")
+    # n-gons (prism caps) stay n-gons: the FBX importer triangulates them, as for the older models, and
+    # BMesh's beauty triangulation isn't stable between builds.
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     offset = Vector((0, 0, 0))
     if center and bm.verts:
@@ -360,7 +363,20 @@ def gpart(name, build, finish, col, center=False, smooth=True):
         hi = Vector((max(v.co.x for v in bm.verts), max(v.co.y for v in bm.verts), max(v.co.z for v in bm.verts)))
         offset = (lo + hi) / 2
         bmesh.ops.translate(bm, vec=-offset, verts=bm.verts)
-    bm.to_mesh(mesh)
+    # Canonical order (BMesh operators order their output by internal pointers, which differ between
+    # builds): vertices sorted by position, each face starting at its lowest vertex, faces sorted. The FBX
+    # is then the same every build, so unchanged models keep their hash and aren't uploaded again.
+    bm.normal_update()
+    order = sorted(bm.verts, key=lambda v: (v.co.x, v.co.y, v.co.z, v.normal.x, v.normal.y, v.normal.z))
+    new_index = {v: i for i, v in enumerate(order)}
+    faces = []
+    for f in bm.faces:
+        idx = [new_index[v] for v in f.verts]
+        k = idx.index(min(idx))
+        faces.append(idx[k:] + idx[:k])
+    faces.sort()
+    mesh.from_pydata([tuple(v.co) for v in order], [], faces)
+    mesh.update()
     bm.free()
     if smooth:
         mesh.shade_smooth()

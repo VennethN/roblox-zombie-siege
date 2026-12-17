@@ -7,7 +7,10 @@
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Classes = require(ReplicatedStorage:WaitForChild("Shared").Config.Classes)
 
 local DataService = {}
 
@@ -361,12 +364,21 @@ function DataService.setSettings(player: Player, settings: any)
 	touch(player)
 end
 
-function DataService.setLoadout(player: Player, classId: string, weaponId: string)
+-- Stores a class's starting primary. Only the class's own primaries are accepted, and its alternative
+-- only once the class has reached level 3. Returns whether the choice was stored.
+function DataService.setLoadout(player: Player, classId: any, weaponId: any): boolean
 	local profile = profiles[player]
-	if profile then
-		profile.Loadout[classId] = weaponId
-		touch(player)
+	local class = Classes.get(classId)
+	if not profile or not class or typeof(weaponId) ~= "string" then
+		return false
 	end
+	local allowed = weaponId == class.Primary or (weaponId == class.AltPrimary and DataService.classLevel(player, classId) >= 3)
+	if not allowed then
+		return false
+	end
+	profile.Loadout[classId] = weaponId
+	touch(player)
+	return true
 end
 
 function DataService.chosenPrimary(player: Player, classId: string): string?

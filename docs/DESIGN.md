@@ -129,6 +129,10 @@ with slugs; Gunner Anvil with a 150-round belt; Vanguard fire axe whose heavy at
 
 ## The infected
 
+Players see original names for the infected (from the campaigns' lore, `src/shared/Story/Codex.luau`): the
+Shambler is shown as the Hushed, the Runner as the Bolter, the Bloater as the Swollen, the Spitter as the
+Retcher and the Stalker as the Late Man. The table uses the internal ids the code uses.
+
 | Infected | Act | Health when it first appears | What it does | Counter |
 | --- | --- | --- | --- | --- |
 | Shambler | I | 40 | Horde fodder, walking to jogging speed, 8 damage claws | Headshots, keep moving |

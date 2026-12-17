@@ -21,8 +21,17 @@ blender/build_all.sh
 | 2. Export | `scripts/export_assets.py` | `assets/models/<Model>.fbx`, `assets/animations/<Name>.rbxmx`, `src/shared/Generated/AnimationData.luau`, `blender/build/export_report.json` |
 | 3. Binary animations | Rojo, in `build_all.sh` | `assets/animations/build/<Name>.rbxm` (upload these as asset type Animation) |
 | 4. Parse check | `luau-lsp analyze` | — |
-| 5. Previews | `scripts/render_previews.py` (Cycles, CPU) then `scripts/compose_sheets.py` | `assets/previews/*.png` |
-| 6. UI images | `scripts/render_ui.py` then `scripts/ui_post.py` (Pillow: outline and glow) | `assets/ui/*.png` (256 × 256, transparent) and `assets/previews/ui_sheet.png` |
+| 5. Previews | `scripts/render_grounded.py` (Cycles, CPU) then `scripts/compose_grounded.py` | `assets/previews/sheet_grounded_*.png`, `sheet_kits.png` |
+| 6. UI images | `scripts/render_ui_grounded.py` then `scripts/ui_post.py grounded` (Pillow: desaturate, thin outline) | `assets/ui/*.png` (256 × 256, transparent) and `assets/previews/ui_sheet_grounded.png` |
+
+Step 2 also writes `src/shared/Generated/ModelStyles.luau` (each part's sRGB colour and Roblox material, from
+the material keys of `docs/ASSETS.md`). It leaves unchanged files alone: a model whose fresh FBX has the same
+content as the committed one (`scripts/fbx_compare.py` ignores the header and Blender's per-session object
+ids) and an animation whose `.rbxmx` matches within 1e-5 keep their bytes, so `tools/upload_assets.py` doesn't
+upload them again. The models uploaded before the grounded rebuild (`props.LEGACY_MODELS`) keep their
+committed FBX files (a rebuild with another Blender version reorders some polygons); `EXPORT_ALL=1` rewrites
+them. The sci-fi previews and UI images (`render_previews.py`, `compose_sheets.py`, `render_ui.py`,
+`ui_post.py` without arguments) only run with `LEGACY=1`.
 
 The sci-fi models of `docs/SCIFI_CONTRACT.md` (PlasmaBuster, AssaultRifle, ArcAxe, AutoTurret,
 ReactorDome, Barricade and the three `Armor_<Hero>` sets) are in `scripts/props_scifi.py`, which
@@ -37,6 +46,17 @@ prints the joint angles that are pasted into `scripts/anim_defs.py`. The Medic a
 Commando animations unchanged. `tools/ik_classes.py` (numpy + scipy, about 2 minutes) does the same for the
 Juggernaut's RotaryCannon, `Tech_Pulse` and `Deploy_Crouch`: it solves each key near the previous one so arms
 don't spin about their own axis, and checks hands, feet and guns against the body and the ground.
+
+The grounded rebuild (`docs/ASSETS.md`) lives in `scripts/props_grounded.py` (weapons, melee, throwables, the
+materials and the modelling helpers), `scripts/kits_grounded.py` (the six `Kit_<Class>` sets, built like the
+armour: one part per R15 body part plus `<BodyPart>_<Anything>` extras) and `scripts/gadgets_grounded.py`
+(class gadgets and run props); all three register into `props.py`. Its animations are in
+`scripts/anim_grounded.py`. The contact poses (two-handed pistol grip, reload, crouch legs with flat feet,
+slide, bandage, syringe, medkit, shellback curl) come from `tools/ik_grounded.py` (numpy + scipy, about 3
+minutes), which writes `scripts/ik_poses_grounded.py`; `tools/check_grounded_anims.py` prints, key by key,
+how far the feet and body are from the ground. `render_grounded.py` takes `weapons[:Name,...]`,
+`kits[:Kit_X,...]`, `props`, `anims[:Name,...]` and `holds`, prints a `MARKERS` line per gun and `HAND_CHECK`
+lines (left hand against each gun's `Support` marker); `render_ui_grounded.py` takes image names.
 
 `render_previews.py` takes optional arguments to render only part of the previews: `props`, `scifi`,
 `classes` (or `newprops` / `newclasses`: the Medic, Marksman and Juggernaut sheets, with a `HAND_CHECK`

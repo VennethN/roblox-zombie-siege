@@ -35,8 +35,7 @@ Remotes.get("SelectClass").OnServerEvent:Connect(function(player, classId, prima
 		return
 	end
 	player:SetAttribute("Class", classId)
-	if primary == class.Primary or (primary == class.AltPrimary and DataService.classLevel(player, classId) >= 3) then
-		DataService.setLoadout(player, classId, primary)
+	if DataService.setLoadout(player, classId, primary) then
 		player:SetAttribute("Primary_" .. classId, primary)
 	end
 end)

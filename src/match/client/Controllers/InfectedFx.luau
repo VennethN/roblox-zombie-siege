@@ -306,6 +306,9 @@ local function loopCue(cue: string?, part: BasePart, volume: number?, maxDistanc
 		return nil
 	end
 	sound.Looped = true
+	if sound.PlaybackRegionsEnabled then
+		sound.LoopRegion = sound.PlaybackRegion
+	end
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = 8
 	sound.RollOffMaxDistance = maxDistance or 120
@@ -324,8 +327,16 @@ end
 -- Camera shake and the local player's screen
 
 local shakeAmount = 0
+-- The core's camera shake (EffectsController.shake feeds the first-person camera's spring); without
+-- it, a small shake of our own is applied after the camera.
+local externalShake: ((number) -> ())? = nil
+local EXTERNAL_SHAKE_SCALE = 0.12
 
 local function shake(amount: number)
+	if externalShake then
+		pcall(externalShake, amount * EXTERNAL_SHAKE_SCALE)
+		return
+	end
 	shakeAmount = math.min(2, shakeAmount + amount)
 end
 
@@ -1520,6 +1531,14 @@ function InfectedFx.init()
 	fxFolder.Parent = workspace
 	refreshParams()
 
+	local effectsModule = script.Parent:FindFirstChild("EffectsController")
+	if effectsModule and effectsModule:IsA("ModuleScript") then
+		local ok, effects = pcall(require, effectsModule)
+		if ok and typeof(effects) == "table" and typeof(effects.shake) == "function" then
+			externalShake = effects.shake
+		end
+	end
+
 	blur = Instance.new("BlurEffect")
 	blur.Name = "InfectedFxBlur"
 	blur.Size = 0
@@ -1622,7 +1641,7 @@ function InfectedFx.init()
 		end
 	end)
 
-	-- Camera shake, after the match camera has placed the view.
+	-- Our own camera shake (only when the core's isn't there), after the match camera.
 	RunService:BindToRenderStep("InfectedFxShake", Enum.RenderPriority.Camera.Value + 3, function(dt)
 		local camera = workspace.CurrentCamera
 		if not camera then

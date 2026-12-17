@@ -4,10 +4,11 @@
 --   Phase ("Waiting", "Travel", "Wave", "Break", "Supply", "Boss", "EvacCall", "Surge", "Boarding",
 --   "Results"), PhaseEndsAt, Act, ActName, Round, TotalRounds, Wave, WavesInRound, Killed, Quota, Alive,
 --   Campaign, Difficulty, Modifiers, Threat, NeglectEnds, Stalker, Result.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
-local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
@@ -16,9 +17,11 @@ local Run = require(Shared.Config.Run)
 local Difficulties = require(Shared.Config.Difficulties)
 local Classes = require(Shared.Config.Classes)
 local Places = require(Shared.Config.Places)
+local Campaigns = require(Shared.Config.Campaigns)
 local Remotes = require(Shared.Remotes)
 local GameState = require(script.Parent.GameState)
 local PlayerStats = require(script.Parent.PlayerStats)
+local StageLighting = require(script.Parent.StageLighting)
 
 local RunDirector = {}
 
@@ -99,9 +102,12 @@ local function setPhase(phase: string, duration: number?)
 	GameState.setPhase(phase, duration)
 end
 
+-- Tests run a squad of bots only (cloud test servers have no players).
+RunDirector.AllowBotsOnly = false
+
 -- True when nobody in the squad is standing (everyone downed or dead).
 local function wiped(): boolean
-	if #ctx.Squad.players() == 0 then
+	if #ctx.Squad.players() == 0 and not RunDirector.AllowBotsOnly then
 		return true
 	end
 	return #ctx.Squad.standing() == 0
@@ -189,6 +195,32 @@ local function publishWave()
 end
 
 ---------------------------------------------------------------------------------------------------
+-- Lighting: the map's dusk look darkens towards its night look act by act; threats lay their own look
+-- over the act's.
+
+local look: any = nil -- the preset the lighting is at (or tweening to)
+
+local function actLook(map: any, act: number): any
+	local lighting = map and map.Lighting
+	if not (lighting and lighting.Start and lighting.End) then
+		return nil
+	end
+	return StageLighting.blend(lighting.Start, lighting.End, math.clamp((act - 1) / 5, 0, 1))
+end
+
+local function lightTo(target: any, seconds: number)
+	if not target then
+		return
+	end
+	if look and seconds > 0 then
+		StageLighting.tween(look, target, seconds)
+	else
+		StageLighting.apply(target)
+	end
+	look = target
+end
+
+---------------------------------------------------------------------------------------------------
 -- Threats
 
 local function clearThreats()
@@ -201,29 +233,76 @@ local function clearThreats()
 	ctx.Beacons.powerFail(false)
 end
 
+-- Lifts everything tagged Floating (moored boats) with the water plane while the tide moves.
+local function rideTide(map: any, water: BasePart): () -> ()
+	local riders = {}
+	for _, inst in CollectionService:GetTagged("Floating") do
+		if map.Folder and inst:IsDescendantOf(map.Folder) then
+			if inst:IsA("Model") then
+				table.insert(riders, { Inst = inst, Base = inst:GetPivot() })
+			elseif inst:IsA("BasePart") then
+				table.insert(riders, { Inst = inst, Base = inst.CFrame })
+			end
+		end
+	end
+	local baseY = water.Position.Y
+	local lastY = baseY
+	local clock = 0
+	local connection = RunService.Heartbeat:Connect(function(dt)
+		clock += dt
+		if clock < 0.1 then
+			return
+		end
+		clock = 0
+		local y = water.Position.Y
+		if math.abs(y - lastY) < 0.01 then
+			return
+		end
+		lastY = y
+		local lift = Vector3.new(0, y - baseY, 0)
+		for _, rider in riders do
+			if rider.Inst.Parent then
+				if rider.Inst:IsA("Model") then
+					rider.Inst:PivotTo(rider.Base + lift)
+				else
+					rider.Inst.CFrame = rider.Base + lift
+				end
+			end
+		end
+	end)
+	return function()
+		connection:Disconnect()
+	end
+end
+
 local function weatherThreat(map: any)
-	local weather = map.Weather or "Rain"
+	local campaign = Campaigns.get(map.CampaignId)
+	local weather = map.Weather or (campaign and campaign.Weather) or "Rain"
 	GameState.set("Threat", weather)
 	ctx.Story.radio("Weather", nil, true)
+	-- The storm look and heavier rain, snow or spores for the act.
+	local calm = actLook(map, state.Act) or look
+	if calm then
+		lightTo(StageLighting.storm(calm, weather), 12)
+	end
+	StageLighting.setWeather(2.5)
+	table.insert(cleanups, function()
+		StageLighting.setWeather(1)
+		lightTo(actLook(map, state.Act), 15)
+	end)
 	if weather == "Rain" and map.Water and map.Water.Part then
-		-- Rising tide: the flood plane climbs over the act and drains afterwards.
+		-- Rising tide: the flood plane climbs over the act and drains afterwards; moored boats ride it.
 		local part = map.Water.Part :: BasePart
 		local low = part.CFrame
 		local high = low + Vector3.new(0, (map.Water.HighY or low.Y + 3) - (map.Water.LowY or low.Y), 0)
+		local stopRiding = rideTide(map, part)
 		TweenService:Create(part, TweenInfo.new(60, Enum.EasingStyle.Sine), { CFrame = high }):Play()
 		table.insert(cleanups, function()
 			TweenService:Create(part, TweenInfo.new(20, Enum.EasingStyle.Sine), { CFrame = low }):Play()
+			task.delay(21, stopRiding)
 		end)
 	elseif weather == "Snow" then
-		-- Whiteout: the air thickens.
-		local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
-		if atmosphere then
-			local density, haze = atmosphere.Density, atmosphere.Haze
-			TweenService:Create(atmosphere, TweenInfo.new(12), { Density = math.min(0.75, density + 0.3), Haze = haze + 2 }):Play()
-			table.insert(cleanups, function()
-				TweenService:Create(atmosphere, TweenInfo.new(12), { Density = density, Haze = haze }):Play()
-			end)
-		end
+		-- Whiteout: the storm look thickens the air; clients add the snow blind.
 		ctx.Fx("Whiteout", { On = true })
 		table.insert(cleanups, function()
 			ctx.Fx("Whiteout", { On = false })
@@ -291,6 +370,13 @@ local function startThreat(map: any)
 			if state.Act == 3 and state.InProgress then
 				ctx.Beacons.powerFail(true)
 				ctx.Story.radio("PowerFail", nil, true)
+				local lit = actLook(map, 3) or look
+				if lit then
+					lightTo(StageLighting.blackout(lit), 4)
+				end
+				table.insert(cleanups, function()
+					lightTo(actLook(map, state.Act), 8)
+				end)
 			end
 		end)
 	else
@@ -348,7 +434,7 @@ local function waitForBeacon(map: any, siteIndex: number, cost: number, neglect:
 			local near = if #targets > 0 then (targets[1]:GetPivot().Position) else site.Beacon.Position
 			ctx.Infected.spawnStalker(near)
 			ctx.Story.radio("Stalker", nil, false)
-			banner("IT FOUND YOU", "The Stalker hunts until the beacon burns", Color3.fromRGB(200, 40, 40))
+			banner("THE LATE MAN", "It hunts you until the beacon burns", Color3.fromRGB(200, 40, 40))
 		end
 		task.wait(0.25)
 	end
@@ -401,6 +487,8 @@ end
 
 local function bossAct(map: any, site: any): string
 	local defeated = false
+	local shrouded = false
+	local shroudPending = false -- a shroud rose and its wave has not started yet
 	setPhase("Boss")
 	ctx.Story.radio("BossIntro", nil, true)
 	ctx.Boss.start(state.Campaign, site, {
@@ -408,33 +496,45 @@ local function bossAct(map: any, site: any): string
 			defeated = true
 		end,
 		OnShroud = function()
+			shrouded = true
+			shroudPending = true
 			ctx.Story.radio("BossShroud", nil, false)
 		end,
+		OnShroudBroken = function()
+			shrouded = false
+		end,
 	})
-	-- Waves keep coming while the boss lives (lighter than a normal act).
+	-- Waves keep coming while the boss lives (lighter than a normal act). Each shroud brings a heavier
+	-- wave of its own; clearing that wave drops the shroud, as does destroying its three pustules.
 	while not defeated do
 		if checkWipe() then
 			return "Wiped"
 		end
 		state.WaveInRun += 1
-		ctx.Infected.startWave(waveSpec(0.6))
+		local shroudWave = shroudPending
+		shroudPending = false
+		ctx.Infected.startWave(waveSpec(if shroudWave then 0.8 else 0.6))
 		local result = waitFor(function()
 			publishWave()
 			local killed, quota = ctx.Infected.waveState()
-			return defeated or killed >= quota
+			return defeated or shroudPending or killed >= quota
 		end)
 		if result == "Wiped" then
 			return "Wiped"
 		end
-		if not defeated then
-			setPhase("Boss", 8)
-			if waitFor(function()
-				return defeated
-			end, 8) == "Wiped" then
-				return "Wiped"
-			end
-			setPhase("Boss")
+		if defeated or shroudPending then
+			continue
 		end
+		if shroudWave and shrouded then
+			ctx.Boss.dropShroud()
+		end
+		setPhase("Boss", 8)
+		if waitFor(function()
+			return defeated or shroudPending
+		end, 8) == "Wiped" then
+			return "Wiped"
+		end
+		setPhase("Boss")
 	end
 	ctx.Infected.stopWave()
 	ctx.Story.radio("BossDefeated", nil, true)
@@ -537,6 +637,9 @@ local function runOnce(map: any): boolean
 	if RunDirector.hasModifier("DarkHours") then
 		ctx.Beacons.allLampsOff()
 	end
+	look = nil
+	StageLighting.setWeather(1)
+	lightTo(actLook(map, 1), 0)
 	-- Insertion
 	for i, player in ctx.Squad.players() do
 		local spawnCf = map.PlayerSpawns[((i - 1) % #map.PlayerSpawns) + 1]
@@ -564,7 +667,12 @@ local function runOnce(map: any): boolean
 		ctx.Infected.setSite(site)
 		ctx.Beacons.setDark(true)
 		respawnDead(map, site)
+		-- The act's darker look, unless its threat (the Act II storm) brings a look of its own.
+		local lookBefore = look
 		startThreat(map)
+		if look == lookBefore then
+			lightTo(actLook(map, act), 25)
+		end
 		if act == 3 then
 			for _, owner in squadOwners() do
 				local classId = PlayerStats.classOf(owner)
@@ -605,7 +713,9 @@ local function runOnce(map: any): boolean
 					end
 				end
 				for _, owner in squadOwners() do
-					ctx.Scrip.add(owner, Run.ScripPerRound * (if typeof(owner) == "Instance" then 1 else 2), "Round cleared")
+					-- Bots don't earn kill scrip, so they get a double round bonus to chip in at beacons.
+					local isPlayer = typeof(owner) == "Instance" and owner:IsA("Player")
+					ctx.Scrip.add(owner, Run.ScripPerRound * (if isPlayer then 1 else 2), "Round cleared")
 				end
 				if Run.SupplyAfterRounds[state.Round] then
 					if supplyRound(map) == "Wiped" then
@@ -782,6 +892,12 @@ end
 
 function RunDirector.init(context: any)
 	ctx = context
+	-- The radio reacts the first time someone in the squad goes down in a run.
+	ctx.Health.Downed.Event:Connect(function()
+		if state.InProgress then
+			ctx.Story.radio("FirstDowned", nil, true)
+		end
+	end)
 	Remotes.get("Retry").OnServerEvent:Connect(function(player)
 		if GameState.get("Phase") == "Results" then
 			retryVotes[player] = true

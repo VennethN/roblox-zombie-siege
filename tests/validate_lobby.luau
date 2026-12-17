@@ -39,7 +39,11 @@ for _, name in { "MatchLaunch", "Remotes", "AnimLibrary" } do
 	check(find({ "ReplicatedStorage", "Shared", name }) ~= nil, "no Shared." .. name)
 end
 check(find({ "ReplicatedStorage", "Shared", "Config", "Places" }) ~= nil, "no Config.Places")
-check(find({ "ReplicatedStorage", "Shared", "UI", "HeroCards" }) ~= nil, "no UI.HeroCards")
+check(find({ "ReplicatedStorage", "Shared", "UI", "ClassCards" }) ~= nil, "no UI.ClassCards")
+for _, name in { "Classes", "Campaigns", "Difficulties", "Weapons" } do
+	check(find({ "ReplicatedStorage", "Shared", "Config", name }) ~= nil, "no Config." .. name)
+end
+check(find({ "ServerScriptService", "MatchModules", "DataService" }) ~= nil, "MatchModules.DataService is not mapped")
 check(game:GetService("StarterPlayer").GameSettingsAvatar == roblox.Enum.GameAvatarType.R15, "lobby is not set to R15 avatars")
 -- The lobby must not run the match game loop.
 check(find({ "ServerScriptService", "Server", "Systems", "GameLoop" }) == nil, "lobby contains the match GameLoop")

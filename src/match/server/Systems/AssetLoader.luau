@@ -524,12 +524,13 @@ local function propBuilders(): { [string]: (Model) -> () }
 				end
 			end
 		end,
+		-- The pivot is the waterline (the map's approach path is at water level); the bow points along -Z.
 		EvacBoat = function(m)
-			box(m, "Hull", Vector3.new(9, 4, 30), Vector3.new(0, 2, 0))
-			box(m, "Cabin", Vector3.new(6, 4.5, 8), Vector3.new(0, 6.2, 3))
-			box(m, "Glass", Vector3.new(5, 1.5, 0.2), Vector3.new(0, 7, -1))
-			box(m, "Mast", Vector3.new(0.4, 8, 0.4), Vector3.new(0, 10, 6))
-			box(m, "Glow", Vector3.new(0.6, 0.6, 0.6), Vector3.new(0, 14, 6))
+			box(m, "Hull", Vector3.new(9, 4, 30), Vector3.new(0, 0.4, 0))
+			box(m, "Cabin", Vector3.new(6, 4.5, 8), Vector3.new(0, 4.6, 3))
+			box(m, "Glass", Vector3.new(5, 1.5, 0.2), Vector3.new(0, 5.4, -1))
+			box(m, "Mast", Vector3.new(0.4, 8, 0.4), Vector3.new(0, 8.4, 6))
+			box(m, "Glow", Vector3.new(0.6, 0.6, 0.6), Vector3.new(0, 12.4, 6))
 		end,
 		Chopper = function(m)
 			box(m, "Body", Vector3.new(6, 6, 12), Vector3.new(0, 4.5, 0))

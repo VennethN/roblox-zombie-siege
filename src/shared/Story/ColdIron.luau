@@ -31,7 +31,7 @@ return {
 
 	Radio = {
 		Intro = {
-			{ Speaker = "LOOKOUT", Text = "Kiln team, this is Lookout, Signal Mast. Corporal Falk. You're the first voices I've heard in eleven days." },
+			{ Speaker = "LOOKOUT", Text = "Kiln team, this is Lookout at the Signal Mast. Corporal Falk. First voices I've heard in eleven days." },
 			{ Speaker = "LOOKOUT", Text = "Sorry. Procedure. The pass is shut, the families are in the chapel, your chopper comes at first light." },
 			{ Speaker = "LOOKOUT", Text = "It can't find the ridge without my mast, and my mast can't run without fuel. Plough Depot. Go." },
 		},
@@ -43,7 +43,7 @@ return {
 			},
 			[2] = {
 				{ Speaker = "LOOKOUT", Text = "The chapel's thick-walled and cold as a fridge, which is why they're alive. Greta Imhof's in charge." },
-				{ Speaker = "LOOKOUT", Text = "She's got the ski school in there. Eleven kids. They sing when the knocking starts. Don't tell them I cried." },
+				{ Speaker = "LOOKOUT", Text = "She's got eleven kids from the ski school. They sing when the knocking starts. Don't tell them I cried." },
 			},
 			[3] = {
 				{ Speaker = "LOOKOUT", Text = "The Gorge Bridge is the only way to my side. Its lamps run on a cable from the depot. Hope it holds." },
@@ -71,7 +71,7 @@ return {
 			},
 			[2] = {
 				{ Speaker = "LOOKOUT", Text = "Greta has the children roped together like a ski class. They're coming with you." },
-				{ Speaker = "LOOKOUT", Text = "Jonas the plough driver says the slope came down on a still night. Avalanches don't. ...Probably nothing." },
+				{ Speaker = "LOOKOUT", Text = "Jonas, the plough driver, says the slope fell on a still night. Slopes don't. ...Probably nothing." },
 				{ Speaker = "LOOKOUT", Text = "Gorge Bridge. Get them over before that cable freezes." },
 			},
 			[3] = {

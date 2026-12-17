@@ -126,7 +126,7 @@ local Weapons: { [string]: Weapon } = {
 		Sound = "Shot_Pistol",
 		Equip = 0.35,
 		Anims = PISTOL_ANIMS,
-		View = { Hip = Vector3.new(0.42, -0.55, -1.25), EyeRelief = 1.25 },
+		View = { Hip = Vector3.new(0.38, -0.55, -1.55), EyeRelief = 1.55 },
 	},
 	Vesper = {
 		Id = "Vesper",
@@ -158,7 +158,7 @@ local Weapons: { [string]: Weapon } = {
 		Sound = "Shot_SMG",
 		Equip = 0.45,
 		Anims = RIFLE_ANIMS,
-		View = { Hip = Vector3.new(0.5, -0.62, -1.3), EyeRelief = 1.05 },
+		View = { Hip = Vector3.new(0.45, -0.62, -1.5), EyeRelief = 1.25 },
 	},
 	R7 = {
 		Id = "R7",

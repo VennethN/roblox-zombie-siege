@@ -62,7 +62,7 @@ Kit.COLORS = {
 	Steel = rgb(74, 78, 84),
 	SteelDark = rgb(42, 44, 48),
 	Rust = rgb(112, 60, 38),
-	Roof = rgb(46, 46, 48),
+	Roof = rgb(64, 64, 66),
 	RoofTile = rgb(92, 50, 40),
 	Corrugated = rgb(104, 108, 110),
 	Glass = rgb(22, 28, 34),
@@ -709,14 +709,49 @@ function Kit.slopeAt(x: number, z: number): number
 	return math.sqrt(dx * dx + dz * dz)
 end
 
--- Waits until terrain is solid under `point` (terrain writes reach the physics world a frame later).
-function Kit.waitForTerrain(point: Vector3)
+-- Waits until the terrain the physics world sees matches the map's height function at `points`
+-- (terrain writes and clears reach raycasts a frame or more later).
+function Kit.waitForTerrain(points: { Vector3 })
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	params.IgnoreWater = true
+	local deadline = os.clock() + 8
+	repeat
+		local ready = true
+		for _, point in points do
+			local expected = Kit.heightAt(point.X, point.Z)
+			local hit = workspace:Raycast(Vector3.new(point.X, expected + 60, point.Z), Vector3.new(0, -120, 0), params)
+			if not hit or math.abs(hit.Position.Y - expected) > 1.5 then
+				ready = false
+				break
+			end
+		end
+		if ready then
+			return
+		end
+		task.wait(0.05)
+	until os.clock() > deadline
+	warn("[Maps] terrain didn't settle to the expected heights")
+end
+
+-- Clears the terrain and waits until raycasts no longer hit it.
+function Kit.clearTerrain()
+	workspace.Terrain:Clear()
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	local deadline = os.clock() + 5
+	local probes = { Vector3.zero, Vector3.new(-300, 0, 200), Vector3.new(250, 0, -150), Vector3.new(-200, 0, -200), Vector3.new(300, 0, 300) }
 	repeat
-		if workspace:Raycast(point + Vector3.new(0, 300, 0), Vector3.new(0, -700, 0), params) then
+		local any = false
+		for _, p in probes do
+			if workspace:Raycast(p + Vector3.new(0, 400, 0), Vector3.new(0, -800, 0), params) then
+				any = true
+				break
+			end
+		end
+		if not any then
 			return
 		end
 		task.wait(0.05)
@@ -1115,18 +1150,30 @@ end
 function Kit.crates(parent: Instance, base: Vector3, rng: Random, count: number?, color: Color3?)
 	local model = Kit.model("Crates", parent)
 	local n = count or rng:NextInteger(2, 4)
+	-- Up to two crates side by side on the ground, then one on top of them, then more alongside.
+	local tops: { number } = {}
 	for i = 1, n do
 		local size = rng:NextNumber(2.6, 3.6)
-		local stacked = i > 2 and i % 2 == 1
-		local offset = if stacked then Vector3.new(rng:NextNumber(-0.4, 0.4), 0, rng:NextNumber(-0.4, 0.4)) else Vector3.new((i - 1.5) * 3.8, 0, rng:NextNumber(-0.8, 0.8))
-		local y = Kit.heightAt(base.X + offset.X, base.Z + offset.Z)
+		local stacked = i == 3 and #tops >= 2
+		local offset = if stacked then Vector3.new(rng:NextNumber(-0.3, 0.3), 0, rng:NextNumber(-0.3, 0.3)) else Vector3.new(((if i > 3 then i - 1 else i) - 1.5) * 3.8, 0, rng:NextNumber(-0.8, 0.8))
+		local bottom
+		if stacked then
+			bottom = math.min(tops[1], tops[2])
+		else
+			local x, z = base.X + offset.X, base.Z + offset.Z
+			bottom = math.min(Kit.heightAt(x - size / 2, z - size / 2), Kit.heightAt(x + size / 2, z + size / 2), Kit.heightAt(x, z))
+		end
+		local height = size * 0.85
 		Kit.part(model, {
 			Name = "Crate",
-			Size = Vector3.new(size, size * 0.85, size),
-			CFrame = CFrame.new(base.X + offset.X, (if stacked then base.Y + 3 else y) + size * 0.425, base.Z + offset.Z) * CFrame.Angles(0, math.rad(rng:NextNumber(-25, 25)), 0),
+			Size = Vector3.new(size, height, size),
+			CFrame = CFrame.new(base.X + offset.X, bottom + height / 2, base.Z + offset.Z) * CFrame.Angles(0, math.rad(if stacked then rng:NextNumber(-10, 10) else rng:NextNumber(-20, 20)), 0),
 			Color = (color or rgb(104, 80, 52)):Lerp(rgb(70, 54, 40), rng:NextNumber(0, 0.5)),
 			Material = Enum.Material.WoodPlanks,
 		})
+		if not stacked then
+			table.insert(tops, bottom + height)
+		end
 	end
 	return model
 end
@@ -1182,6 +1229,29 @@ function Kit.car(parent: Instance, cf: CFrame, color: Color3, burnt: boolean?)
 		for _, x in { -2.2, 2.2 } do
 			Kit.deco(model, { Name = "Lamp", Size = Vector3.new(1.2, 0.5, 0.2), CFrame = cf * CFrame.new(x, 2, -6.55), Color = rgb(60, 58, 52), Material = Enum.Material.Glass })
 		end
+	end
+	return model
+end
+
+-- A forklift at `cf` (forks towards -Z), optionally carrying a pallet of boxes.
+function Kit.forklift(parent: Instance, cf: CFrame, loaded: boolean?)
+	local model = Kit.model("Forklift", parent)
+	local paint = rgb(196, 150, 40)
+	Kit.part(model, { Name = "Body", Size = Vector3.new(4.4, 3, 7), CFrame = cf * CFrame.new(0, 2.1, 1), Color = paint, Material = Enum.Material.Metal })
+	Kit.part(model, { Name = "Counterweight", Size = Vector3.new(4.4, 2.4, 1.6), CFrame = cf * CFrame.new(0, 2.6, 4.6), Color = rgb(50, 50, 50), Material = Enum.Material.Metal })
+	for _, x in { -1.9, 1.9 } do
+		Kit.deco(model, { Name = "Post", Size = Vector3.new(0.3, 4.6, 0.3), CFrame = cf * CFrame.new(x, 5.9, 2.6), Color = rgb(40, 40, 40), Material = Enum.Material.Metal })
+		Kit.deco(model, { Name = "Mast", Size = Vector3.new(0.5, 8, 0.5), CFrame = cf * CFrame.new(x * 0.7, 4.4, -2.6), Color = rgb(40, 40, 40), Material = Enum.Material.Metal })
+		Kit.deco(model, { Name = "Fork", Size = Vector3.new(0.5, 0.25, 4), CFrame = cf * CFrame.new(x * 0.5, 0.5, -4.8), Color = rgb(40, 40, 40), Material = Enum.Material.Metal })
+	end
+	Kit.deco(model, { Name = "Guard", Size = Vector3.new(4.2, 0.3, 5.6), CFrame = cf * CFrame.new(0, 8.2, 1.4), Color = rgb(40, 40, 40), Material = Enum.Material.Metal })
+	for _, x in { -2.3, 2.3 } do
+		for _, z in { -1.4, 3.4 } do
+			Kit.deco(model, { Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 2, 2), CFrame = cf * CFrame.new(x, 1, z), Color = rgb(22, 22, 22), Material = Enum.Material.Rubber })
+		end
+	end
+	if loaded then
+		Kit.pallet(model, cf * CFrame.new(0, 0.4, -5), "Boxes")
 	end
 	return model
 end
@@ -1565,7 +1635,8 @@ function Kit.building(parent: Instance, cf: CFrame, size: Vector2, options: Buil
 		Kit.wedge(model, { Name = "Roof", Size = Vector3.new(w + 1, rise, d + 1), CFrame = cf * CFrame.new(0, height + rise / 2, 0) * CFrame.Angles(0, math.rad(180), 0), Color = roofColor, Material = Enum.Material.Metal })
 	else
 		Kit.deco(model, { Name = "Parapet", Size = Vector3.new(w + 0.6, 1.4, d + 0.6), CFrame = cf * CFrame.new(0, height + 0.3, 0), Color = color:Lerp(rgb(30, 30, 30), 0.3), Material = material })
-		Kit.deco(model, { Name = "RoofTop", Size = Vector3.new(w - 1, 0.4, d - 1), CFrame = cf * CFrame.new(0, height + 0.8, 0), Color = roofColor, Material = Enum.Material.Concrete })
+		-- The roof membrane sits a little above the parapet's top so the two faces never z-fight.
+		Kit.deco(model, { Name = "RoofTop", Size = Vector3.new(w - 1, 0.4, d - 1), CFrame = cf * CFrame.new(0, height + 0.88, 0), Color = roofColor, Material = Enum.Material.Concrete })
 	end
 	-- Windows: dark glass, a few lit warm.
 	local litChance = opts.LitChance or 0.08
@@ -1759,7 +1830,7 @@ function Kit.fillLots(parent: Instance, min: Vector2, max: Vector2, rng: Random,
 						RoofColor = roofColors[rng:NextInteger(1, #roofColors)],
 						Floors = rng:NextInteger(floorRange[1], floorRange[2]),
 						LitChance = opts.LitChance or 0.05,
-						Faces = { "Front", "Back" },
+						Faces = { "Front" },
 						Rng = rng,
 					})
 				end

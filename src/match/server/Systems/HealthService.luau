@@ -477,7 +477,8 @@ end
 
 function HealthService.damage(character: Model, amount: number, info: Info?): string
 	local s = states[character]
-	if not s or s.Dead or amount <= 0 then
+	-- `not (amount > 0)` also turns away NaN, which would otherwise make the character unkillable.
+	if not s or s.Dead or typeof(amount) ~= "number" or not (amount > 0) then
 		return "Ignored"
 	end
 	local i: Info = info or {}

@@ -308,6 +308,7 @@ Enemies.Brute = {
 Enemies.Leech = {
 	Name = "Leech",
 	FirstAct = 5,
+	HardOnly = true, -- Veteran and Nightmare only (the run director filters wave pools by it)
 	Health = 300,
 	Scrip = 80,
 	WalkSpeed = { 9, 9.5 },

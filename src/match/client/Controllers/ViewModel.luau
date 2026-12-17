@@ -20,31 +20,34 @@ local ViewModel = {}
 
 -- Template space (grip at the origin, forward -Y, up -Z) → camera-aligned (forward -Z, up +Y).
 local GUN_ROT = CFrame.Angles(math.pi / 2, 0, 0)
-local UPPER_ARM = 1.3
-local FOREARM = 1.25
-local SHOULDER_R = Vector3.new(0.85, -1.25, 0.45)
-local SHOULDER_L = Vector3.new(-0.85, -1.25, 0.45)
+local UPPER_ARM = 1.6
+local FOREARM = 1.55
+local SHOULDER_R = Vector3.new(0.8, -1.35, 0.25)
+local SHOULDER_L = Vector3.new(-0.75, -1.35, 0.25)
 
+-- Where the grip sits in front of the camera at the hip, per weapon type (camera space: x right, y up,
+-- -z forward), and how far behind the Sight marker the eye sits when aiming. Checked with
+-- tools/viewmodel_preview.py (Blender renders of these exact poses).
 local DEFAULT_HIP: { [string]: Vector3 } = {
-	Pistol = Vector3.new(0.42, -0.56, -1.3),
-	SMG = Vector3.new(0.5, -0.64, -1.2),
-	Rifle = Vector3.new(0.55, -0.66, -1.15),
-	Shotgun = Vector3.new(0.55, -0.68, -1.1),
-	Bolt = Vector3.new(0.55, -0.68, -1.1),
-	DMR = Vector3.new(0.55, -0.68, -1.1),
-	LMG = Vector3.new(0.6, -0.78, -1.05),
+	Pistol = Vector3.new(0.38, -0.55, -1.55),
+	SMG = Vector3.new(0.45, -0.62, -1.5),
+	Rifle = Vector3.new(0.48, -0.64, -1.5),
+	Shotgun = Vector3.new(0.48, -0.66, -1.45),
+	Bolt = Vector3.new(0.48, -0.66, -1.45),
+	DMR = Vector3.new(0.48, -0.66, -1.45),
+	LMG = Vector3.new(0.52, -0.74, -1.4),
 	Knife = Vector3.new(0.7, -0.75, -1.25),
 	Blade = Vector3.new(0.7, -0.78, -1.2),
 	Axe = Vector3.new(0.55, -1.05, -1.05),
 }
 local DEFAULT_RELIEF: { [string]: number } = {
-	Pistol = 1.3,
-	SMG = 1.0,
-	Rifle = 0.95,
-	Shotgun = 1.0,
+	Pistol = 1.55,
+	SMG = 1.25,
+	Rifle = 1.35,
+	Shotgun = 1.3,
 	Bolt = 0.45,
 	DMR = 0.45,
-	LMG = 1.05,
+	LMG = 1.3,
 }
 
 type Motor = { Motor: Motor6D, Base: CFrame, Rot: CFrame }
@@ -77,6 +80,9 @@ local cycleUntil = 0
 local slideLocked = false
 local lastYaw, lastPitch = 0, 0
 local bobPhase = 0
+local torch: Part? = nil
+local torchOn = true
+local updateTorch: (CFrame, Model) -> ()
 local wallParams = RaycastParams.new()
 wallParams.FilterType = Enum.RaycastFilterType.Exclude
 local nextWallCheck = 0
@@ -454,6 +460,7 @@ function ViewModel.update(dt: number, camera: CFrame)
 		return
 	end
 	model.Parent = workspace.CurrentCamera
+	updateTorch(camera, character)
 	local t = os.clock()
 	-- Mouse sway: the gun lags behind turns.
 	local rx, ry = camera:ToOrientation()
@@ -735,6 +742,11 @@ function ViewModel.update(dt: number, camera: CFrame)
 		* rot
 		* CFrame.Angles(swayV.X * 0.06 + kr.X * 0.02 + math.rad(drift.Y), swayV.Y * 0.06 + kr.Y * 0.02 + math.rad(drift.X), swayV.Z * 0.05 + kr.Z * 0.02 + math.rad(bobRoll))
 	local gunWorld = camera * final * GUN_ROT
+	-- Behind a scope the HUD draws the scope picture; the gun and arms would only block it.
+	local scopedIn = weapon ~= nil and weapon.Scope == true and ClientState.AdsAlpha > 0.92
+	if scopedIn then
+		gunHidden = true
+	end
 	if main and gun then
 		main.CFrame = gunWorld * mainOffset
 		for _, part in gun:GetDescendants() do
@@ -745,7 +757,7 @@ function ViewModel.update(dt: number, camera: CFrame)
 		main.LocalTransparencyModifier = if gunHidden then 1 else 0
 	end
 	-- Arms
-	if not weapon and not (a and a.Kind == "UseItem") then
+	if scopedIn or (not weapon and not (a and a.Kind == "UseItem")) then
 		setArmsVisible(false)
 		return
 	end
@@ -776,6 +788,58 @@ function ViewModel.update(dt: number, camera: CFrame)
 	if rightHidden then
 		arms.RHand.Transparency = 1
 	end
+end
+
+-- Your own flashlight hangs off the camera so it points where you look (L toggles it); the one the
+-- server puts on your head (for everyone else to see) is turned off on your screen.
+updateTorch = function(camera: CFrame, character: Model)
+	if not torch then
+		local part = Instance.new("Part")
+		part.Name = "Torch"
+		part.Size = Vector3.new(0.1, 0.1, 0.1)
+		part.Transparency = 1
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		local light = Instance.new("SpotLight")
+		light.Name = "Beam"
+		light.Face = Enum.NormalId.Front
+		light.Angle = 52
+		light.Range = 70
+		light.Brightness = 2.6
+		light.Color = Color3.fromRGB(255, 240, 215)
+		light.Shadows = true
+		light.Parent = part
+		local spill = Instance.new("PointLight")
+		spill.Range = 8
+		spill.Brightness = 0.5
+		spill.Color = Color3.fromRGB(255, 235, 210)
+		spill.Parent = part
+		part.Parent = container
+		torch = part
+	end
+	local t = torch :: Part
+	t.CFrame = camera * CFrame.new(0.35, -0.25, -0.6)
+	for _, light in t:GetChildren() do
+		if light:IsA("Light") then
+			light.Enabled = torchOn
+		end
+	end
+	local head = character:FindFirstChild("Head")
+	local headLight = head and head:FindFirstChild("Flashlight")
+	if headLight then
+		for _, light in headLight:GetChildren() do
+			if light:IsA("Light") and light.Enabled then
+				light.Enabled = false
+			end
+		end
+	end
+end
+
+function ViewModel.toggleTorch()
+	torchOn = not torchOn
 end
 
 function ViewModel.init()

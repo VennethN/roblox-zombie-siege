@@ -1,6 +1,6 @@
 -- Sound catalogue (docs/AUDIO.md). Every region of the uploaded sprite files (Generated/AudioRegions) is a
--- cue: numbered regions ("Shot_Rifle1", "Shot_Rifle2", ...) are variants of one cue ("Shot_Rifle") and
--- one is picked at random. Levels and pitches per cue are below; loops come from the regions file.
+-- cue: in the sound-effect files, numbered regions ("Shot_Rifle1", "Shot_Rifle2", ...) are variants of one
+-- cue ("Shot_Rifle") and one is picked at random; in the music and ambience files every region is a cue. Levels and pitches per cue are below; loops come from the regions file.
 -- Before the audio is uploaded, a few cues fall back to Roblox's built-in sounds; the rest are silent.
 local Generated = script.Parent:WaitForChild("Generated")
 local AssetIds = require(Generated:WaitForChild("AssetIds")) :: any
@@ -109,8 +109,10 @@ for file, data in AudioRegions do
 	for _, name in data.Loops or {} do
 		loops[name] = true
 	end
+	-- Music and ambience files hold one cue per region ("Combat1" is its own track, not a variant).
+	local onePerRegion = string.match(file, "^Music") ~= nil or string.match(file, "^Ambience") ~= nil
 	for region in data.Regions do
-		local cue = string.match(region, "^(.-)%d+$") or region
+		local cue = if onePerRegion then region else (string.match(region, "^(.-)%d+$") or region)
 		if cue == "" then
 			cue = region
 		end

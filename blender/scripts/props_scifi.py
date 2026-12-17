@@ -76,7 +76,8 @@ def weapon_markers(prop, col, extra=()):
 
 def bevel_box(bm, center, size, bevel=0.04, rot=None):
     verts = bm_box(bm, Vector(center), size, rot)
-    edges = list({e for v in verts for e in v.link_edges})
+    bm.edges.index_update()
+    edges = sorted({e for v in verts for e in v.link_edges}, key=lambda e: e.index)   # stable order between builds
     if bevel > 0:
         bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=1, affect="EDGES")
 

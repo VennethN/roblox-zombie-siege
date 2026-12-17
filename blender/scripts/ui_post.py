@@ -1,6 +1,10 @@
 """Stage 7: finish the UI renders (plain Python + Pillow).
 
-    python3 blender/scripts/ui_post.py
+    python3 blender/scripts/ui_post.py             # the sci-fi images (blender/build/ui)
+    python3 blender/scripts/ui_post.py grounded    # the grounded images (blender/build/ui_grounded)
+
+Grounded mode (docs/ASSETS.md "UI images"): desaturates the render, adds a thin dark outline and no glow,
+and writes assets/ui/<Name>.png plus assets/previews/ui_sheet_grounded.png.
 
 Adds a dark outline and a soft glow in the hero's accent colour to each render in blender/build/ui/,
 writes the 256 x 256 transparent PNGs to assets/ui/, and a review sheet to assets/previews/ui_sheet.png
@@ -9,7 +13,9 @@ showing every image at full size and at 64 px (the size the HUD uses).
 
 import os
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+import sys
+
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -38,6 +44,9 @@ ORDER = [
     "Icon_Juggernaut_Primary", "Icon_Juggernaut_Heavy", "Icon_Juggernaut_Q", "Icon_Juggernaut_E", "Icon_Juggernaut_F",
 ]
 HEROES = ("Vanguard", "Commando", "Ravager", "Medic", "Marksman", "Juggernaut")
+# Names the grounded rebuild took over (its class portraits); the sci-fi versions stay uploaded under their
+# old ids (assets/manifest.json "previous_ids").
+GROUNDED_OWNS = {"Portrait_Medic", "Portrait_Vanguard"}
 
 
 def accent_for(name):
@@ -80,6 +89,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     done = []
     for name in ORDER:
+        if name in GROUNDED_OWNS:
+            continue        # the grounded class portraits use these names now (docs/ASSETS.md)
         if os.path.exists(os.path.join(RAW, name + ".png")):
             done.append((name, finish(name)))
     cols = 6
@@ -104,5 +115,64 @@ def main():
     print("UI_SHEET", os.path.relpath(SHEET, REPO), len(done))
 
 
+RAW_GROUNDED = os.path.join(REPO, "blender", "build", "ui_grounded")
+SHEET_GROUNDED = os.path.join(REPO, "assets", "previews", "ui_sheet_grounded.png")
+
+
+def finish_grounded(name):
+    """Desaturated render with a soft contrast lift and a thin dark outline; no coloured glow."""
+    im = Image.open(os.path.join(RAW_GROUNDED, name + ".png")).convert("RGBA")
+    alpha = im.getchannel("A")
+    rgb = im.convert("RGB")
+    grey = ImageOps.grayscale(rgb).convert("RGB")
+    rgb = Image.blend(rgb, grey, 0.5)
+    rgb = ImageEnhance.Contrast(rgb).enhance(1.1)
+    rgb = ImageEnhance.Brightness(rgb).enhance(1.04)
+    body = rgb.convert("RGBA")
+    body.putalpha(alpha)
+    outline_alpha = alpha.filter(ImageFilter.MaxFilter(5)).point(lambda a: 235 if a > 24 else int(a * 9.8))
+    outline = Image.new("RGBA", im.size, (16, 17, 19, 0))
+    outline.putalpha(outline_alpha)
+    shadow_alpha = alpha.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(3)).point(lambda a: int(a * 0.35))
+    shadow = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    shadow.paste(Image.new("RGBA", im.size, (0, 0, 0, 255)), (2, 3), shadow_alpha)
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    out.alpha_composite(shadow)
+    out.alpha_composite(outline)
+    out.alpha_composite(body)
+    out.save(os.path.join(OUT, name + ".png"), optimize=True)
+    return out
+
+
+def main_grounded():
+    os.makedirs(OUT, exist_ok=True)
+    names = sorted(f[:-4] for f in os.listdir(RAW_GROUNDED) if f.endswith(".png"))
+    order = {"Portrait": 0, "Item": 1, "Ability": 2}
+    names.sort(key=lambda n: (order.get(n.split("_")[0], 9), n))
+    done = [(name, finish_grounded(name)) for name in names]
+    cols, cell = 8, 280
+    rows = (len(done) + cols - 1) // cols
+    per_strip = (cols * cell - 12) // 70
+    small_h = 20 + 70 * ((len(done) + per_strip - 1) // per_strip) + 20
+    sheet = Image.new("RGB", (cols * cell, 60 + rows * (cell + 24) + small_h), (58, 60, 64))
+    d = ImageDraw.Draw(sheet)
+    d.text((12, 14), "Grounded UI images (256 px, transparent) and at 64 px", fill=(255, 255, 255), font=font(28))
+    for i, (name, im) in enumerate(done):
+        x = (i % cols) * cell + 12
+        y = 60 + (i // cols) * (cell + 24)
+        sheet.paste(im, (x, y), im)
+        d.text((x, y + 258), name, fill=(220, 225, 232), font=font(14))
+    y = 60 + rows * (cell + 24) + 20
+    for i, (name, im) in enumerate(done):
+        small = im.resize((64, 64), Image.LANCZOS)
+        x = 12 + (i % per_strip) * 70
+        sheet.paste(small, (x, y + (i // per_strip) * 70), small)
+    sheet.save(SHEET_GROUNDED, optimize=True)
+    print("UI_SHEET", os.path.relpath(SHEET_GROUNDED, REPO), len(done))
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["grounded"]:
+        main_grounded()
+    else:
+        main()

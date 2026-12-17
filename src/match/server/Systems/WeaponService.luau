@@ -458,7 +458,8 @@ local function onFire(player: Player, slot: any, shots: any)
 		if typeof(id) ~= "number" or typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" or typeof(seed) ~= "number" then
 			continue
 		end
-		if direction.Magnitude < 0.5 or direction.Magnitude > 1.5 or not shotOriginValid(character, origin) then
+		local length = direction.Magnitude
+		if not (length >= 0.5 and length <= 1.5) or typeof(seed) ~= "number" or seed ~= seed or not shotOriginValid(character, origin) then
 			continue
 		end
 		-- Rate limit with a little slack for network jitter: a budget refilled at the fire rate.
@@ -602,6 +603,11 @@ local function onHit(player: Player, hits: any)
 		if not shot or typeof(part) ~= "Instance" or not part:IsA("BasePart") or typeof(position) ~= "Vector3" then
 			continue
 		end
+		-- NaN or huge coordinates would slip through every distance check below.
+		local reach = (position - shot.Origin).Magnitude
+		if not (reach < 5000) then
+			continue
+		end
 		if typeof(pellet) ~= "number" or pellet < 1 or pellet > #shot.Pellets then
 			pellet = 1
 		end
@@ -636,7 +642,7 @@ local function onHit(player: Player, hits: any)
 			end
 			shot.Hit[target] = true
 			shot.Pierced[pellet] = pierced + 1
-			local zone = Damage.zoneOf(part.Name)
+			local zone = Damage.zoneOfPart(part)
 			local distance = (position - shot.Origin).Magnitude
 			local amount = Damage.bullet(weapon, zone, distance, pierced, PlayerStats.all(player))
 			amount *= damageModifiers(l, shot, target, distance)
@@ -841,7 +847,7 @@ function WeaponService.botFire(bot: Model, aimPoint: Vector3): boolean
 		if result then
 			local target = ctx.Infected.isInfected(result.Instance)
 			if target then
-				local zone = Damage.zoneOf(result.Instance.Name)
+				local zone = Damage.zoneOfPart(result.Instance)
 				local amount = Damage.bullet(weapon, zone, result.Distance, 0, PlayerStats.all(bot)) * 0.85
 				local delay = Ballistics.travelTime(result.Distance, weapon.Velocity or 2000)
 				task.delay(delay, function()

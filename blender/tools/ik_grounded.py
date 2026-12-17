@@ -236,6 +236,60 @@ def lowest(pose):
     return min(float(corners(tf, p)[:, 1].min()) for p in BOX)
 
 
+def solve_ground(pose, free, contacts=(), targets=None, ref_w=0.002, seed=4, restarts=6, lt_y=False):
+    """Adjust the joints in `free` of a full-body pose so the parts in `contacts` rest on the ground (their
+    lowest corner at y = 0) and no part goes below it, staying close to the given pose.
+    targets: {(part, local point): world point} soft targets. lt_y: also move LowerTorso up/down."""
+    rng = np.random.default_rng(seed)
+    base = {k: tuple(v) for k, v in pose.items()}
+    x_ref = []
+    for j in free:
+        x_ref += list(base.get(j, (0, 0, 0))[:3])
+    if lt_y:
+        x_ref.append(base["LowerTorso"][4])
+    x_ref = np.array(x_ref, float)
+
+    def pose_of(x):
+        p = dict(base)
+        for i, j in enumerate(free):
+            v = list(x[3 * i:3 * i + 3])
+            if j.endswith("LowerLeg") or j.endswith("LowerArm"):
+                v = [v[0], 0.0, 0.0]
+            p[j] = tuple(v) + tuple(base.get(j, (0, 0, 0, 0, 0, 0))[3:6]) if j == "LowerTorso" else tuple(v)
+        if lt_y:
+            lt = list(p["LowerTorso"]) + [0.0] * (6 - len(p["LowerTorso"]))
+            lt[4] = x[-1]
+            p["LowerTorso"] = tuple(lt)
+        return p
+
+    def cost(x):
+        p = pose_of(x)
+        tf = fk(p)
+        c = ref_w * np.sum((x - x_ref) ** 2)
+        for part in BOX:
+            lo = float(corners(tf, part)[:, 1].min())
+            if lo < 0:
+                c += 300 * lo * lo
+        for part in contacts:
+            lo = float(corners(tf, part)[:, 1].min())
+            c += 100 * lo * lo
+        for (part, local), world in (targets or {}).items():
+            c += 40 * np.sum((apply(tf[part], np.asarray(local)) - np.asarray(world)) ** 2)
+        return c
+
+    best = None
+    for k in range(restarts):
+        x0 = x_ref + (rng.normal(0, 8, len(x_ref)) if k else 0)
+        if lt_y and k:
+            x0[-1] = x_ref[-1]
+        res = minimize(cost, x0, method="L-BFGS-B", options={"maxiter": 6000})
+        if best is None or res.fun < best[0]:
+            best = (res.fun, res.x)
+    p = pose_of(best[1])
+    return {j: tuple(round(float(a), 2 if j == "LowerTorso" else 1) for a in p[j]) for j in list(free) +
+            (["LowerTorso"] if lt_y else [])}, best[0]
+
+
 # ---------------------------------------------------------------------------
 # Poses
 # ---------------------------------------------------------------------------
@@ -263,8 +317,8 @@ def main():
     out["P_KICK"] = kick
 
     # Reload: gun in close, canted; left hand drops the magazine, takes one from the left hip, seats it, racks.
-    rl_body = {"UpperTorso": (-8.0, 0.0, 0.0), "Head": (-14.0, 0.0, 0.0)}
-    rl = dict(right=(0.22, 3.36, -0.78), fwd=(-0.1, 0.32, -1.0), up=(-0.45, 1.0, 0.2))
+    rl_body = {"UpperTorso": (-8.0, -14.0, 0.0), "Head": (-16.0, 13.0, 0.0)}
+    rl = dict(right=(-0.05, 3.22, -0.82), fwd=(-0.2, 0.3, -1.0), up=(-0.45, 1.0, 0.2))
     rl_in, _ = solve_arms(rl_body, left=(-0.75, 3.05, -0.72), left_axes={"-Y": (0.2, -1, -0.3)}, near=hold, near_w=0.1,
                           **rl)
     report_arms("RL_DROP", rl_body, rl_in, left=(-0.75, 3.05, -0.72))
@@ -273,12 +327,12 @@ def main():
     rl_pouch, _ = solve_arms(rl_body, right_fixed=right_rl, left=pouch, left_axes={"-Y": (0, -1, -0.2)}, start=rl_in,
                              near=rl_in, near_w=0.05)
     report_arms("RL_POUCH", rl_body, rl_pouch, left=pouch)
-    rl_bring, _ = solve_arms(rl_body, right_fixed=right_rl, left_gun=(P9_MAG_BASE[0], P9_MAG_BASE[1], P9_MAG_BASE[2] - 0.38),
-                             left_axes_gun={"-Y": (0, 0, 1.0)}, start=rl_pouch, near=rl_pouch, near_w=0.05)
-    report_arms("RL_BRING", rl_body, rl_bring, (P9_MAG_BASE[0], P9_MAG_BASE[1], P9_MAG_BASE[2] - 0.38))
-    rl_seat, _ = solve_arms(rl_body, right_fixed=right_rl, left_gun=(P9_MAG_BASE[0], P9_MAG_BASE[1], P9_MAG_BASE[2] - 0.2),
-                            left_axes_gun={"-Y": (0, 0, 1.0)}, start=rl_bring, near=rl_bring, near_w=0.05)
-    report_arms("RL_SEAT", rl_body, rl_seat, (P9_MAG_BASE[0], P9_MAG_BASE[1], P9_MAG_BASE[2] - 0.2))
+    rl_bring, _ = solve_arms(rl_body, right_fixed=right_rl, left_gun=(P9_MAG_BASE[0], P9_MAG_BASE[1], P9_MAG_BASE[2] - 0.3),
+                             start=rl_pouch, near=rl_pouch, near_w=0.02, left_clear=-0.2)
+    report_arms("RL_BRING", rl_body, rl_bring, (P9_MAG_BASE[0], P9_MAG_BASE[1], P9_MAG_BASE[2] - 0.3))
+    rl_seat, _ = solve_arms(rl_body, right_fixed=right_rl, left_gun=(P9_MAG_BASE[0], P9_MAG_BASE[1], P9_MAG_BASE[2] - 0.16),
+                            start=rl_bring, near=rl_bring, near_w=0.02, left_clear=-0.2)
+    report_arms("RL_SEAT", rl_body, rl_seat, (P9_MAG_BASE[0], P9_MAG_BASE[1], P9_MAG_BASE[2] - 0.16))
     rack_at = (P9_SLIDE_REAR[0] - 0.05, P9_SLIDE_REAR[1] + 0.05, P9_SLIDE_REAR[2] + 0.22)
     rl_grab, _ = solve_arms(rl_body, right_fixed=right_rl, left_gun=rack_at, left_axes_gun={"-Y": (0.2, 0.3, -1.0)},
                             start=rl_seat, near=rl_seat, near_w=0.05)
@@ -299,25 +353,25 @@ def main():
     out["P_SPRINT_R"] = {k: sprint_r[k] for k in ARMS[:3]}
 
     print("\n== Crouch: LowerTorso 1.1 down, both soles flat, left foot ahead")
-    crouch_lt = (0.0, 0.0, 0.0, 0.0, -1.1, 0.0)
-    feet = {"Right": (0.55, 0.3, 0.32), "Left": (-0.55, 0.3, -0.34)}
+    crouch_lt = (0.0, 0.0, 0.0, 0.0, -1.1, 0.3)
+    feet = {"Right": (0.56, 0.3, -0.12), "Left": (-0.56, 0.3, -0.6)}
     legs, c = solve_legs(crouch_lt, feet, knee_out=6.0)
     pose = {"LowerTorso": crouch_lt}
     pose.update(legs)
     print("  CROUCH legs %s cost %.4f ground %s" % (legs, c, ground(pose)))
     out["CROUCH_LT"] = crouch_lt
     out["CROUCH_LEGS"] = legs
-    lt_b = (0.0, 0.0, 0.0, 0.0, -1.13, 0.0)
+    lt_b = (0.0, 0.0, 0.0, 0.0, -1.13, 0.3)
     legs_b, _ = solve_legs(lt_b, feet, knee_out=6.0)
     out["CROUCH_LEGS_B"] = legs_b
     out["CROUCH_LT_B"] = lt_b
     # Crouch walk: four keys (left contact, passing, right contact, passing), stride about 1.4 studs.
     walk = {}
     for name, lt, f in (
-        ("CW_L", (0, 4, 0, 0, -1.12, 0), {"Right": (0.55, 0.3, 0.6), "Left": (-0.55, 0.3, -0.7)}),
-        ("CW_PASS_R", (0, 0, 0, 0, -1.04, 0), {"Right": (0.55, 0.45, 0.05), "Left": (-0.55, 0.3, -0.05)}),
-        ("CW_R", (0, -4, 0, 0, -1.12, 0), {"Right": (0.55, 0.3, -0.7), "Left": (-0.55, 0.3, 0.6)}),
-        ("CW_PASS_L", (0, 0, 0, 0, -1.04, 0), {"Right": (0.55, 0.3, -0.05), "Left": (-0.55, 0.45, 0.05)}),
+        ("CW_L", (0, 4, 0, 0, -1.1, 0.3), {"Right": (0.56, 0.3, 0.02), "Left": (-0.56, 0.3, -0.82)}),
+        ("CW_PASS_R", (0, 0, 0, 0, -1.04, 0.3), {"Right": (0.56, 0.44, -0.42), "Left": (-0.56, 0.3, -0.4)}),
+        ("CW_R", (0, -4, 0, 0, -1.1, 0.3), {"Right": (0.56, 0.3, -0.82), "Left": (-0.56, 0.3, 0.02)}),
+        ("CW_PASS_L", (0, 0, 0, 0, -1.04, 0.3), {"Right": (0.56, 0.3, -0.4), "Left": (-0.56, 0.44, -0.42)}),
     ):
         lg_, c = solve_legs(lt, f, knee_out=5.0, toe=None)
         p = {"LowerTorso": lt}
@@ -327,8 +381,10 @@ def main():
     out["CROUCH_WALK"] = walk
 
     print("\n== Use_Bandage: right hand circling the left forearm")
-    bd_body = {"UpperTorso": (-10.0, 6.0, 0.0), "Head": (-22.0, -4.0, 0.0)}
-    left_arm = {"LeftUpperArm": (52.0, 0.0, 28.0), "LeftLowerArm": (68.0, 0, 0), "LeftHand": (0.0, 0.0, 0.0)}
+    bd_body = {"UpperTorso": (-10.0, 24.0, 0.0), "Head": (-22.0, -18.0, 0.0)}
+    la, _ = solve_arms(bd_body, left=(0.3, 3.15, -1.15), left_axes={"-Y": (1.0, 0.1, -0.25)}, right=(1.3, 2.2, -0.3),
+                       restarts=12)
+    left_arm = {k: la[k] for k in ARMS[3:]}
     p = dict(bd_body)
     p.update(left_arm)
     p.update({"RightUpperArm": (0, 0, 0), "RightLowerArm": (0, 0, 0), "RightHand": (0, 0, 0)})
@@ -340,9 +396,9 @@ def main():
     print("  forearm centre %s axis %s" % (np.round(fa_c, 2), np.round(fa_ax, 2)))
     wraps = []
     prev = None
-    for k, a in enumerate((90, 0, -90, -180, 90, 0)):
+    for k, a in enumerate((0, -90, -180, -90, 0, -90)):            # top, front, under, front, top, front
         r = math.radians(a)
-        target = fa_c + 0.62 * (math.cos(r) * n2 + math.sin(r) * n1) + fa_ax * (0.12 * k - 0.3)
+        target = fa_c + 0.58 * (math.cos(r) * n2 + math.sin(r) * n1) + fa_ax * (0.1 * k - 0.25)
         arms, c = solve_arms(bd_body, right=target, left_fixed=left_arm, start=prev, near=prev, near_w=0.05,
                              restarts=10)
         wraps.append(arms)
@@ -381,14 +437,16 @@ def main():
     print("  kneel legs %s ground %s" % (kneel, ground(kp)))
     mk_body = {"LowerTorso": mk_lt, "UpperTorso": (-14.0, 10.0, 0.0), "Head": (-20.0, -6.0, 0.0)}
     mk_body.update(kneel)
-    mk_left = {"LeftUpperArm": (35.0, 0.0, 30.0), "LeftLowerArm": (60.0, 0, 0), "LeftHand": (0.0, 0.0, 0.0)}
+    la, _ = solve_arms(mk_body, left=(0.25, 2.45, -1.25), left_axes={"-Y": (1.0, 0.0, -0.3)}, right=(1.1, 2.0, -0.5),
+                       restarts=12)
+    mk_left = {k: la[k] for k in ARMS[3:]}
     q = dict(mk_body)
     q.update(mk_left)
     q.update({"RightUpperArm": (0, 0, 0), "RightLowerArm": (0, 0, 0), "RightHand": (0, 0, 0)})
     tfm = fk(q)
-    left_upper = apply(tfm["LeftUpperArm"], np.array([-1.5, 3.3, -0.62]))
-    left_fore = apply(tfm["LeftLowerArm"], np.array([-1.5, 2.45, -0.62]))
-    chest = apply(tfm["UpperTorso"], np.array([-0.3, 3.3, -0.75]))
+    left_upper = apply(tfm["LeftLowerArm"], np.array([-1.5, 2.75, -0.62]))      # top face of the forearm
+    left_fore = apply(tfm["LeftLowerArm"], np.array([-1.5, 2.3, -0.62]))
+    chest = apply(tfm["UpperTorso"], np.array([-0.25, 3.0, -0.95]))
     mk = {}
     prev = None
     for name, target in (("MK_ARM", left_fore), ("MK_ARM2", left_upper), ("MK_CHEST", chest),
@@ -404,6 +462,49 @@ def main():
     out["MK_BODY"] = {"UpperTorso": mk_body["UpperTorso"], "Head": mk_body["Head"]}
     out["MK_LEFT"] = mk_left
     out.update(mk)
+
+    print("\n== Slide: leaning back on the ground, right leg out, left leg tucked under it")
+    sl = {"LowerTorso": (32.0, 0.0, 0.0, 0.0, -1.6, 0.25), "UpperTorso": (-12.0, 0.0, 0.0), "Head": (-16.0, 0.0, 0.0),
+          "RightUpperLeg": (56.0, 0.0, 4.0), "RightLowerLeg": (-6.0, 0.0, 0.0), "RightFoot": (-18.0, 0.0, 0.0),
+          "LeftUpperLeg": (52.0, -60.0, -30.0), "LeftLowerLeg": (-100.0, 0.0, 0.0), "LeftFoot": (10.0, 0.0, 0.0),
+          "RightUpperArm": (55.0, 0.0, 22.0), "RightLowerArm": (35.0, 0.0, 0.0), "LeftUpperArm": (-35.0, 0.0, -28.0),
+          "LeftLowerArm": (12.0, 0.0, 0.0)}
+    legs_free = ("RightUpperLeg", "RightLowerLeg", "RightFoot", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot")
+    slide, c = solve_ground(sl, legs_free + ("LeftUpperArm",), contacts=("RightUpperLeg", "LeftLowerLeg", "LowerTorso"),
+                            targets={("LeftFoot", tuple(PIVOT["LeftFoot"])): (0.25, 0.25, -0.75)}, lt_y=True)
+    p = dict(sl)
+    p.update(slide)
+    print("  SLIDE %s cost %.4f lowest %.3f ground %s" % (slide, c, lowest(p), ground(p)))
+    out["SLIDE"] = slide
+
+    for name, pose, contacts in (
+        ("SLIDE_IN", {"LowerTorso": (14.0, 0.0, 0.0, 0.0, -0.62, 0.1), "UpperTorso": (-6.0, 0.0, 0.0),
+                      "RightUpperLeg": (52.0, 0.0, 0.0), "RightLowerLeg": (-30.0, 0.0, 0.0), "RightFoot": (-10.0, 0.0, 0.0),
+                      "LeftUpperLeg": (40.0, 0.0, 0.0), "LeftLowerLeg": (-62.0, 0.0, 0.0), "LeftFoot": (22.0, 0.0, 0.0)},
+         ("LeftFoot",)),
+        ("SLIDE_OUT", {"LowerTorso": (10.0, 0.0, 0.0, 0.0, -0.72, 0.15), "UpperTorso": (-14.0, 0.0, 0.0),
+                       "RightUpperLeg": (62.0, 0.0, 0.0), "RightLowerLeg": (-62.0, 0.0, 0.0), "RightFoot": (0.0, 0.0, 0.0),
+                       "LeftUpperLeg": (60.0, 0.0, 0.0), "LeftLowerLeg": (-100.0, 0.0, 0.0), "LeftFoot": (40.0, 0.0, 0.0)},
+         ("RightFoot", "LeftFoot")),
+    ):
+        sol, c = solve_ground(pose, legs_free, contacts=contacts, lt_y=True)
+        q = dict(pose)
+        q.update(sol)
+        print("  %s %s lowest %.3f ground %s" % (name, sol, lowest(q), ground(q)))
+        out[name] = sol
+
+    print("\n== Shellback_Curl: kneeling ball, back up, arms round the head")
+    cu = {"LowerTorso": (-55.0, 0.0, 0.0, 0.0, -1.35, 0.3), "UpperTorso": (-38.0, 0.0, 0.0), "Head": (-35.0, 0.0, 0.0),
+          "RightUpperLeg": (130.0, 0.0, 6.0), "RightLowerLeg": (-140.0, 0.0, 0.0), "RightFoot": (40.0, 0.0, 0.0),
+          "LeftUpperLeg": (130.0, 0.0, -6.0), "LeftLowerLeg": (-140.0, 0.0, 0.0), "LeftFoot": (40.0, 0.0, 0.0),
+          "RightUpperArm": (120.0, 0.0, -35.0), "RightLowerArm": (125.0, 0.0, 0.0),
+          "LeftUpperArm": (120.0, 0.0, 35.0), "LeftLowerArm": (125.0, 0.0, 0.0)}
+    curl, c = solve_ground(cu, legs_free + ("RightUpperArm", "LeftUpperArm"),
+                           contacts=("RightLowerLeg", "LeftLowerLeg", "RightFoot", "LeftFoot"), lt_y=True)
+    p = dict(cu)
+    p.update(curl)
+    print("  CURL %s cost %.4f lowest %.3f ground %s" % (curl, c, lowest(p), ground(p)))
+    out["CURL"] = curl
 
     with open(OUT, "w") as fh:
         fh.write('"""GENERATED by blender/tools/ik_grounded.py: joint angles (degrees of Roblox CFrame.Angles) for the\n'

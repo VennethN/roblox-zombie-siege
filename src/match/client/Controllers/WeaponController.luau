@@ -743,8 +743,6 @@ function WeaponController.init()
 			primaryDown()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			secondary(true)
-		elseif input.UserInputType == Enum.UserInputType.MouseWheel then
-			cycle(if input.Position.Z > 0 then -1 else 1)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
@@ -825,6 +823,12 @@ function WeaponController.init()
 			WeaponController.quickHeal()
 		end
 	end, Enum.KeyCode.H, Enum.KeyCode.DPadDown)
+	bind("SiegeTorch", function(state)
+		if state == Enum.UserInputState.Begin then
+			ViewModel.toggleTorch()
+			EffectsController.playSound("UI_Click", nil, 0.6)
+		end
+	end, Enum.KeyCode.L, Enum.KeyCode.DPadUp)
 	bind("SiegeAbilityQ", function(state)
 		if state == Enum.UserInputState.Begin then
 			ability("Q")

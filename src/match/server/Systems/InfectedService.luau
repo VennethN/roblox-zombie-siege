@@ -533,8 +533,26 @@ local function bodyPartFor(pieceName: string): string?
 	return best
 end
 
--- Fits an Inf_*/Boss_* accessory set over the rig like AssetLoader.mountArmor: each piece is placed
--- relative to its body part as in the blocky rest pose, stretched to the part's actual size.
+-- Makes a mounted accessory piece part of the infected: hittable (with the Zone of the body part it
+-- sits on), weightless, never colliding; Glow pieces glow in the kind's colour.
+local function finishGearPiece(piece: BasePart, partName: string, cfg: any)
+	piece.Anchored = false
+	piece.CanCollide = false
+	piece.CanTouch = false
+	piece.CanQuery = true
+	piece.Massless = true
+	piece.CollisionGroup = COLLISION_GROUP
+	piece:SetAttribute("Zone", zoneOf(partName))
+	if string.find(baseName(piece.Name), "Glow") then
+		piece.Material = Enum.Material.Neon
+		piece.Color = cfg.Glow or cfg.Eyes or piece.Color
+		piece.CastShadow = false
+	end
+end
+
+-- Mounts the kind's Blender accessory set (Inf_*, Boss_*) when it is uploaded, fitted by the core's
+-- AssetLoader.mountKit (each piece placed relative to its body part as in the blocky rest pose and
+-- stretched to the part's size). Without mountKit it fits the pieces the same way itself.
 local function mountGear(model: Model, cfg: any): boolean
 	local name = cfg.Accessory
 	if not (name and AssetLoader and AssetLoader.has) then
@@ -544,15 +562,33 @@ local function mountGear(model: Model, cfg: any): boolean
 	if not (okHas and has) then
 		return false
 	end
-	local okClone, gear = pcall(AssetLoader.clone, name)
-	if not okClone or typeof(gear) ~= "Instance" then
-		return false
+	if AssetLoader.removeKit then
+		pcall(AssetLoader.removeKit, model)
 	end
 	local old = model:FindFirstChild("InfectedGear")
 	if old then
 		old:Destroy()
 	end
 	local mounted = 0
+	if AssetLoader.mountKit then
+		local ok, kit = pcall(AssetLoader.mountKit, model, name)
+		if not ok or typeof(kit) ~= "Instance" then
+			return false
+		end
+		for _, piece in kit:GetDescendants() do
+			if piece:IsA("BasePart") then
+				local weld = piece:FindFirstChildOfClass("WeldConstraint")
+				local bodyPart = weld and (if weld.Part0 == piece then weld.Part1 else weld.Part0)
+				finishGearPiece(piece, if bodyPart then bodyPart.Name else (bodyPartFor(piece.Name) or "UpperTorso"), cfg)
+				mounted += 1
+			end
+		end
+		return mounted > 0
+	end
+	local okClone, gear = pcall(AssetLoader.clone, name)
+	if not okClone or typeof(gear) ~= "Instance" then
+		return false
+	end
 	for _, piece in gear:GetDescendants() do
 		if piece:IsA("BasePart") then
 			local partName = bodyPartFor(piece.Name)
@@ -563,18 +599,7 @@ local function mountGear(model: Model, cfg: any): boolean
 				local stretch = bodyPart.Size / rest.Size
 				piece.Size = piece.Size * stretch
 				piece.CFrame = bodyPart.CFrame * CFrame.new(offset.Position * stretch) * offset.Rotation
-				piece.Anchored = false
-				piece.CanCollide = false
-				piece.CanTouch = false
-				piece.CanQuery = true
-				piece.Massless = true
-				piece.CollisionGroup = COLLISION_GROUP
-				piece:SetAttribute("Zone", zoneOf(partName))
-				if string.find(baseName(piece.Name), "Glow") then
-					piece.Material = Enum.Material.Neon
-					piece.Color = cfg.Glow or cfg.Eyes or piece.Color
-					piece.CastShadow = false
-				end
+				finishGearPiece(piece, partName, cfg)
 				local weld = Instance.new("WeldConstraint")
 				weld.Part0 = bodyPart
 				weld.Part1 = piece
@@ -1177,7 +1202,9 @@ local function currentWaypoint(entry: Entry, position: Vector3): Vector3?
 		return nil
 	end
 	local i = entry.PathIndex
-	local reach = 2.6 * math.max(1, entry.Scale * 0.8)
+	-- Fast ones look further ahead so they don't stop short of a waypoint between two thinks.
+	local speed = if entry.Humanoid then entry.Humanoid.WalkSpeed else 10
+	local reach = math.max(2.6 * math.max(1, entry.Scale * 0.8), speed * 0.3)
 	while i <= #path do
 		local wp = path[i].Position
 		local d = flatDist(position, wp)
@@ -1279,6 +1306,25 @@ local function chase(entry: Entry, t: number, target: Model, targetRoot: BasePar
 		-- No path (yet): head straight for it and let the stuck check sort out walls.
 		steer(entry, targetPosition, t, 0.8, math.max(0, distance - standoff))
 	end
+end
+
+-- In the scrum round a target: steps sideways round it, away from its neighbours, instead of
+-- standing inside them. Returns whether it moved.
+local function spaceOut(entry: Entry, targetPosition: Vector3): boolean
+	local position = entry.Root.Position
+	local push = separation(entry, position)
+	if push.Magnitude < 0.3 then
+		return false
+	end
+	local radial = flatUnit(position - targetPosition)
+	local sideways = push - radial * push:Dot(radial)
+	local direction = sideways + radial * 0.2
+	if direction.Magnitude < 0.05 then
+		direction = Vector3.new(-radial.Z, 0, radial.X)
+	end
+	entry.Humanoid:MoveTo(position + direction.Unit * 1.8)
+	entry.WantsMove = false -- a shuffle, not a journey: the stuck check leaves it alone
+	return true
 end
 
 -- Backs away from a point (a Spitter keeping its distance, a Leech hanging back).
@@ -1444,14 +1490,20 @@ local function barricadeAhead(entry: Entry): Model?
 	if not hit then
 		return nil
 	end
+	local barrier = (hit.Instance :: BasePart).CollisionGroup == "Barriers"
 	local current: Instance? = hit.Instance
+	local outermost: Model? = nil
 	while current and current ~= workspace do
-		if current:IsA("Model") and (current:GetAttribute("Barricade") or current:GetAttribute("InfectedBreakable")) then
-			return current
+		if current:IsA("Model") then
+			if current:GetAttribute("Barricade") or current:GetAttribute("InfectedBreakable") then
+				return current
+			end
+			outermost = current
 		end
 		current = current.Parent
 	end
-	return nil
+	-- A sandbag wall (the core's "Barriers" group): its owner wears it down, we only claw at it.
+	return if barrier then outermost else nil
 end
 
 local function checkStuck(entry: Entry, t: number)
@@ -1473,10 +1525,21 @@ local function checkStuck(entry: Entry, t: number)
 		entry.StuckFrom = position
 		return
 	end
+	-- In the scrum round its target it is waiting its turn, not stuck.
+	local targetRoot = entry.Target and rootOf(entry.Target)
+	local toTarget = if targetRoot then flatDist(position, targetRoot.Position) else math.huge
+	if toTarget <= entry.Cfg.Attack.Range + TARGET_RADIUS + 4 then
+		entry.StuckLevel = 0
+		entry.StuckFrom = position
+		entry.StuckDistance = toTarget
+		return
+	end
 	local moved = flatDist(position, entry.StuckFrom)
+	local closer = (entry.StuckDistance or math.huge) - toTarget
 	local expected = (entry.Humanoid and entry.Humanoid.WalkSpeed or 8) * 0.2
 	entry.StuckFrom = position
-	if moved >= math.max(1, expected) then
+	entry.StuckDistance = toTarget
+	if moved >= math.max(1, expected) or (closer >= 1.5 and closer < math.huge) then
 		entry.StuckLevel = math.max(0, entry.StuckLevel - 1)
 		return
 	end
@@ -1491,6 +1554,7 @@ local function checkStuck(entry: Entry, t: number)
 		local barricade = barricadeAhead(entry)
 		if barricade then
 			entry.Barricade = barricade
+			entry.BarricadeUntil = t + 6
 		end
 		entry.Detour = rotateY(flatUnit(root.CFrame.LookVector), if rng:NextNumber() < 0.5 then 1.6 else -1.6)
 		entry.DetourUntil = t + 0.8
@@ -1501,13 +1565,25 @@ local function checkStuck(entry: Entry, t: number)
 		entry.PathFailedUntil = 0
 	end
 	if level >= 5 then
-		local hidden = hiddenFromPlayers(position)
-		if hidden or level >= 10 then
+		-- Out of sight it hops to its next waypoint (or a hidden spawn point); in sight only after a
+		-- long time and with nobody near enough to watch it vanish.
+		if hiddenFromPlayers(position) then
 			local path = entry.Path
 			local nextPoint = path and path[math.min(#path, entry.PathIndex + 1)]
 			if nextPoint and level < 8 then
 				placeAt(entry, nextPoint.Position)
 			else
+				relocate(entry, t)
+			end
+		elseif level >= 12 then
+			local nearest = math.huge
+			for _, model in targets() do
+				local root_ = rootOf(model)
+				if root_ and Players:GetPlayerFromCharacter(model) then
+					nearest = math.min(nearest, (root_.Position - position).Magnitude)
+				end
+			end
+			if nearest > 45 then
 				relocate(entry, t)
 			end
 		end
@@ -1639,8 +1715,9 @@ local function meleeAttack(entry: Entry, target: Model, t: number)
 	end)
 end
 
--- Hits a barricade (a model with a Barricade or InfectedBreakable attribute and a Health attribute) it
--- is stuck on; the owner of the barricade removes it when Health reaches 0.
+-- Claws at a barricade it is stuck on (a Barricade / InfectedBreakable model, or a sandbag wall in the
+-- "Barriers" group). Only an InfectedBreakable model loses Health here; the barricade's owner removes
+-- it at 0 (sandbag walls are worn down by the core from the infected pressed against them).
 local function hitBarricade(entry: Entry, barricade: Model, t: number)
 	local attack = entry.Cfg.Attack
 	entry.NextAttack = t + attack.Cooldown
@@ -1655,7 +1732,7 @@ local function hitBarricade(entry: Entry, barricade: Model, t: number)
 			return
 		end
 		local health = barricade:GetAttribute("Health")
-		if typeof(health) == "number" then
+		if barricade:GetAttribute("InfectedBreakable") and typeof(health) == "number" then
 			barricade:SetAttribute("Health", math.max(0, health - attack.Damage * entry.DamageScale))
 		end
 	end)
@@ -2686,7 +2763,12 @@ local function chaseAndMelee(entry: Entry, t: number, target: Model, targetRoot:
 	if entry.Barricade then
 		local barricade = entry.Barricade
 		local health = barricade:GetAttribute("Health")
-		if barricade.Parent and (typeof(health) ~= "number" or health > 0) and flatDist(barricade:GetPivot().Position, entry.Root.Position) < 12 then
+		if
+			barricade.Parent
+			and t < (entry.BarricadeUntil or 0)
+			and (typeof(health) ~= "number" or health > 0)
+			and flatDist(barricade:GetPivot().Position, entry.Root.Position) < 12
+		then
 			if t >= entry.NextAttack then
 				hitBarricade(entry, barricade, t)
 			end
@@ -2695,14 +2777,24 @@ local function chaseAndMelee(entry: Entry, t: number, target: Model, targetRoot:
 		entry.Barricade = nil
 	end
 	if inReach(entry, targetRoot, attack.Range + TARGET_RADIUS) then
-		stopMoving(entry)
-		face(entry, targetRoot.Position)
 		if t >= entry.NextAttack then
 			meleeAttack(entry, target, t)
+		elseif not spaceOut(entry, targetRoot.Position) then
+			-- Between swings: hold, facing it, unless crowded (then sidestep round it).
+			stopMoving(entry)
+			face(entry, targetRoot.Position)
 		end
 		return
 	end
 	chase(entry, t, target, targetRoot, attack.Range * 0.7)
+end
+
+-- Holds a position facing the target (spreading out from neighbours).
+local function hold(entry: Entry, targetRoot: BasePart)
+	if not spaceOut(entry, targetRoot.Position) then
+		stopMoving(entry)
+		face(entry, targetRoot.Position)
+	end
 end
 
 local Brains: { [string]: (Entry, number, Model, BasePart) -> () } = {}
@@ -2734,8 +2826,7 @@ Brains.Spitter = function(entry, t, target, targetRoot)
 	elseif d > cfg.PreferRange[2] or not sight then
 		chase(entry, t, target, targetRoot, cfg.PreferRange[1])
 	else
-		stopMoving(entry)
-		face(entry, targetRoot.Position)
+		hold(entry, targetRoot)
 	end
 end
 
@@ -2800,8 +2891,7 @@ Brains.Leech = function(entry, t, target, targetRoot)
 		elseif d > hang + 4 then
 			chase(entry, t, target, targetRoot, hang)
 		else
-			stopMoving(entry)
-			face(entry, targetRoot.Position)
+			hold(entry, targetRoot)
 		end
 		return
 	end
@@ -3148,8 +3238,7 @@ function InfectedService.clearAll()
 		removeEntry(entry)
 	end
 	for _, zone in table.clone(zones) do
-		zone.OnEnd = nil
-		removeZone(zone)
+		removeZone(zone) -- (end callbacks only free rooted people)
 	end
 	for _, projectile in table.clone(projectiles) do
 		projectile.OnImpact = nil

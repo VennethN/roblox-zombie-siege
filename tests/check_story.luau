@@ -303,21 +303,39 @@ for kind in Codex do
 	end
 end
 
--- Every string: plain ASCII (subtitle fonts), and no borrowed names.
-for _, item in allText do
-	if string.find(item.text, "[\128-\255]") then
-		fail(item.where, "contains non-ASCII characters")
+-- Every line of the story files and the readable doc: no borrowed names; the data files in plain ASCII
+-- (subtitle fonts).
+local SOURCES = {
+	"src/shared/Story/LowTide.luau",
+	"src/shared/Story/ColdIron.luau",
+	"src/shared/Story/GreenSilence.luau",
+	"src/shared/Story/Codex.luau",
+	"docs/CAMPAIGNS.md",
+}
+for _, path in SOURCES do
+	local ok, source = pcall(fs.readFile, path)
+	if not ok then
+		fail(path, "can't be read (run from the repository root)")
+		continue
 	end
-	local flat = " " .. string.gsub(string.lower(item.text), "[^%a]+", " ") .. " "
-	for _, word in BANNED do
-		if string.find(flat, " " .. word .. " ", 1, true) then
-			fail(item.where, "uses the borrowed name '" .. word .. "'")
+	local lineNo = 0
+	for line in string.gmatch(source .. "\n", "([^\n]*)\n") do
+		lineNo += 1
+		local where = path .. ":" .. lineNo
+		if string.sub(path, -5) == ".luau" and string.find(line, "[\128-\255]") then
+			fail(where, "contains non-ASCII characters")
 		end
-	end
-	local spaced = " " .. string.gsub(item.text, "[^%a]+", " ") .. " "
-	for _, name in BANNED_NAMES do
-		if string.find(spaced, " " .. name .. " ", 1, true) then
-			fail(item.where, "uses the Left 4 Dead name '" .. name .. "'")
+		local flat = " " .. string.gsub(string.lower(line), "[^%a]+", " ") .. " "
+		for _, word in BANNED do
+			if string.find(flat, " " .. word .. " ", 1, true) then
+				fail(where, "uses the borrowed name '" .. word .. "'")
+			end
+		end
+		local spaced = " " .. string.gsub(line, "[^%a]+", " ") .. " "
+		for _, name in BANNED_NAMES do
+			if string.find(spaced, " " .. name .. " ", 1, true) then
+				fail(where, "uses the Left 4 Dead name '" .. name .. "'")
+			end
 		end
 	end
 end

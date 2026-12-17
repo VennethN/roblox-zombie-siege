@@ -2,7 +2,8 @@
 """Write src/shared/Generated/AudioRegions.luau from assets/audio/regions.json.
 
 The game plays each sound as a region of a larger audio file (a sprite sheet),
-so it needs the exact start and end times that audio/build_audio.py wrote.
+so it needs the exact start and end times that audio/build_lmms.py wrote (the
+build runs this script itself after writing regions.json).
 
     python3 tools/gen_audio_regions.py
 """

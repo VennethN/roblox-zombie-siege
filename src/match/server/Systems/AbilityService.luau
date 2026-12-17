@@ -600,7 +600,7 @@ function AbilityService.init(context: any)
 		local d = if typeof(direction) == "Vector3" and direction.Magnitude > 0.1 then direction.Unit else nil
 		local character = player.Character
 		local root = rootOf(character)
-		if o and root and (o - root.Position).Magnitude > 8 then
+		if o and not (root and (o - root.Position).Magnitude <= 8) then
 			o = nil
 		end
 		useAbility(player, slot, o, d)
@@ -612,7 +612,7 @@ function AbilityService.init(context: any)
 		local o = if typeof(origin) == "Vector3" then origin else nil
 		local d = if typeof(direction) == "Vector3" and direction.Magnitude > 0.1 then direction.Unit else nil
 		local root = rootOf(player.Character)
-		if o and root and (o - root.Position).Magnitude > 8 then
+		if o and not (root and (o - root.Position).Magnitude <= 8) then
 			o = nil
 		end
 		AbilityService.throwItem(player, itemId, o, d)

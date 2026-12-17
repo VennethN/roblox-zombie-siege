@@ -1,7 +1,8 @@
 -- Smoke test for the lobby place on a real Roblox server:
 --   python3 tools/run_luau.py --universe-id <u> --place-id <lobby place> --timeout 120 tests/smoke_lobby.luau
 -- Luau Execution servers don't run the place's scripts, so this builds the lobby the way Main does and
--- checks the map, the squad pads and replicated squad state, and the hero statues with their weapons.
+-- checks the map, the squad pads and replicated squad state, the launch data, and the class statues
+-- with their weapons and kits.
 local LogService = game:GetService("LogService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -26,7 +27,7 @@ report.places = { Lobby = Places.LobbyPlaceId, Match = Places.MatchPlaceId }
 check(Places.MatchPlaceId ~= 0, "the lobby has no match place id")
 
 local ok, err = pcall(Mannequins.build, map)
-check(ok, "hero statues failed: " .. tostring(err))
+check(ok, "class statues failed: " .. tostring(err))
 task.wait(3)
 
 local squads = ReplicatedStorage:FindFirstChild("Squads")
@@ -35,29 +36,44 @@ check(report.squads == 3, "expected 3 squads, found " .. tostring(report.squads)
 if squads then
 	local first = squads:GetChildren()[1]
 	report.squadAttributes = first and first:GetAttributes() or {}
+	local Campaigns = require(ReplicatedStorage.Shared.Config.Campaigns)
+	local Difficulties = require(ReplicatedStorage.Shared.Config.Difficulties)
 	for _, squad in squads:GetChildren() do
-		check(squad:GetAttribute("Stage") == "Random", squad.Name .. " should start on the Random stage")
-		check(squad:GetAttribute("Difficulty") == "Normal", squad.Name .. " should start on Normal difficulty")
+		check(squad:GetAttribute("Campaign") == Campaigns.Default, squad.Name .. " should start on the default campaign")
+		check(squad:GetAttribute("Difficulty") == Difficulties.Default, squad.Name .. " should start on the default difficulty")
 	end
 end
 for _, pad in map.Pads do
-	check(pad.Info ~= nil and pad.Info.Text ~= "", "pad " .. pad.Name .. " has no stage/difficulty line")
+	check(pad.Info ~= nil and pad.Info.Text ~= "", "pad " .. pad.Name .. " has no campaign/difficulty line")
 end
 
--- The stage and difficulty the host picks travel in the launch data and are checked on the way in.
+-- The campaign, difficulty, modifiers and classes the squad picks travel in the launch data and are
+-- checked on the way in.
 local MatchLaunch = require(ReplicatedStorage.Shared.MatchLaunch)
 local launch = MatchLaunch.decode(MatchLaunch.encode({
 	SquadId = "test",
 	HostUserId = 1,
 	Members = { 1 },
-	Heroes = {},
+	Classes = { ["1"] = "Medic" },
 	FillBots = true,
-	Stage = "Dockyard",
-	Difficulty = "Hard",
+	Campaign = "ColdIron",
+	Difficulty = "Veteran",
+	Modifiers = { "Horde" },
 }))
-check(launch ~= nil and launch.Stage == "Dockyard" and launch.Difficulty == "Hard", "launch data lost the stage or difficulty")
-local forged = MatchLaunch.decode({ Kind = MatchLaunch.KIND, Version = MatchLaunch.VERSION, Members = { 1 }, Stage = "../Bootstrap", Difficulty = "Impossible" })
-check(forged ~= nil and forged.Stage == nil and forged.Difficulty == nil, "launch data accepted an unknown stage or difficulty")
+check(launch ~= nil and launch.Campaign == "ColdIron" and launch.Difficulty == "Veteran", "launch data lost the campaign or difficulty")
+check(launch ~= nil and launch.Classes["1"] == "Medic", "launch data lost the class choice")
+check(launch ~= nil and table.find(launch.Modifiers, "Horde") ~= nil, "launch data lost the modifiers")
+local forged = MatchLaunch.decode({
+	Kind = MatchLaunch.KIND,
+	Version = MatchLaunch.VERSION,
+	Members = { 1 },
+	Campaign = "../Bootstrap",
+	Difficulty = "Impossible",
+	Classes = { ["1"] = "Wizard" },
+	Modifiers = { "GodMode" },
+})
+check(forged ~= nil and forged.Campaign == nil and forged.Difficulty == nil, "launch data accepted an unknown campaign or difficulty")
+check(forged ~= nil and forged.Classes["1"] == nil and #forged.Modifiers == 0, "launch data accepted an unknown class or modifier")
 
 local statues = {}
 for _, inst in workspace:GetDescendants() do
@@ -71,21 +87,17 @@ local weaponCount = 0
 for _, count in statues do
 	weaponCount += count
 end
-local Heroes = require(ReplicatedStorage.Shared.Config.Heroes)
-local expectedWeapons = 0
-for _, heroName in Heroes.Order do
-	expectedWeapons += #Heroes[heroName].Weapons
-end
-check(weaponCount == expectedWeapons, string.format("hero statues hold %d weapons, expected %d", weaponCount, expectedWeapons))
+local Classes = require(ReplicatedStorage.Shared.Config.Classes)
+check(weaponCount == #Classes.Order, string.format("class statues hold %d weapons, expected one each (%d)", weaponCount, #Classes.Order))
 
-local armored = 0
+local kitted = 0
 for _, inst in workspace:GetDescendants() do
-	if inst:IsA("Model") and inst:GetAttribute("Armor") then
-		armored += 1
+	if inst:IsA("Model") and inst:GetAttribute("Kit") then
+		kitted += 1
 	end
 end
-report.statuesWithArmor = armored
-check(armored == #Heroes.Order, "expected " .. #Heroes.Order .. " armoured hero statues (one per class), found " .. armored)
+report.statuesWithKit = kitted
+check(kitted == #Classes.Order, "expected " .. #Classes.Order .. " class statues wearing their kit, found " .. kitted)
 
 local partCount = 0
 for _, inst in workspace:GetDescendants() do

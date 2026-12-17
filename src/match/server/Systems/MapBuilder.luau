@@ -41,7 +41,7 @@ function MapBuilder.build(campaignId: string?): Map
 	if old then
 		old:Destroy()
 	end
-	workspace.Terrain:Clear()
+	Kit.clearTerrain()
 	local map = campaign.build()
 	map.CampaignId = campaign.Id
 	map.DisplayName = campaign.DisplayName

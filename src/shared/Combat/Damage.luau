@@ -39,6 +39,16 @@ function Damage.zoneOf(partName: string): Zone
 	return "Limb"
 end
 
+-- The zone of a part that was hit. Gear mounted on the infected (Head_Jaw, LeftHand_Claw, ...) carries
+-- a Zone attribute naming the body zone it sits on; plain body parts go by their name.
+function Damage.zoneOfPart(part: Instance): Zone
+	local attribute = part:GetAttribute("Zone")
+	if attribute == "Head" or attribute == "Torso" or attribute == "Limb" then
+		return attribute
+	end
+	return Damage.zoneOf(part.Name)
+end
+
 -- Distance falloff: 1 up to FalloffStart, MinDamage from FalloffEnd, linear between.
 function Damage.falloff(weapon: any, distance: number): number
 	local start = weapon.FalloffStart or math.huge

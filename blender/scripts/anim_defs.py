@@ -715,3 +715,7 @@ def check_contract():
         times = [t for t, _ in s["keys"]]
         assert times == sorted(times) and times[0] == 0, (s["name"], times)
     return len(SPECS)
+
+
+# The grounded rebuild (docs/ASSETS.md) adds its animations to SPECS and EXPECTED.
+import anim_grounded  # noqa: E402,F401

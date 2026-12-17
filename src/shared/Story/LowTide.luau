@@ -33,7 +33,7 @@ return {
 		Intro = {
 			{ Speaker = "PATIENCE", Text = "Evening, my lot. Amos Kerrow, on the launch Patience. Maud named her. Said I had none." },
 			{ Speaker = "PATIENCE", Text = "Low water's at midnight, high water at dawn. At high water the Cordon closes the lower town for good." },
-			{ Speaker = "PATIENCE", Text = "There's thirty-odd souls hiding in there. Customs House first: the quarantine register says who and where." },
+			{ Speaker = "PATIENCE", Text = "Thirty-odd souls are still in there. Customs House first. The quarantine register says who and where." },
 			{ Speaker = "SQUAD", Text = "Copy, Patience. Moving." },
 		},
 
@@ -155,7 +155,7 @@ return {
 			Act = 1,
 			Site = "Customs",
 			Title = "Quarantine Register, Last Page",
-			Author = "Customs Officer J. Pryor",
+			Author = "Customs Officer J. Pellow",
 			Text = "Lower town, persons remaining as of the 21st. Counted by lamp from the roof; nobody went close.\nFish market ice house: 38, six of them children. Hazel Abley in charge. Food for nine days if they're careful. They won't be.\nCannery cold store: none living. Doors chained. Do not open.\nFerry: Maud Kerrow went down to the slip on the 8th to ready the ferry for one more crossing. Didn't come back through. The ferry's still moored. Lights seen on her some nights.\nMe: going over the wall tonight. If you're reading this here, I didn't make it either. Sorry, Maud. You'd have counted better.",
 		},
 		{
@@ -163,7 +163,7 @@ return {
 			Act = 2,
 			Site = "Cannery",
 			Title = "First-Aid Room Log",
-			Author = "Ida Rook, cannery first-aider",
+			Author = "Peg Rook, cannery first-aider",
 			Text = "4th, 03:30. Two lads off the Dunlin carried in. Fever, eyes streaming, wouldn't have the lamp on. Neither could speak above a whisper. Foreman says the harbourmaster says it's a ship's cold. Gave them blankets and tea.\n4th, 11:00. Maud Kerrow brought them soup on her break. Said she'd seen ship's colds and this wasn't one.\n5th. Both lads quiet. Not sleeping-quiet. Watching-quiet. Moved them to the cold store; the cold calms them.\n6th. Three of the night shift hoarse. Me too, a bit.\n7th. Cold store chained by order. I've chalked 'sorry' on the door, for whoever has to open it.",
 		},
 		{

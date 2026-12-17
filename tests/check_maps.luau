@@ -405,6 +405,34 @@ local function check(campaignId: string)
 			fail(string.format("note %s is inside %s", n.Id, fullName(above[1], map.Folder)))
 		end
 	end
+	-- Notes sit at the sites the story gives them (skipped if the story module is missing or broken).
+	local storyFolder = ReplicatedStorage.Shared:FindFirstChild("Story")
+	local storyModule = storyFolder and storyFolder:FindFirstChild(campaignId)
+	if storyModule then
+		local okStory, story = pcall(require, storyModule)
+		if okStory and typeof(story) == "table" and typeof(story.Notes) == "table" then
+			local siteOf = {}
+			for _, n in story.Notes do
+				siteOf[n.Id] = n.Site
+			end
+			for _, n in map.Notes do
+				if siteOf[n.Id] and siteOf[n.Id] ~= n.Site then
+					fail(string.format("note %s is at %s but the story puts it at %s", n.Id, tostring(n.Site), tostring(siteOf[n.Id])))
+				end
+				local site = nil
+				for _, s in map.Sites do
+					if s.Id == n.Site then
+						site = s
+					end
+				end
+				if site and flat(n.CFrame.Position - site.Beacon.Position).Magnitude > site.Radius + 40 then
+					fail(string.format("note %s is %.0f studs from its site %s", n.Id, flat(n.CFrame.Position - site.Beacon.Position).Magnitude, n.Site))
+				end
+			end
+		else
+			note("story module didn't load; note sites not compared")
+		end
+	end
 	-- Roam spawns.
 	local roamBad = 0
 	for index, p in map.RoamSpawns do

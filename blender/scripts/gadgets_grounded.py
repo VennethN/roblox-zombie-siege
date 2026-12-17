@@ -96,17 +96,17 @@ def arc_slab(bm, cy, r, a0, a1, z0, z1, thick, n=8):
 
 
 def plus_face(bm, c, size, bar, depth, axis="Y"):
-    """Plus sign facing along Blender axis Y (front/back) or X (sides) or Z (up)."""
-    c = Vector(c)
+    """Plus sign (one cross-shaped prism, no overlapping faces) facing along Blender axis Y (front/back),
+    X (sides) or Z (up)."""
+    a, b = size / 2, bar / 2
+    cross = [(-b, -a), (b, -a), (b, -b), (a, -b), (a, b), (b, b), (b, a), (-b, a), (-b, b), (-a, b), (-a, -b), (-b, -b)]
+    x, y, z = c
     if axis == "Y":
-        box(bm, c, (size, depth, bar), 0.004)
-        box(bm, c, (bar, depth, size), 0.004)
+        extrude(bm, [(x + p, z + q) for p, q in cross], "Y", y - depth / 2, y + depth / 2, 0.004)
     elif axis == "X":
-        box(bm, c, (depth, size, bar), 0.004)
-        box(bm, c, (depth, bar, size), 0.004)
+        extrude(bm, [(y + p, z + q) for p, q in cross], "X", x - depth / 2, x + depth / 2, 0.004)
     else:
-        box(bm, c, (size, bar, depth), 0.004)
-        box(bm, c, (bar, size, depth), 0.004)
+        extrude(bm, [(x + p, y + q) for p, q in cross], "Z", z - depth / 2, z + depth / 2, 0.004)
 
 
 def hollow_box(bm, c, size, t, bev=0.02, floor=True):
@@ -679,4 +679,4 @@ GADGET_PARTS = {
 
 props.BUILDERS.update(GADGET_BUILDERS)
 props.PROP_PARTS.update(GADGET_PARTS)
-_unused = (extrude, tube, about)
+_unused = (tube, about)

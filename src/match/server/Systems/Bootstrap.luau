@@ -64,22 +64,22 @@ local function readLaunch(options: Options?): MatchLaunch.Launch?
 end
 
 local function collisionGroups()
-	local groups = { "Characters", "Infected", "Zombies", "Barriers", "Deployables" }
+	local groups = { "Characters", "Infected", "Barriers", "Deployables" }
 	for _, group in groups do
 		if not PhysicsService:IsCollisionGroupRegistered(group) then
 			PhysicsService:RegisterCollisionGroup(group)
 		end
 	end
-	-- Squad and infected pass through each other (no shoving or flinging); the map stops everyone.
-	for _, a in { "Characters", "Infected", "Zombies" } do
-		for _, b in { "Characters", "Infected", "Zombies" } do
-			PhysicsService:CollisionGroupSetCollidable(a, b, a ~= "Characters" and b ~= "Characters" and a == b)
+	-- Squad and infected pass through each other and themselves (no shoving or flinging; the infected
+	-- spread out by separation steering in InfectedService); the map stops everyone.
+	for _, a in { "Characters", "Infected" } do
+		for _, b in { "Characters", "Infected" } do
+			PhysicsService:CollisionGroupSetCollidable(a, b, false)
 		end
 	end
 	-- Sandbag walls stop only the infected.
 	PhysicsService:CollisionGroupSetCollidable("Barriers", "Characters", false)
 	PhysicsService:CollisionGroupSetCollidable("Barriers", "Infected", true)
-	PhysicsService:CollisionGroupSetCollidable("Barriers", "Zombies", true)
 	for _, group in groups do
 		PhysicsService:CollisionGroupSetCollidable("Deployables", group, false)
 	end

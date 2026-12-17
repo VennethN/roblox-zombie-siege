@@ -587,7 +587,7 @@ local function updateTop()
 		objective = string.format("Power the beacon at %s%s", siteName, if cost > 0 then string.format(" (%d scrip)", cost) else "")
 		local neglect = GameState:GetAttribute("NeglectEnds")
 		if GameState:GetAttribute("Stalker") then
-			timerText = "THE STALKER HUNTS YOU"
+			timerText = "THE LATE MAN HUNTS YOU"
 		elseif neglect then
 			timerText = "The dark rises in " .. fmtTime(neglect - now())
 		end

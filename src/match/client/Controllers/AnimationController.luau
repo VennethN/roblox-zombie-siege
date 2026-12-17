@@ -86,15 +86,13 @@ local function getState(model: Model): ModelState
 	if state then
 		return state
 	end
-	local zombiesFolder = workspace:FindFirstChild("Zombies")
 	local infectedFolder = workspace:FindFirstChild("Infected")
-	local defendersFolder = workspace:FindFirstChild("Defenders")
 	local botsFolder = workspace:FindFirstChild("Bots")
-	local isZombie = (zombiesFolder ~= nil and model.Parent == zombiesFolder) or (infectedFolder ~= nil and model.Parent == infectedFolder)
+	local isZombie = infectedFolder ~= nil and model.Parent == infectedFolder
 	local isBot = botsFolder ~= nil and model.Parent == botsFolder
 	state = {
 		Model = model,
-		IsNpc = isZombie or isBot or (defendersFolder ~= nil and model.Parent == defendersFolder),
+		IsNpc = isZombie or isBot,
 		IsZombie = isZombie,
 		IsBot = isBot,
 		Tracks = {},
@@ -511,8 +509,12 @@ local function stepLocomotion(state: ModelState)
 	local walk = if state.IsBot then "Bot_Run" elseif typeof(walkAttr) == "string" then walkAttr else "Zombie_Walk"
 	if speed > 1.2 then
 		setLoop(state, "Locomotion", walk)
-		local scale = state.Model:GetScale()
-		local baseSpeed = if state.IsBot then 16 else 7 * scale
+		-- WalkAnimSpeed: the ground speed (studs/s) at which the infected's own walk clip plays at 1x.
+		local clipSpeed = state.Model:GetAttribute("WalkAnimSpeed")
+		local baseSpeed = if state.IsBot
+			then 16
+			elseif typeof(clipSpeed) == "number" and clipSpeed > 0 then clipSpeed
+			else 7 * state.Model:GetScale()
 		AnimationController.adjustSpeed(state.Model, walk, math.clamp(speed / baseSpeed, 0.6, 2.2))
 	else
 		local idleAttr = state.Model:GetAttribute("IdleAnim")

@@ -1,220 +1,3435 @@
 {
-  "Ambience_Night": {
-    "file": "Ambience_Night.ogg",
-    "size_kb": 859.0,
-    "seconds": 60.6,
-    "channels": 2,
-    "peak_dbfs": -7.07,
-    "clipped_samples": 0,
-    "dc_offset": 9e-06,
-    "regions": {
-      "Loop": {
-        "peak_dbfs": -7.07,
-        "lufs": -22.2,
-        "loop": {
-          "seam_hf_dbfs": -45.9,
-          "reference": "neighbouring windows",
-          "seam_vs_reference": 1.27,
-          "seam_ok": true,
-          "sample_jump": 0.00813
+  "lmms": "LMMS 1.2.2",
+  "files": {
+    "Music": {
+      "file": "Music.ogg",
+      "holds": "music loops (lobby, calm, supply, stalker) and stingers",
+      "size_kb": 2813.1,
+      "seconds": 220.123,
+      "channels": 2,
+      "peak_dbfs": -1.22,
+      "clipped_samples": 0,
+      "dc_offset": -3.8e-05,
+      "cues": 8,
+      "regions": {
+        "Lobby": {
+          "seconds": 68.571,
+          "peak_dbfs": -2.06,
+          "dc_offset": -1.4e-05,
+          "lufs": -16.0,
+          "momentary_max_lufs": -11.5,
+          "bpm": 70,
+          "bars": 20.0,
+          "expected_seconds": 68.571429,
+          "loop": {
+            "seam_hf_dbfs": -41.9,
+            "reference": "same phase every 3.429 s",
+            "seam_vs_reference": 0.99,
+            "seam_ok": true,
+            "sample_jump": 0.00226,
+            "typical_step_p99": 0.0519
+          }
+        },
+        "Calm": {
+          "seconds": 46.667,
+          "peak_dbfs": -3.78,
+          "dc_offset": -5.4e-05,
+          "lufs": -16.0,
+          "momentary_max_lufs": -13.4,
+          "bpm": 72,
+          "bars": 14.0,
+          "expected_seconds": 46.666667,
+          "loop": {
+            "seam_hf_dbfs": -58.4,
+            "reference": "same phase every 3.333 s",
+            "seam_vs_reference": 1.47,
+            "seam_ok": true,
+            "sample_jump": 0.00056,
+            "typical_step_p99": 0.01654
+          }
+        },
+        "Supply": {
+          "seconds": 42.667,
+          "peak_dbfs": -3.76,
+          "dc_offset": -5.2e-05,
+          "lufs": -16.0,
+          "momentary_max_lufs": -14.4,
+          "bpm": 90,
+          "bars": 16.0,
+          "expected_seconds": 42.666667,
+          "loop": {
+            "seam_hf_dbfs": -74.5,
+            "reference": "same phase every 2.667 s",
+            "seam_vs_reference": 1.83,
+            "seam_ok": true,
+            "sample_jump": 0.00442,
+            "typical_step_p99": 0.03304
+          }
+        },
+        "Stalker": {
+          "seconds": 25.714,
+          "peak_dbfs": -2.5,
+          "dc_offset": -2.1e-05,
+          "lufs": -16.0,
+          "momentary_max_lufs": -15.3,
+          "bpm": 56,
+          "bars": 6.0,
+          "expected_seconds": 25.714286,
+          "loop": {
+            "seam_hf_dbfs": -80.6,
+            "reference": "same phase every 4.286 s",
+            "seam_vs_reference": 20.18,
+            "seam_ok": true,
+            "sample_jump": 0.00278,
+            "typical_step_p99": 0.0064
+          }
+        },
+        "ActStart": {
+          "seconds": 6.5,
+          "peak_dbfs": -1.22,
+          "dc_offset": -4.2e-05,
+          "lufs": -16.1,
+          "momentary_max_lufs": -13.1,
+          "attack_ms": 4527.73
+        },
+        "ActClear": {
+          "seconds": 4.545,
+          "peak_dbfs": -5.3,
+          "dc_offset": -7.1e-05,
+          "lufs": -16.0,
+          "momentary_max_lufs": -14.0,
+          "attack_ms": 1275.51
+        },
+        "Victory": {
+          "seconds": 10.484,
+          "peak_dbfs": -6.07,
+          "dc_offset": -4.3e-05,
+          "lufs": -16.0,
+          "momentary_max_lufs": -15.0,
+          "attack_ms": 7900.09
+        },
+        "Defeat": {
+          "seconds": 8.475,
+          "peak_dbfs": -2.11,
+          "dc_offset": -8e-06,
+          "lufs": -16.0,
+          "momentary_max_lufs": -14.9,
+          "attack_ms": 4967.46
         }
       }
-    }
-  },
-  "Music": {
-    "file": "Music.ogg",
-    "size_kb": 2781.3,
-    "seconds": 151.164,
-    "channels": 2,
-    "peak_dbfs": -2.48,
-    "clipped_samples": 0,
-    "dc_offset": -1.5e-05,
-    "regions": {
-      "Prep": {
-        "peak_dbfs": -2.96,
-        "lufs": -16.0,
-        "loop": {
-          "seam_hf_dbfs": -37.0,
-          "reference": "same phase every 3.000 s",
-          "seam_vs_reference": 0.96,
-          "seam_ok": true,
-          "sample_jump": 0.00448
-        }
-      },
-      "Wave": {
-        "peak_dbfs": -2.48,
-        "lufs": -16.0,
-        "loop": {
-          "seam_hf_dbfs": -27.1,
-          "reference": "same phase every 2.182 s",
-          "seam_vs_reference": 0.98,
-          "seam_ok": true,
-          "sample_jump": 0.07284
-        }
-      },
-      "Boss": {
-        "peak_dbfs": -3.48,
-        "lufs": -16.0,
-        "loop": {
-          "seam_hf_dbfs": -25.5,
-          "reference": "same phase every 1.714 s",
-          "seam_vs_reference": 1.1,
-          "seam_ok": true,
-          "sample_jump": 0.10379
+    },
+    "Music_Combat": {
+      "file": "Music_Combat.ogg",
+      "holds": "the five 32-bar combat, boss and evacuation loops",
+      "size_kb": 6927.5,
+      "seconds": 331.075,
+      "channels": 2,
+      "peak_dbfs": -1.22,
+      "clipped_samples": 0,
+      "dc_offset": 3e-06,
+      "cues": 5,
+      "regions": {
+        "Combat1": {
+          "seconds": 76.8,
+          "peak_dbfs": -1.68,
+          "dc_offset": 5e-06,
+          "lufs": -16.0,
+          "momentary_max_lufs": -13.7,
+          "bpm": 100,
+          "bars": 32.0,
+          "expected_seconds": 76.8,
+          "loop": {
+            "seam_hf_dbfs": -32.0,
+            "reference": "same phase every 2.400 s",
+            "seam_vs_reference": 1.23,
+            "seam_ok": true,
+            "sample_jump": 0.5433,
+            "typical_step_p99": 0.06344
+          }
+        },
+        "Combat2": {
+          "seconds": 69.818,
+          "peak_dbfs": -1.48,
+          "dc_offset": 2.6e-05,
+          "lufs": -16.0,
+          "momentary_max_lufs": -14.2,
+          "bpm": 110,
+          "bars": 32.0,
+          "expected_seconds": 69.818182,
+          "loop": {
+            "seam_hf_dbfs": -30.4,
+            "reference": "same phase every 2.182 s",
+            "seam_vs_reference": 0.99,
+            "seam_ok": true,
+            "sample_jump": 0.64958,
+            "typical_step_p99": 0.06835
+          }
+        },
+        "Combat3": {
+          "seconds": 64.0,
+          "peak_dbfs": -1.22,
+          "dc_offset": -2.1e-05,
+          "lufs": -16.0,
+          "momentary_max_lufs": -14.2,
+          "bpm": 120,
+          "bars": 32.0,
+          "expected_seconds": 64.0,
+          "loop": {
+            "seam_hf_dbfs": -29.6,
+            "reference": "same phase every 2.000 s",
+            "seam_vs_reference": 0.91,
+            "seam_ok": true,
+            "sample_jump": 0.72048,
+            "typical_step_p99": 0.08162
+          }
+        },
+        "Boss": {
+          "seconds": 60.0,
+          "peak_dbfs": -1.46,
+          "dc_offset": 5.6e-05,
+          "lufs": -16.1,
+          "momentary_max_lufs": -13.9,
+          "bpm": 128,
+          "bars": 32.0,
+          "expected_seconds": 60.0,
+          "loop": {
+            "seam_hf_dbfs": -29.1,
+            "reference": "same phase every 1.875 s",
+            "seam_vs_reference": 1.2,
+            "seam_ok": true,
+            "sample_jump": 0.73736,
+            "typical_step_p99": 0.06535
+          }
+        },
+        "Evac": {
+          "seconds": 54.857,
+          "peak_dbfs": -1.49,
+          "dc_offset": -2.2e-05,
+          "lufs": -16.6,
+          "momentary_max_lufs": -14.1,
+          "bpm": 140,
+          "bars": 32.0,
+          "expected_seconds": 54.857143,
+          "loop": {
+            "seam_hf_dbfs": -33.2,
+            "reference": "same phase every 1.714 s",
+            "seam_vs_reference": 0.47,
+            "seam_ok": true,
+            "sample_jump": 0.47643,
+            "typical_step_p99": 0.1125
+          }
         }
       }
-    }
-  },
-  "SFX": {
-    "file": "SFX.ogg",
-    "size_kb": 625.4,
-    "seconds": 67.39,
-    "channels": 1,
-    "peak_dbfs": -1.32,
-    "clipped_samples": 0,
-    "dc_offset": -2e-05,
-    "regions": {
-      "RifleShot1": {
-        "peak_dbfs": -1.38,
-        "lufs": -18.3
-      },
-      "RifleShot2": {
-        "peak_dbfs": -1.32,
-        "lufs": -18.2
-      },
-      "RifleShot3": {
-        "peak_dbfs": -1.36,
-        "lufs": -19.8
-      },
-      "RifleReload": {
-        "peak_dbfs": -3.84,
-        "lufs": -29.0
-      },
-      "EmptyClick": {
-        "peak_dbfs": -6.06
-      },
-      "SwordSwing1": {
-        "peak_dbfs": -2.86,
-        "lufs": -16.8
-      },
-      "SwordSwing2": {
-        "peak_dbfs": -3.35,
-        "lufs": -17.6
-      },
-      "AxeSwing": {
-        "peak_dbfs": -2.78
-      },
-      "MeleeHit1": {
-        "peak_dbfs": -1.38,
-        "lufs": -19.0
-      },
-      "MeleeHit2": {
-        "peak_dbfs": -1.44,
-        "lufs": -20.5
-      },
-      "BulletImpact": {
-        "peak_dbfs": -2.99
-      },
-      "HitMarker": {
-        "peak_dbfs": -8.04
-      },
-      "ShieldHit": {
-        "peak_dbfs": -3.78
-      },
-      "ShieldBreak": {
-        "peak_dbfs": -2.03,
-        "lufs": -17.7
-      },
-      "Explosion1": {
-        "peak_dbfs": -1.47,
-        "lufs": -19.5
-      },
-      "Explosion2": {
-        "peak_dbfs": -1.46,
-        "lufs": -18.6
-      },
-      "Thunder1": {
-        "peak_dbfs": -1.67,
-        "lufs": -21.4
-      },
-      "Thunder2": {
-        "peak_dbfs": -2.95,
-        "lufs": -22.0
-      },
-      "Siren": {
-        "peak_dbfs": -3.09,
-        "lufs": -12.6
-      },
-      "BossRoar": {
-        "peak_dbfs": -1.53,
-        "lufs": -14.9
-      },
-      "ZombieGroan1": {
-        "peak_dbfs": -3.08,
-        "lufs": -15.7
-      },
-      "ZombieGroan2": {
-        "peak_dbfs": -2.92,
-        "lufs": -16.1
-      },
-      "ZombieGroan3": {
-        "peak_dbfs": -2.96,
-        "lufs": -16.6
-      },
-      "ZombieGroan4": {
-        "peak_dbfs": -2.82,
-        "lufs": -15.2
-      },
-      "ZombieGroan5": {
-        "peak_dbfs": -2.98,
-        "lufs": -14.8
-      },
-      "ZombieGroan6": {
-        "peak_dbfs": -2.97,
-        "lufs": -16.3
-      },
-      "ZombieAttack1": {
-        "peak_dbfs": -3.02,
-        "lufs": -14.7
-      },
-      "ZombieAttack2": {
-        "peak_dbfs": -2.78,
-        "lufs": -13.7
-      },
-      "TurretShot": {
-        "peak_dbfs": -2.55
-      },
-      "Dodge": {
-        "peak_dbfs": -3.97,
-        "lufs": -20.5
-      },
-      "Footstep1": {
-        "peak_dbfs": -7.97
-      },
-      "Footstep2": {
-        "peak_dbfs": -8.06
-      },
-      "UIClick": {
-        "peak_dbfs": -8.06
-      },
-      "CardReveal": {
-        "peak_dbfs": -4.96,
-        "lufs": -16.9
-      },
-      "ChopperLoop": {
-        "peak_dbfs": -2.92,
-        "lufs": -15.7,
-        "loop": {
-          "seam_hf_dbfs": -70.5,
-          "reference": "same phase every 0.200 s",
-          "seam_vs_reference": 894.12,
-          "seam_ok": true,
-          "sample_jump": 0.02418
+    },
+    "Ambience": {
+      "file": "Ambience.ogg",
+      "holds": "ambience loops",
+      "size_kb": 3946.4,
+      "seconds": 267.593,
+      "channels": 2,
+      "peak_dbfs": -4.36,
+      "clipped_samples": 0,
+      "dc_offset": 2e-06,
+      "cues": 5,
+      "regions": {
+        "Amb_Harbor": {
+          "seconds": 55.996,
+          "peak_dbfs": -6.45,
+          "dc_offset": 0.0,
+          "lufs": -22.1,
+          "momentary_max_lufs": -17.3,
+          "loop": {
+            "seam_hf_dbfs": -38.5,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 1.0,
+            "seam_ok": true,
+            "sample_jump": 0.02729,
+            "typical_step_p99": 0.04636
+          }
+        },
+        "Amb_Mountain": {
+          "seconds": 52.01,
+          "peak_dbfs": -7.24,
+          "dc_offset": 5e-06,
+          "lufs": -22.3,
+          "momentary_max_lufs": -15.7,
+          "loop": {
+            "seam_hf_dbfs": -36.7,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 0.91,
+            "seam_ok": true,
+            "sample_jump": 0.01268,
+            "typical_step_p99": 0.07006
+          }
+        },
+        "Amb_Jungle": {
+          "seconds": 48.009,
+          "peak_dbfs": -11.61,
+          "dc_offset": -0.0,
+          "lufs": -22.1,
+          "momentary_max_lufs": -20.0,
+          "loop": {
+            "seam_hf_dbfs": -30.5,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 2.14,
+            "seam_ok": true,
+            "sample_jump": 0.05474,
+            "typical_step_p99": 0.08615
+          }
+        },
+        "Amb_Camp": {
+          "seconds": 59.99,
+          "peak_dbfs": -8.56,
+          "dc_offset": -3e-06,
+          "lufs": -22.0,
+          "momentary_max_lufs": -20.5,
+          "loop": {
+            "seam_hf_dbfs": -63.0,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 0.8,
+            "seam_ok": true,
+            "sample_jump": 0.003,
+            "typical_step_p99": 0.0088
+          }
+        },
+        "Amb_Dark": {
+          "seconds": 45.988,
+          "peak_dbfs": -4.36,
+          "dc_offset": 1.1e-05,
+          "lufs": -22.1,
+          "momentary_max_lufs": -15.7,
+          "loop": {
+            "seam_hf_dbfs": -76.6,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 2200342.63,
+            "seam_ok": true,
+            "sample_jump": 0.00341,
+            "typical_step_p99": 0.0134
+          }
         }
-      },
-      "CoreAlarm": {
-        "peak_dbfs": -4.0,
-        "lufs": -11.1
+      }
+    },
+    "SFX_Weapons": {
+      "file": "SFX_Weapons.ogg",
+      "holds": "gunshots, gun mechanics, melee, impacts, explosions",
+      "size_kb": 586.1,
+      "seconds": 82.081,
+      "channels": 1,
+      "peak_dbfs": -1.3,
+      "clipped_samples": 0,
+      "dc_offset": -1e-05,
+      "cues": 75,
+      "regions": {
+        "Shot_Pistol1": {
+          "seconds": 0.75,
+          "peak_dbfs": -1.63,
+          "dc_offset": -2.5e-05,
+          "lufs": -28.8,
+          "momentary_max_lufs": -28.8,
+          "attack_ms": 0.93,
+          "bands_pct": {
+            "0-100": 25.4,
+            "100-300": 11.7,
+            "300-1000": 9.3,
+            "1000-3000": 33.7,
+            "3000-8000": 19.1,
+            "8000-22050": 0.9
+          }
+        },
+        "Shot_Pistol2": {
+          "seconds": 0.75,
+          "peak_dbfs": -1.59,
+          "dc_offset": -2.7e-05,
+          "lufs": -26.2,
+          "momentary_max_lufs": -26.2,
+          "attack_ms": 1.79,
+          "bands_pct": {
+            "0-100": 26.8,
+            "100-300": 10.4,
+            "300-1000": 16.2,
+            "1000-3000": 28.3,
+            "3000-8000": 16.5,
+            "8000-22050": 1.9
+          }
+        },
+        "Shot_Pistol3": {
+          "seconds": 0.75,
+          "peak_dbfs": -1.53,
+          "dc_offset": -1.7e-05,
+          "lufs": -31.0,
+          "momentary_max_lufs": -28.1,
+          "attack_ms": 0.52,
+          "bands_pct": {
+            "0-100": 23.7,
+            "100-300": 18.8,
+            "300-1000": 12.2,
+            "1000-3000": 35.6,
+            "3000-8000": 9.4,
+            "8000-22050": 0.3
+          }
+        },
+        "Shot_SMG1": {
+          "seconds": 0.5,
+          "peak_dbfs": -1.48,
+          "dc_offset": -5.9e-05,
+          "lufs": -29.3,
+          "momentary_max_lufs": -29.3,
+          "attack_ms": 0.93,
+          "bands_pct": {
+            "0-100": 4.3,
+            "100-300": 20.9,
+            "300-1000": 9.1,
+            "1000-3000": 33.0,
+            "3000-8000": 29.8,
+            "8000-22050": 3.0
+          }
+        },
+        "Shot_SMG2": {
+          "seconds": 0.5,
+          "peak_dbfs": -1.69,
+          "dc_offset": -6.9e-05,
+          "lufs": -28.8,
+          "momentary_max_lufs": -28.8,
+          "attack_ms": 0.59,
+          "bands_pct": {
+            "0-100": 15.3,
+            "100-300": 15.3,
+            "300-1000": 9.6,
+            "1000-3000": 27.3,
+            "3000-8000": 24.9,
+            "8000-22050": 7.6
+          }
+        },
+        "Shot_SMG3": {
+          "seconds": 0.5,
+          "peak_dbfs": -1.61,
+          "dc_offset": -0.000118,
+          "lufs": -28.2,
+          "momentary_max_lufs": -28.2,
+          "attack_ms": 0.45,
+          "bands_pct": {
+            "0-100": 2.4,
+            "100-300": 36.2,
+            "300-1000": 10.4,
+            "1000-3000": 20.7,
+            "3000-8000": 27.1,
+            "8000-22050": 3.2
+          }
+        },
+        "Shot_Rifle1": {
+          "seconds": 1.089,
+          "peak_dbfs": -1.54,
+          "dc_offset": -2.6e-05,
+          "lufs": -32.2,
+          "momentary_max_lufs": -27.9,
+          "attack_ms": 0.93,
+          "bands_pct": {
+            "0-100": 33.0,
+            "100-300": 9.3,
+            "300-1000": 13.2,
+            "1000-3000": 34.3,
+            "3000-8000": 9.9,
+            "8000-22050": 0.2
+          }
+        },
+        "Shot_Rifle2": {
+          "seconds": 1.147,
+          "peak_dbfs": -1.39,
+          "dc_offset": -6.6e-05,
+          "lufs": -28.8,
+          "momentary_max_lufs": -24.3,
+          "attack_ms": 1.52,
+          "bands_pct": {
+            "0-100": 27.0,
+            "100-300": 8.3,
+            "300-1000": 24.4,
+            "1000-3000": 26.7,
+            "3000-8000": 13.2,
+            "8000-22050": 0.4
+          }
+        },
+        "Shot_Rifle3": {
+          "seconds": 1.15,
+          "peak_dbfs": -1.46,
+          "dc_offset": -1.4e-05,
+          "lufs": -31.8,
+          "momentary_max_lufs": -27.5,
+          "attack_ms": 0.61,
+          "bands_pct": {
+            "0-100": 32.7,
+            "100-300": 6.5,
+            "300-1000": 24.8,
+            "1000-3000": 30.1,
+            "3000-8000": 5.8,
+            "8000-22050": 0.1
+          }
+        },
+        "Shot_Carbine1": {
+          "seconds": 0.95,
+          "peak_dbfs": -1.65,
+          "dc_offset": -2.9e-05,
+          "lufs": -31.5,
+          "momentary_max_lufs": -28.7,
+          "attack_ms": 0.93,
+          "bands_pct": {
+            "0-100": 30.2,
+            "100-300": 12.9,
+            "300-1000": 8.2,
+            "1000-3000": 27.4,
+            "3000-8000": 19.8,
+            "8000-22050": 1.6
+          }
+        },
+        "Shot_Carbine2": {
+          "seconds": 0.917,
+          "peak_dbfs": -1.59,
+          "dc_offset": 5e-06,
+          "lufs": -30.8,
+          "momentary_max_lufs": -27.9,
+          "attack_ms": 0.27,
+          "bands_pct": {
+            "0-100": 36.6,
+            "100-300": 5.1,
+            "300-1000": 8.5,
+            "1000-3000": 21.2,
+            "3000-8000": 26.0,
+            "8000-22050": 2.6
+          }
+        },
+        "Shot_Carbine3": {
+          "seconds": 0.95,
+          "peak_dbfs": -1.57,
+          "dc_offset": 2.9e-05,
+          "lufs": -27.3,
+          "momentary_max_lufs": -24.5,
+          "attack_ms": 1.81,
+          "bands_pct": {
+            "0-100": 30.1,
+            "100-300": 15.9,
+            "300-1000": 11.6,
+            "1000-3000": 23.7,
+            "3000-8000": 16.6,
+            "8000-22050": 2.1
+          }
+        },
+        "Shot_Shotgun1": {
+          "seconds": 1.256,
+          "peak_dbfs": -1.52,
+          "dc_offset": 2.4e-05,
+          "lufs": -31.0,
+          "momentary_max_lufs": -25.8,
+          "attack_ms": 0.93,
+          "bands_pct": {
+            "0-100": 36.5,
+            "100-300": 7.2,
+            "300-1000": 16.3,
+            "1000-3000": 34.7,
+            "3000-8000": 5.2,
+            "8000-22050": 0.1
+          }
+        },
+        "Shot_Shotgun2": {
+          "seconds": 1.498,
+          "peak_dbfs": -1.39,
+          "dc_offset": -9e-06,
+          "lufs": -26.5,
+          "momentary_max_lufs": -21.2,
+          "attack_ms": 1.54,
+          "bands_pct": {
+            "0-100": 29.9,
+            "100-300": 8.7,
+            "300-1000": 18.5,
+            "1000-3000": 38.5,
+            "3000-8000": 4.4,
+            "8000-22050": 0.1
+          }
+        },
+        "Shot_Bolt1": {
+          "seconds": 1.217,
+          "peak_dbfs": -1.45,
+          "dc_offset": -2e-06,
+          "lufs": -33.3,
+          "momentary_max_lufs": -27.9,
+          "attack_ms": 0.93,
+          "bands_pct": {
+            "0-100": 32.1,
+            "100-300": 7.4,
+            "300-1000": 10.3,
+            "1000-3000": 33.5,
+            "3000-8000": 16.0,
+            "8000-22050": 0.7
+          }
+        },
+        "Shot_Bolt2": {
+          "seconds": 1.335,
+          "peak_dbfs": -1.3,
+          "dc_offset": -3.5e-05,
+          "lufs": -30.5,
+          "momentary_max_lufs": -25.0,
+          "attack_ms": 0.73,
+          "bands_pct": {
+            "0-100": 27.4,
+            "100-300": 4.6,
+            "300-1000": 19.8,
+            "1000-3000": 32.9,
+            "3000-8000": 13.4,
+            "8000-22050": 1.8
+          }
+        },
+        "Shot_DMR1": {
+          "seconds": 1.095,
+          "peak_dbfs": -1.59,
+          "dc_offset": -3e-06,
+          "lufs": -32.8,
+          "momentary_max_lufs": -28.4,
+          "attack_ms": 0.93,
+          "bands_pct": {
+            "0-100": 33.0,
+            "100-300": 8.5,
+            "300-1000": 9.4,
+            "1000-3000": 33.1,
+            "3000-8000": 15.3,
+            "8000-22050": 0.7
+          }
+        },
+        "Shot_DMR2": {
+          "seconds": 1.045,
+          "peak_dbfs": -1.5,
+          "dc_offset": -2.3e-05,
+          "lufs": -32.1,
+          "momentary_max_lufs": -27.6,
+          "attack_ms": 0.25,
+          "bands_pct": {
+            "0-100": 26.0,
+            "100-300": 9.8,
+            "300-1000": 10.4,
+            "1000-3000": 31.1,
+            "3000-8000": 21.4,
+            "8000-22050": 1.3
+          }
+        },
+        "Shot_LMG1": {
+          "seconds": 0.55,
+          "peak_dbfs": -1.67,
+          "dc_offset": 1e-06,
+          "lufs": -28.8,
+          "momentary_max_lufs": -28.8,
+          "attack_ms": 0.93,
+          "bands_pct": {
+            "0-100": 33.9,
+            "100-300": 8.9,
+            "300-1000": 11.3,
+            "1000-3000": 33.8,
+            "3000-8000": 11.7,
+            "8000-22050": 0.3
+          }
+        },
+        "Shot_LMG2": {
+          "seconds": 0.55,
+          "peak_dbfs": -1.67,
+          "dc_offset": -3e-06,
+          "lufs": -24.8,
+          "momentary_max_lufs": -24.8,
+          "attack_ms": 0.77,
+          "bands_pct": {
+            "0-100": 36.4,
+            "100-300": 5.9,
+            "300-1000": 17.7,
+            "1000-3000": 24.7,
+            "3000-8000": 14.8,
+            "8000-22050": 0.6
+          }
+        },
+        "Shot_LMG3": {
+          "seconds": 0.55,
+          "peak_dbfs": -1.69,
+          "dc_offset": -0.000147,
+          "lufs": -27.8,
+          "momentary_max_lufs": -25.0,
+          "attack_ms": 0.34,
+          "bands_pct": {
+            "0-100": 42.2,
+            "100-300": 13.4,
+            "300-1000": 14.4,
+            "1000-3000": 23.1,
+            "3000-8000": 6.4,
+            "8000-22050": 0.4
+          }
+        },
+        "Shot_Distant1": {
+          "seconds": 1.839,
+          "peak_dbfs": -8.02,
+          "dc_offset": -3.2e-05,
+          "lufs": -32.3,
+          "momentary_max_lufs": -26.2,
+          "attack_ms": 9.5,
+          "bands_pct": {
+            "0-100": 64.1,
+            "100-300": 18.5,
+            "300-1000": 16.7,
+            "1000-3000": 0.8,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Shot_Distant2": {
+          "seconds": 1.826,
+          "peak_dbfs": -8.12,
+          "dc_offset": -2.5e-05,
+          "lufs": -35.4,
+          "momentary_max_lufs": -28.7,
+          "attack_ms": 3.2,
+          "bands_pct": {
+            "0-100": 56.4,
+            "100-300": 26.5,
+            "300-1000": 16.1,
+            "1000-3000": 1.1,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Shot_Distant3": {
+          "seconds": 1.824,
+          "peak_dbfs": -7.92,
+          "dc_offset": -2e-05,
+          "lufs": -32.9,
+          "momentary_max_lufs": -26.5,
+          "attack_ms": 4.83,
+          "bands_pct": {
+            "0-100": 64.9,
+            "100-300": 18.0,
+            "300-1000": 16.9,
+            "1000-3000": 0.2,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Mag_Out": {
+          "seconds": 0.442,
+          "peak_dbfs": -10.1,
+          "dc_offset": -9e-06,
+          "lufs": -31.5,
+          "momentary_max_lufs": -31.5,
+          "attack_ms": 0.39,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.8,
+            "300-1000": 17.3,
+            "1000-3000": 51.9,
+            "3000-8000": 26.6,
+            "8000-22050": 3.4
+          }
+        },
+        "Mag_In": {
+          "seconds": 0.381,
+          "peak_dbfs": -10.22,
+          "dc_offset": 5e-05,
+          "momentary_max_lufs": -31.4,
+          "attack_ms": 86.55,
+          "bands_pct": {
+            "0-100": 31.4,
+            "100-300": 23.2,
+            "300-1000": 6.1,
+            "1000-3000": 21.6,
+            "3000-8000": 16.3,
+            "8000-22050": 1.4
+          }
+        },
+        "Bolt_Back": {
+          "seconds": 0.386,
+          "peak_dbfs": -10.13,
+          "dc_offset": 1.4e-05,
+          "momentary_max_lufs": -32.0,
+          "attack_ms": 119.21,
+          "bands_pct": {
+            "0-100": 0.6,
+            "100-300": 8.6,
+            "300-1000": 6.1,
+            "1000-3000": 34.2,
+            "3000-8000": 47.2,
+            "8000-22050": 3.4
+          }
+        },
+        "Bolt_Forward": {
+          "seconds": 0.332,
+          "peak_dbfs": -9.96,
+          "dc_offset": -1.2e-05,
+          "momentary_max_lufs": -31.7,
+          "attack_ms": 61.22,
+          "bands_pct": {
+            "0-100": 13.0,
+            "100-300": 50.6,
+            "300-1000": 8.6,
+            "1000-3000": 17.8,
+            "3000-8000": 9.8,
+            "8000-22050": 0.3
+          }
+        },
+        "Slide_Rack": {
+          "seconds": 0.475,
+          "peak_dbfs": -10.1,
+          "dc_offset": 4e-06,
+          "lufs": -31.9,
+          "momentary_max_lufs": -30.6,
+          "attack_ms": 166.71,
+          "bands_pct": {
+            "0-100": 1.5,
+            "100-300": 45.1,
+            "300-1000": 6.8,
+            "1000-3000": 18.2,
+            "3000-8000": 26.1,
+            "8000-22050": 2.3
+          }
+        },
+        "Bolt_Cycle": {
+          "seconds": 0.746,
+          "peak_dbfs": -10.21,
+          "dc_offset": -7e-06,
+          "lufs": -30.5,
+          "momentary_max_lufs": -29.4,
+          "attack_ms": 419.61,
+          "bands_pct": {
+            "0-100": 4.0,
+            "100-300": 30.3,
+            "300-1000": 8.5,
+            "1000-3000": 31.6,
+            "3000-8000": 24.2,
+            "8000-22050": 1.4
+          }
+        },
+        "Pump_Back": {
+          "seconds": 0.399,
+          "peak_dbfs": -10.06,
+          "dc_offset": -2.1e-05,
+          "momentary_max_lufs": -30.4,
+          "attack_ms": 117.12,
+          "bands_pct": {
+            "0-100": 37.2,
+            "100-300": 4.8,
+            "300-1000": 15.8,
+            "1000-3000": 38.0,
+            "3000-8000": 4.2,
+            "8000-22050": 0.1
+          }
+        },
+        "Pump_Forward": {
+          "seconds": 0.399,
+          "peak_dbfs": -10.15,
+          "dc_offset": -3.1e-05,
+          "momentary_max_lufs": -29.5,
+          "attack_ms": 100.48,
+          "bands_pct": {
+            "0-100": 38.8,
+            "100-300": 10.9,
+            "300-1000": 10.7,
+            "1000-3000": 33.6,
+            "3000-8000": 5.8,
+            "8000-22050": 0.2
+          }
+        },
+        "Cover_Open": {
+          "seconds": 0.465,
+          "peak_dbfs": -10.14,
+          "dc_offset": 1e-05,
+          "lufs": -30.8,
+          "momentary_max_lufs": -30.6,
+          "attack_ms": 0.36,
+          "bands_pct": {
+            "0-100": 22.3,
+            "100-300": 18.0,
+            "300-1000": 9.6,
+            "1000-3000": 24.5,
+            "3000-8000": 25.4,
+            "8000-22050": 0.3
+          }
+        },
+        "Cover_Close": {
+          "seconds": 0.377,
+          "peak_dbfs": -10.03,
+          "dc_offset": -2.4e-05,
+          "momentary_max_lufs": -30.2,
+          "attack_ms": 62.02,
+          "bands_pct": {
+            "0-100": 36.0,
+            "100-300": 20.7,
+            "300-1000": 5.7,
+            "1000-3000": 16.1,
+            "3000-8000": 21.1,
+            "8000-22050": 0.3
+          }
+        },
+        "Belt_Feed": {
+          "seconds": 0.7,
+          "peak_dbfs": -10.03,
+          "dc_offset": 7e-06,
+          "lufs": -33.9,
+          "momentary_max_lufs": -33.0,
+          "attack_ms": 426.15,
+          "bands_pct": {
+            "0-100": 0.1,
+            "100-300": 0.4,
+            "300-1000": 3.4,
+            "1000-3000": 36.9,
+            "3000-8000": 48.9,
+            "8000-22050": 10.4
+          }
+        },
+        "Shell_Insert1": {
+          "seconds": 0.323,
+          "peak_dbfs": -11.05,
+          "dc_offset": -2e-06,
+          "momentary_max_lufs": -35.7,
+          "attack_ms": 61.25,
+          "bands_pct": {
+            "0-100": 29.8,
+            "100-300": 17.8,
+            "300-1000": 8.3,
+            "1000-3000": 27.5,
+            "3000-8000": 15.9,
+            "8000-22050": 0.7
+          }
+        },
+        "Shell_Insert2": {
+          "seconds": 0.349,
+          "peak_dbfs": -11.1,
+          "dc_offset": -2.3e-05,
+          "momentary_max_lufs": -29.9,
+          "attack_ms": 62.68,
+          "bands_pct": {
+            "0-100": 27.8,
+            "100-300": 19.1,
+            "300-1000": 9.4,
+            "1000-3000": 30.0,
+            "3000-8000": 12.4,
+            "8000-22050": 1.2
+          }
+        },
+        "Dry_Fire": {
+          "seconds": 0.2,
+          "peak_dbfs": -13.19,
+          "dc_offset": -9.7e-05,
+          "momentary_max_lufs": -40.5,
+          "attack_ms": 0.68,
+          "bands_pct": {
+            "0-100": 0.3,
+            "100-300": 0.2,
+            "300-1000": 20.1,
+            "1000-3000": 21.6,
+            "3000-8000": 48.3,
+            "8000-22050": 9.5
+          }
+        },
+        "Fire_Select": {
+          "seconds": 0.2,
+          "peak_dbfs": -15.14,
+          "dc_offset": 1e-05,
+          "momentary_max_lufs": -44.7,
+          "attack_ms": 35.49,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.2,
+            "300-1000": 7.9,
+            "1000-3000": 55.7,
+            "3000-8000": 32.0,
+            "8000-22050": 4.2
+          }
+        },
+        "ADS_In": {
+          "seconds": 0.292,
+          "peak_dbfs": -15.57,
+          "dc_offset": -5e-06,
+          "momentary_max_lufs": -32.7,
+          "attack_ms": 70.75,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.5,
+            "300-1000": 14.1,
+            "1000-3000": 56.0,
+            "3000-8000": 28.1,
+            "8000-22050": 1.2
+          }
+        },
+        "Equip_Gun": {
+          "seconds": 0.587,
+          "peak_dbfs": -12.95,
+          "dc_offset": -5e-06,
+          "lufs": -30.2,
+          "momentary_max_lufs": -28.5,
+          "attack_ms": 176.55,
+          "bands_pct": {
+            "0-100": 8.8,
+            "100-300": 5.4,
+            "300-1000": 15.4,
+            "1000-3000": 48.3,
+            "3000-8000": 20.8,
+            "8000-22050": 1.4
+          }
+        },
+        "Equip_Pistol": {
+          "seconds": 0.443,
+          "peak_dbfs": -13.14,
+          "dc_offset": -1e-06,
+          "lufs": -32.1,
+          "momentary_max_lufs": -32.1,
+          "attack_ms": 171.45,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.3,
+            "300-1000": 10.7,
+            "1000-3000": 55.3,
+            "3000-8000": 31.6,
+            "8000-22050": 2.1
+          }
+        },
+        "Equip_Melee": {
+          "seconds": 0.639,
+          "peak_dbfs": -11.98,
+          "dc_offset": 5e-06,
+          "lufs": -25.2,
+          "momentary_max_lufs": -24.7,
+          "attack_ms": 248.1,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.2,
+            "300-1000": 3.5,
+            "1000-3000": 60.7,
+            "3000-8000": 32.0,
+            "8000-22050": 3.7
+          }
+        },
+        "Casing1": {
+          "seconds": 0.376,
+          "peak_dbfs": -16.39,
+          "dc_offset": -2.9e-05,
+          "momentary_max_lufs": -36.2,
+          "attack_ms": 0.29,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 0.3,
+            "1000-3000": 35.2,
+            "3000-8000": 45.2,
+            "8000-22050": 19.2
+          }
+        },
+        "Casing2": {
+          "seconds": 0.38,
+          "peak_dbfs": -15.88,
+          "dc_offset": -2.3e-05,
+          "momentary_max_lufs": -36.1,
+          "attack_ms": 0.95,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 0.2,
+            "1000-3000": 32.3,
+            "3000-8000": 44.2,
+            "8000-22050": 23.2
+          }
+        },
+        "Casing3": {
+          "seconds": 0.46,
+          "peak_dbfs": -15.87,
+          "dc_offset": -1.9e-05,
+          "lufs": -38.7,
+          "momentary_max_lufs": -37.0,
+          "attack_ms": 0.34,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 0.3,
+            "1000-3000": 33.0,
+            "3000-8000": 44.5,
+            "8000-22050": 22.1
+          }
+        },
+        "Swing_Light1": {
+          "seconds": 0.3,
+          "peak_dbfs": -5.58,
+          "dc_offset": -2.2e-05,
+          "momentary_max_lufs": -23.2,
+          "attack_ms": 103.99,
+          "bands_pct": {
+            "0-100": 0.1,
+            "100-300": 1.4,
+            "300-1000": 32.0,
+            "1000-3000": 57.2,
+            "3000-8000": 9.2,
+            "8000-22050": 0.2
+          }
+        },
+        "Swing_Light2": {
+          "seconds": 0.262,
+          "peak_dbfs": -5.76,
+          "dc_offset": 3.4e-05,
+          "momentary_max_lufs": -23.9,
+          "attack_ms": 80.39,
+          "bands_pct": {
+            "0-100": 0.1,
+            "100-300": 1.4,
+            "300-1000": 24.4,
+            "1000-3000": 63.0,
+            "3000-8000": 10.8,
+            "8000-22050": 0.3
+          }
+        },
+        "Swing_Heavy": {
+          "seconds": 0.476,
+          "peak_dbfs": -4.43,
+          "dc_offset": 9e-06,
+          "lufs": -20.9,
+          "momentary_max_lufs": -20.9,
+          "attack_ms": 168.68,
+          "bands_pct": {
+            "0-100": 0.2,
+            "100-300": 4.6,
+            "300-1000": 44.9,
+            "1000-3000": 46.3,
+            "3000-8000": 4.0,
+            "8000-22050": 0.1
+          }
+        },
+        "Melee_Hit1": {
+          "seconds": 0.406,
+          "peak_dbfs": -2.96,
+          "dc_offset": 4.4e-05,
+          "lufs": -24.7,
+          "momentary_max_lufs": -24.7,
+          "attack_ms": 4.38,
+          "bands_pct": {
+            "0-100": 38.8,
+            "100-300": 17.4,
+            "300-1000": 40.9,
+            "1000-3000": 2.8,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Melee_Hit2": {
+          "seconds": 0.391,
+          "peak_dbfs": -3.03,
+          "dc_offset": -4.3e-05,
+          "momentary_max_lufs": -25.6,
+          "attack_ms": 2.24,
+          "bands_pct": {
+            "0-100": 29.6,
+            "100-300": 38.3,
+            "300-1000": 29.6,
+            "1000-3000": 2.4,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Melee_Hit3": {
+          "seconds": 0.365,
+          "peak_dbfs": -3.1,
+          "dc_offset": -7.6e-05,
+          "momentary_max_lufs": -28.3,
+          "attack_ms": 6.55,
+          "bands_pct": {
+            "0-100": 26.6,
+            "100-300": 41.7,
+            "300-1000": 31.4,
+            "1000-3000": 0.4,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Melee_Hit_Hard": {
+          "seconds": 0.521,
+          "peak_dbfs": -2.97,
+          "dc_offset": -7.2e-05,
+          "lufs": -25.0,
+          "momentary_max_lufs": -22.3,
+          "attack_ms": 1.38,
+          "bands_pct": {
+            "0-100": 18.9,
+            "100-300": 1.5,
+            "300-1000": 9.5,
+            "1000-3000": 20.7,
+            "3000-8000": 46.6,
+            "8000-22050": 2.8
+          }
+        },
+        "Parry": {
+          "seconds": 1.081,
+          "peak_dbfs": -3.17,
+          "dc_offset": 1e-06,
+          "lufs": -20.1,
+          "momentary_max_lufs": -16.0,
+          "attack_ms": 109.98,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 8.7,
+            "1000-3000": 37.1,
+            "3000-8000": 51.8,
+            "8000-22050": 2.4
+          }
+        },
+        "Impact_Concrete1": {
+          "seconds": 0.307,
+          "peak_dbfs": -6.08,
+          "dc_offset": -7.5e-05,
+          "momentary_max_lufs": -32.9,
+          "attack_ms": 0.61,
+          "bands_pct": {
+            "0-100": 44.4,
+            "100-300": 4.4,
+            "300-1000": 2.4,
+            "1000-3000": 12.3,
+            "3000-8000": 17.2,
+            "8000-22050": 19.3
+          }
+        },
+        "Impact_Concrete2": {
+          "seconds": 0.274,
+          "peak_dbfs": -6.06,
+          "dc_offset": -0.000157,
+          "momentary_max_lufs": -30.0,
+          "attack_ms": 1.22,
+          "bands_pct": {
+            "0-100": 42.3,
+            "100-300": 5.1,
+            "300-1000": 2.4,
+            "1000-3000": 19.5,
+            "3000-8000": 14.4,
+            "8000-22050": 16.4
+          }
+        },
+        "Impact_Metal1": {
+          "seconds": 0.439,
+          "peak_dbfs": -5.71,
+          "dc_offset": 4.7e-05,
+          "lufs": -23.4,
+          "momentary_max_lufs": -23.4,
+          "attack_ms": 0.54,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 16.2,
+            "1000-3000": 6.7,
+            "3000-8000": 57.1,
+            "8000-22050": 19.9
+          }
+        },
+        "Impact_Metal2": {
+          "seconds": 0.478,
+          "peak_dbfs": -6.04,
+          "dc_offset": 4.4e-05,
+          "lufs": -23.4,
+          "momentary_max_lufs": -23.4,
+          "attack_ms": 2.24,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 19.4,
+            "1000-3000": 5.5,
+            "3000-8000": 36.0,
+            "8000-22050": 39.0
+          }
+        },
+        "Impact_Dirt1": {
+          "seconds": 0.334,
+          "peak_dbfs": -5.94,
+          "dc_offset": -9.8e-05,
+          "momentary_max_lufs": -28.2,
+          "attack_ms": 1.09,
+          "bands_pct": {
+            "0-100": 59.0,
+            "100-300": 24.3,
+            "300-1000": 15.2,
+            "1000-3000": 1.2,
+            "3000-8000": 0.3,
+            "8000-22050": 0.0
+          }
+        },
+        "Impact_Dirt2": {
+          "seconds": 0.311,
+          "peak_dbfs": -6.17,
+          "dc_offset": -8.1e-05,
+          "momentary_max_lufs": -30.8,
+          "attack_ms": 1.09,
+          "bands_pct": {
+            "0-100": 41.9,
+            "100-300": 17.8,
+            "300-1000": 38.4,
+            "1000-3000": 1.6,
+            "3000-8000": 0.3,
+            "8000-22050": 0.0
+          }
+        },
+        "Impact_Wood": {
+          "seconds": 0.305,
+          "peak_dbfs": -6.11,
+          "dc_offset": -0.000144,
+          "momentary_max_lufs": -32.8,
+          "attack_ms": 0.32,
+          "bands_pct": {
+            "0-100": 3.8,
+            "100-300": 30.0,
+            "300-1000": 13.6,
+            "1000-3000": 43.1,
+            "3000-8000": 8.7,
+            "8000-22050": 0.8
+          }
+        },
+        "Impact_Flesh1": {
+          "seconds": 0.114,
+          "peak_dbfs": -5.94,
+          "dc_offset": -0.00021,
+          "momentary_max_lufs": -31.5,
+          "attack_ms": 2.27,
+          "bands_pct": {
+            "0-100": 22.4,
+            "100-300": 21.8,
+            "300-1000": 54.5,
+            "1000-3000": 1.3,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Impact_Flesh2": {
+          "seconds": 0.112,
+          "peak_dbfs": -5.96,
+          "dc_offset": -5.4e-05,
+          "momentary_max_lufs": -31.9,
+          "attack_ms": 3.33,
+          "bands_pct": {
+            "0-100": 13.9,
+            "100-300": 15.4,
+            "300-1000": 68.5,
+            "1000-3000": 2.2,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Whiz1": {
+          "seconds": 0.173,
+          "peak_dbfs": -8.8,
+          "dc_offset": 2e-06,
+          "momentary_max_lufs": -25.7,
+          "attack_ms": 46.8,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.1,
+            "300-1000": 3.2,
+            "1000-3000": 73.6,
+            "3000-8000": 21.3,
+            "8000-22050": 1.8
+          }
+        },
+        "Whiz2": {
+          "seconds": 0.204,
+          "peak_dbfs": -8.29,
+          "dc_offset": -2e-06,
+          "momentary_max_lufs": -23.7,
+          "attack_ms": 48.57,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.1,
+            "300-1000": 2.5,
+            "1000-3000": 65.6,
+            "3000-8000": 28.5,
+            "8000-22050": 3.2
+          }
+        },
+        "Whiz3": {
+          "seconds": 0.147,
+          "peak_dbfs": -7.8,
+          "dc_offset": 8e-06,
+          "momentary_max_lufs": -25.2,
+          "attack_ms": 45.69,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.1,
+            "300-1000": 3.9,
+            "1000-3000": 75.2,
+            "3000-8000": 19.5,
+            "8000-22050": 1.3
+          }
+        },
+        "Ricochet1": {
+          "seconds": 0.715,
+          "peak_dbfs": -6.1,
+          "dc_offset": 1.5e-05,
+          "lufs": -18.9,
+          "momentary_max_lufs": -15.9,
+          "attack_ms": 19.68,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 0.0,
+            "1000-3000": 87.6,
+            "3000-8000": 12.4,
+            "8000-22050": 0.0
+          }
+        },
+        "Ricochet2": {
+          "seconds": 0.758,
+          "peak_dbfs": -6.05,
+          "dc_offset": 1e-05,
+          "lufs": -19.5,
+          "momentary_max_lufs": -15.8,
+          "attack_ms": 32.43,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 0.0,
+            "1000-3000": 83.6,
+            "3000-8000": 16.4,
+            "8000-22050": 0.0
+          }
+        },
+        "Explosion1": {
+          "seconds": 2.095,
+          "peak_dbfs": -1.55,
+          "dc_offset": 1.8e-05,
+          "lufs": -30.4,
+          "momentary_max_lufs": -23.7,
+          "attack_ms": 3.4,
+          "bands_pct": {
+            "0-100": 52.0,
+            "100-300": 10.4,
+            "300-1000": 17.3,
+            "1000-3000": 15.5,
+            "3000-8000": 2.0,
+            "8000-22050": 2.8
+          }
+        },
+        "Explosion2": {
+          "seconds": 2.252,
+          "peak_dbfs": -1.73,
+          "dc_offset": 3e-05,
+          "lufs": -29.7,
+          "momentary_max_lufs": -22.4,
+          "attack_ms": 0.41,
+          "bands_pct": {
+            "0-100": 53.3,
+            "100-300": 9.0,
+            "300-1000": 13.9,
+            "1000-3000": 18.4,
+            "3000-8000": 2.1,
+            "8000-22050": 3.4
+          }
+        },
+        "Flashbang": {
+          "seconds": 1.822,
+          "peak_dbfs": -1.54,
+          "dc_offset": 2.2e-05,
+          "lufs": -29.5,
+          "momentary_max_lufs": -23.3,
+          "attack_ms": 2.2,
+          "bands_pct": {
+            "0-100": 46.9,
+            "100-300": 8.2,
+            "300-1000": 18.7,
+            "1000-3000": 7.7,
+            "3000-8000": 7.0,
+            "8000-22050": 11.4
+          }
+        },
+        "Tinnitus": {
+          "seconds": 2.828,
+          "peak_dbfs": -14.08,
+          "dc_offset": 0.0,
+          "lufs": -28.9,
+          "momentary_max_lufs": -23.8,
+          "attack_ms": 62.86,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 0.0,
+            "1000-3000": 0.0,
+            "3000-8000": 100.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Molotov": {
+          "seconds": 2.2,
+          "peak_dbfs": -3.09,
+          "dc_offset": -1.8e-05,
+          "lufs": -24.1,
+          "momentary_max_lufs": -19.5,
+          "attack_ms": 249.68,
+          "bands_pct": {
+            "0-100": 14.3,
+            "100-300": 24.0,
+            "300-1000": 46.0,
+            "1000-3000": 5.7,
+            "3000-8000": 3.4,
+            "8000-22050": 6.7
+          }
+        },
+        "Mine_Click": {
+          "seconds": 0.208,
+          "peak_dbfs": -9.0,
+          "dc_offset": 4.6e-05,
+          "momentary_max_lufs": -31.2,
+          "attack_ms": 0.48,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.1,
+            "300-1000": 1.0,
+            "1000-3000": 35.2,
+            "3000-8000": 49.7,
+            "8000-22050": 14.0
+          }
+        },
+        "Fire_Loop": {
+          "seconds": 5.112,
+          "peak_dbfs": -9.16,
+          "dc_offset": -2e-05,
+          "lufs": -29.7,
+          "momentary_max_lufs": -29.0,
+          "loop": {
+            "seam_hf_dbfs": -63.1,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 1.03,
+            "seam_ok": true,
+            "sample_jump": 0.00461,
+            "typical_step_p99": 0.01755
+          }
+        }
+      }
+    },
+    "SFX_World": {
+      "file": "SFX_World.ogg",
+      "holds": "body, infected, story, UI and world sounds",
+      "size_kb": 1867.3,
+      "seconds": 222.893,
+      "channels": 1,
+      "peak_dbfs": -1.45,
+      "clipped_samples": 0,
+      "dc_offset": -3e-06,
+      "cues": 124,
+      "regions": {
+        "Step_Concrete1": {
+          "seconds": 0.218,
+          "peak_dbfs": -16.16,
+          "dc_offset": -7.1e-05,
+          "momentary_max_lufs": -40.8,
+          "attack_ms": 0.57,
+          "bands_pct": {
+            "0-100": 42.0,
+            "100-300": 4.5,
+            "300-1000": 3.7,
+            "1000-3000": 25.4,
+            "3000-8000": 23.1,
+            "8000-22050": 1.4
+          }
+        },
+        "Step_Concrete2": {
+          "seconds": 0.268,
+          "peak_dbfs": -16.01,
+          "dc_offset": -2.4e-05,
+          "momentary_max_lufs": -39.2,
+          "attack_ms": 1.13,
+          "bands_pct": {
+            "0-100": 43.8,
+            "100-300": 5.9,
+            "300-1000": 4.2,
+            "1000-3000": 24.2,
+            "3000-8000": 20.2,
+            "8000-22050": 1.7
+          }
+        },
+        "Step_Concrete3": {
+          "seconds": 0.214,
+          "peak_dbfs": -16.43,
+          "dc_offset": -4.4e-05,
+          "momentary_max_lufs": -40.7,
+          "attack_ms": 0.63,
+          "bands_pct": {
+            "0-100": 45.3,
+            "100-300": 4.5,
+            "300-1000": 3.6,
+            "1000-3000": 24.8,
+            "3000-8000": 20.8,
+            "8000-22050": 1.0
+          }
+        },
+        "Step_Concrete4": {
+          "seconds": 0.282,
+          "peak_dbfs": -16.13,
+          "dc_offset": -4.7e-05,
+          "momentary_max_lufs": -40.3,
+          "attack_ms": 0.75,
+          "bands_pct": {
+            "0-100": 48.9,
+            "100-300": 5.8,
+            "300-1000": 1.7,
+            "1000-3000": 22.5,
+            "3000-8000": 19.6,
+            "8000-22050": 1.5
+          }
+        },
+        "Step_Dirt1": {
+          "seconds": 0.301,
+          "peak_dbfs": -16.0,
+          "dc_offset": 1e-06,
+          "momentary_max_lufs": -36.6,
+          "attack_ms": 60.16,
+          "bands_pct": {
+            "0-100": 11.6,
+            "100-300": 60.5,
+            "300-1000": 25.9,
+            "1000-3000": 1.4,
+            "3000-8000": 0.6,
+            "8000-22050": 0.0
+          }
+        },
+        "Step_Dirt2": {
+          "seconds": 0.223,
+          "peak_dbfs": -16.05,
+          "dc_offset": -3.4e-05,
+          "momentary_max_lufs": -39.1,
+          "attack_ms": 5.53,
+          "bands_pct": {
+            "0-100": 41.4,
+            "100-300": 39.1,
+            "300-1000": 18.7,
+            "1000-3000": 0.4,
+            "3000-8000": 0.3,
+            "8000-22050": 0.0
+          }
+        },
+        "Step_Dirt3": {
+          "seconds": 0.249,
+          "peak_dbfs": -15.9,
+          "dc_offset": -5e-06,
+          "momentary_max_lufs": -39.5,
+          "attack_ms": 1.77,
+          "bands_pct": {
+            "0-100": 27.9,
+            "100-300": 50.2,
+            "300-1000": 20.2,
+            "1000-3000": 1.2,
+            "3000-8000": 0.4,
+            "8000-22050": 0.0
+          }
+        },
+        "Step_Dirt4": {
+          "seconds": 0.268,
+          "peak_dbfs": -16.04,
+          "dc_offset": -5.5e-05,
+          "momentary_max_lufs": -38.2,
+          "attack_ms": 5.51,
+          "bands_pct": {
+            "0-100": 12.9,
+            "100-300": 57.7,
+            "300-1000": 27.3,
+            "1000-3000": 1.5,
+            "3000-8000": 0.6,
+            "8000-22050": 0.0
+          }
+        },
+        "Step_Metal1": {
+          "seconds": 0.285,
+          "peak_dbfs": -16.0,
+          "dc_offset": -0.000124,
+          "momentary_max_lufs": -36.4,
+          "attack_ms": 0.66,
+          "bands_pct": {
+            "0-100": 42.9,
+            "100-300": 33.7,
+            "300-1000": 8.3,
+            "1000-3000": 12.8,
+            "3000-8000": 2.2,
+            "8000-22050": 0.1
+          }
+        },
+        "Step_Metal2": {
+          "seconds": 0.283,
+          "peak_dbfs": -15.95,
+          "dc_offset": -0.000117,
+          "momentary_max_lufs": -36.2,
+          "attack_ms": 1.09,
+          "bands_pct": {
+            "0-100": 47.3,
+            "100-300": 29.0,
+            "300-1000": 7.0,
+            "1000-3000": 14.8,
+            "3000-8000": 1.8,
+            "8000-22050": 0.0
+          }
+        },
+        "Step_Metal3": {
+          "seconds": 0.285,
+          "peak_dbfs": -15.86,
+          "dc_offset": -3.8e-05,
+          "momentary_max_lufs": -36.0,
+          "attack_ms": 0.88,
+          "bands_pct": {
+            "0-100": 45.6,
+            "100-300": 30.9,
+            "300-1000": 6.3,
+            "1000-3000": 11.6,
+            "3000-8000": 5.5,
+            "8000-22050": 0.0
+          }
+        },
+        "Step_Metal4": {
+          "seconds": 0.284,
+          "peak_dbfs": -15.97,
+          "dc_offset": -6.2e-05,
+          "momentary_max_lufs": -35.8,
+          "attack_ms": 5.33,
+          "bands_pct": {
+            "0-100": 43.6,
+            "100-300": 34.8,
+            "300-1000": 5.9,
+            "1000-3000": 11.5,
+            "3000-8000": 4.2,
+            "8000-22050": 0.1
+          }
+        },
+        "Step_Wood1": {
+          "seconds": 0.217,
+          "peak_dbfs": -16.05,
+          "dc_offset": -5.9e-05,
+          "momentary_max_lufs": -41.9,
+          "attack_ms": 1.11,
+          "bands_pct": {
+            "0-100": 35.8,
+            "100-300": 10.0,
+            "300-1000": 51.3,
+            "1000-3000": 2.8,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Step_Wood2": {
+          "seconds": 0.309,
+          "peak_dbfs": -16.05,
+          "dc_offset": -5.3e-05,
+          "momentary_max_lufs": -37.5,
+          "attack_ms": 8.57,
+          "bands_pct": {
+            "0-100": 54.0,
+            "100-300": 6.8,
+            "300-1000": 35.0,
+            "1000-3000": 4.2,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Step_Wood3": {
+          "seconds": 0.284,
+          "peak_dbfs": -16.15,
+          "dc_offset": -0.000102,
+          "momentary_max_lufs": -36.9,
+          "attack_ms": 8.05,
+          "bands_pct": {
+            "0-100": 47.8,
+            "100-300": 20.3,
+            "300-1000": 28.2,
+            "1000-3000": 3.7,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Step_Wood4": {
+          "seconds": 0.272,
+          "peak_dbfs": -16.02,
+          "dc_offset": -4.4e-05,
+          "momentary_max_lufs": -39.0,
+          "attack_ms": 1.66,
+          "bands_pct": {
+            "0-100": 48.3,
+            "100-300": 8.3,
+            "300-1000": 40.3,
+            "1000-3000": 3.1,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Step_Snow1": {
+          "seconds": 0.363,
+          "peak_dbfs": -15.44,
+          "dc_offset": 3e-05,
+          "momentary_max_lufs": -33.9,
+          "attack_ms": 10.52,
+          "bands_pct": {
+            "0-100": 13.7,
+            "100-300": 23.5,
+            "300-1000": 18.4,
+            "1000-3000": 31.6,
+            "3000-8000": 10.7,
+            "8000-22050": 2.2
+          }
+        },
+        "Step_Snow2": {
+          "seconds": 0.296,
+          "peak_dbfs": -16.0,
+          "dc_offset": -7e-06,
+          "momentary_max_lufs": -36.9,
+          "attack_ms": 3.33,
+          "bands_pct": {
+            "0-100": 69.3,
+            "100-300": 10.7,
+            "300-1000": 5.4,
+            "1000-3000": 10.9,
+            "3000-8000": 3.3,
+            "8000-22050": 0.5
+          }
+        },
+        "Step_Snow3": {
+          "seconds": 0.309,
+          "peak_dbfs": -16.04,
+          "dc_offset": 8e-06,
+          "momentary_max_lufs": -36.9,
+          "attack_ms": 5.33,
+          "bands_pct": {
+            "0-100": 44.4,
+            "100-300": 37.8,
+            "300-1000": 4.0,
+            "1000-3000": 10.5,
+            "3000-8000": 2.8,
+            "8000-22050": 0.6
+          }
+        },
+        "Step_Snow4": {
+          "seconds": 0.233,
+          "peak_dbfs": -15.89,
+          "dc_offset": 3e-05,
+          "momentary_max_lufs": -39.6,
+          "attack_ms": 1.95,
+          "bands_pct": {
+            "0-100": 62.3,
+            "100-300": 26.6,
+            "300-1000": 3.0,
+            "1000-3000": 5.6,
+            "3000-8000": 2.1,
+            "8000-22050": 0.4
+          }
+        },
+        "Step_Water1": {
+          "seconds": 0.392,
+          "peak_dbfs": -14.21,
+          "dc_offset": 3.4e-05,
+          "momentary_max_lufs": -30.3,
+          "attack_ms": 11.18,
+          "bands_pct": {
+            "0-100": 12.1,
+            "100-300": 31.2,
+            "300-1000": 41.4,
+            "1000-3000": 14.7,
+            "3000-8000": 0.6,
+            "8000-22050": 0.0
+          }
+        },
+        "Step_Water2": {
+          "seconds": 0.343,
+          "peak_dbfs": -13.97,
+          "dc_offset": 2.8e-05,
+          "momentary_max_lufs": -33.1,
+          "attack_ms": 4.65,
+          "bands_pct": {
+            "0-100": 8.5,
+            "100-300": 26.0,
+            "300-1000": 49.4,
+            "1000-3000": 15.2,
+            "3000-8000": 0.8,
+            "8000-22050": 0.0
+          }
+        },
+        "Step_Water3": {
+          "seconds": 0.399,
+          "peak_dbfs": -14.53,
+          "dc_offset": 2e-06,
+          "momentary_max_lufs": -30.6,
+          "attack_ms": 51.09,
+          "bands_pct": {
+            "0-100": 10.1,
+            "100-300": 27.3,
+            "300-1000": 48.8,
+            "1000-3000": 13.3,
+            "3000-8000": 0.5,
+            "8000-22050": 0.0
+          }
+        },
+        "Step_Water4": {
+          "seconds": 0.384,
+          "peak_dbfs": -14.57,
+          "dc_offset": -2.3e-05,
+          "momentary_max_lufs": -31.4,
+          "attack_ms": 12.27,
+          "bands_pct": {
+            "0-100": 12.8,
+            "100-300": 28.9,
+            "300-1000": 36.7,
+            "1000-3000": 20.8,
+            "3000-8000": 0.8,
+            "8000-22050": 0.0
+          }
+        },
+        "Jump": {
+          "seconds": 0.269,
+          "peak_dbfs": -11.71,
+          "dc_offset": -1.8e-05,
+          "momentary_max_lufs": -27.3,
+          "attack_ms": 118.19,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.5,
+            "300-1000": 13.4,
+            "1000-3000": 65.3,
+            "3000-8000": 20.1,
+            "8000-22050": 0.7
+          }
+        },
+        "Land_Soft": {
+          "seconds": 0.167,
+          "peak_dbfs": -12.0,
+          "dc_offset": -0.000178,
+          "momentary_max_lufs": -31.5,
+          "attack_ms": 15.4,
+          "bands_pct": {
+            "0-100": 55.3,
+            "100-300": 14.0,
+            "300-1000": 18.9,
+            "1000-3000": 9.6,
+            "3000-8000": 2.2,
+            "8000-22050": 0.1
+          }
+        },
+        "Land_Hard": {
+          "seconds": 0.346,
+          "peak_dbfs": -7.91,
+          "dc_offset": -2e-05,
+          "momentary_max_lufs": -28.7,
+          "attack_ms": 9.5,
+          "bands_pct": {
+            "0-100": 34.4,
+            "100-300": 39.9,
+            "300-1000": 25.0,
+            "1000-3000": 0.6,
+            "3000-8000": 0.1,
+            "8000-22050": 0.0
+          }
+        },
+        "Slide": {
+          "seconds": 0.715,
+          "peak_dbfs": -9.79,
+          "dc_offset": 1.5e-05,
+          "lufs": -20.3,
+          "momentary_max_lufs": -19.8,
+          "attack_ms": 182.34,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.7,
+            "300-1000": 18.8,
+            "1000-3000": 65.3,
+            "3000-8000": 14.8,
+            "8000-22050": 0.4
+          }
+        },
+        "Crouch": {
+          "seconds": 0.26,
+          "peak_dbfs": -14.68,
+          "dc_offset": 1.5e-05,
+          "momentary_max_lufs": -32.6,
+          "attack_ms": 71.27,
+          "bands_pct": {
+            "0-100": 0.9,
+            "100-300": 3.0,
+            "300-1000": 23.6,
+            "1000-3000": 60.3,
+            "3000-8000": 11.9,
+            "8000-22050": 0.3
+          }
+        },
+        "Hurt1": {
+          "seconds": 0.251,
+          "peak_dbfs": -5.98,
+          "dc_offset": -7.4e-05,
+          "momentary_max_lufs": -23.6,
+          "attack_ms": 17.28,
+          "bands_pct": {
+            "0-100": 48.6,
+            "100-300": 14.5,
+            "300-1000": 15.1,
+            "1000-3000": 18.8,
+            "3000-8000": 2.9,
+            "8000-22050": 0.1
+          }
+        },
+        "Hurt2": {
+          "seconds": 0.287,
+          "peak_dbfs": -6.26,
+          "dc_offset": -0.000127,
+          "momentary_max_lufs": -23.6,
+          "attack_ms": 24.01,
+          "bands_pct": {
+            "0-100": 50.7,
+            "100-300": 6.4,
+            "300-1000": 17.4,
+            "1000-3000": 21.2,
+            "3000-8000": 4.1,
+            "8000-22050": 0.1
+          }
+        },
+        "Hurt3": {
+          "seconds": 0.213,
+          "peak_dbfs": -6.02,
+          "dc_offset": -8e-05,
+          "momentary_max_lufs": -23.9,
+          "attack_ms": 4.4,
+          "bands_pct": {
+            "0-100": 58.2,
+            "100-300": 9.0,
+            "300-1000": 17.5,
+            "1000-3000": 13.9,
+            "3000-8000": 1.3,
+            "8000-22050": 0.0
+          }
+        },
+        "Bandage": {
+          "seconds": 1.393,
+          "peak_dbfs": -10.89,
+          "dc_offset": 4e-06,
+          "lufs": -28.6,
+          "momentary_max_lufs": -26.7,
+          "attack_ms": 231.22,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.5,
+            "300-1000": 9.6,
+            "1000-3000": 54.4,
+            "3000-8000": 33.5,
+            "8000-22050": 1.9
+          }
+        },
+        "Syringe": {
+          "seconds": 0.594,
+          "peak_dbfs": -12.29,
+          "dc_offset": -1.7e-05,
+          "lufs": -28.5,
+          "momentary_max_lufs": -28.5,
+          "attack_ms": 0.39,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.1,
+            "300-1000": 1.2,
+            "1000-3000": 13.8,
+            "3000-8000": 43.6,
+            "8000-22050": 41.3
+          }
+        },
+        "Splint": {
+          "seconds": 0.61,
+          "peak_dbfs": -10.93,
+          "dc_offset": 8e-06,
+          "lufs": -34.8,
+          "momentary_max_lufs": -34.0,
+          "attack_ms": 521.84,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.1,
+            "300-1000": 3.1,
+            "1000-3000": 38.7,
+            "3000-8000": 51.8,
+            "8000-22050": 6.3
+          }
+        },
+        "Medkit": {
+          "seconds": 1.245,
+          "peak_dbfs": -10.94,
+          "dc_offset": 5e-06,
+          "lufs": -30.9,
+          "momentary_max_lufs": -29.2,
+          "attack_ms": 152.36,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.3,
+            "300-1000": 5.3,
+            "1000-3000": 50.4,
+            "3000-8000": 41.1,
+            "8000-22050": 2.9
+          }
+        },
+        "Downed": {
+          "seconds": 2.599,
+          "peak_dbfs": -3.89,
+          "dc_offset": -4.3e-05,
+          "lufs": -26.6,
+          "momentary_max_lufs": -22.8,
+          "attack_ms": 9.64,
+          "bands_pct": {
+            "0-100": 75.4,
+            "100-300": 11.4,
+            "300-1000": 4.8,
+            "1000-3000": 8.3,
+            "3000-8000": 0.0,
+            "8000-22050": 0.1
+          }
+        },
+        "Revived": {
+          "seconds": 1.642,
+          "peak_dbfs": -9.9,
+          "dc_offset": 1e-06,
+          "lufs": -24.4,
+          "momentary_max_lufs": -21.1,
+          "attack_ms": 567.48,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 1.1,
+            "300-1000": 65.1,
+            "1000-3000": 31.5,
+            "3000-8000": 2.2,
+            "8000-22050": 0.0
+          }
+        },
+        "Heartbeat": {
+          "seconds": 3.198,
+          "peak_dbfs": -7.88,
+          "dc_offset": -1.7e-05,
+          "lufs": -25.6,
+          "momentary_max_lufs": -23.6,
+          "loop": {
+            "seam_hf_dbfs": -83.1,
+            "reference": "same phase every 0.800 s",
+            "seam_vs_reference": 74.91,
+            "seam_ok": true,
+            "sample_jump": 0.00205,
+            "typical_step_p99": 0.00306
+          }
+        },
+        "Revive_Loop": {
+          "seconds": 3.188,
+          "peak_dbfs": -14.36,
+          "dc_offset": 0.0,
+          "lufs": -32.9,
+          "momentary_max_lufs": -30.3,
+          "loop": {
+            "seam_hf_dbfs": -109.6,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 0.08,
+            "seam_ok": true,
+            "sample_jump": 4e-05,
+            "typical_step_p99": 0.02762
+          }
+        },
+        "GasMask_Loop": {
+          "seconds": 3.988,
+          "peak_dbfs": -14.5,
+          "dc_offset": -7e-06,
+          "lufs": -33.4,
+          "momentary_max_lufs": -29.2,
+          "loop": {
+            "seam_hf_dbfs": -140.0,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 0.0,
+            "seam_ok": true,
+            "sample_jump": 0.0,
+            "typical_step_p99": 0.00765
+          }
+        },
+        "Gas_Loop": {
+          "seconds": 3.004,
+          "peak_dbfs": -14.16,
+          "dc_offset": 1e-05,
+          "lufs": -24.5,
+          "momentary_max_lufs": -24.1,
+          "loop": {
+            "seam_hf_dbfs": -32.7,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 0.91,
+            "seam_ok": true,
+            "sample_jump": 0.05564,
+            "typical_step_p99": 0.0965
+          }
+        },
+        "Shambler_Groan1": {
+          "seconds": 2.048,
+          "peak_dbfs": -6.03,
+          "dc_offset": 5.4e-05,
+          "lufs": -20.8,
+          "momentary_max_lufs": -19.3,
+          "attack_ms": 441.02,
+          "bands_pct": {
+            "0-100": 0.3,
+            "100-300": 21.4,
+            "300-1000": 67.4,
+            "1000-3000": 10.8,
+            "3000-8000": 0.2,
+            "8000-22050": 0.0
+          }
+        },
+        "Shambler_Groan2": {
+          "seconds": 1.883,
+          "peak_dbfs": -5.85,
+          "dc_offset": -1e-05,
+          "lufs": -19.6,
+          "momentary_max_lufs": -18.2,
+          "attack_ms": 716.42,
+          "bands_pct": {
+            "0-100": 0.3,
+            "100-300": 34.6,
+            "300-1000": 54.3,
+            "1000-3000": 10.6,
+            "3000-8000": 0.2,
+            "8000-22050": 0.0
+          }
+        },
+        "Shambler_Groan3": {
+          "seconds": 2.478,
+          "peak_dbfs": -6.13,
+          "dc_offset": 2e-05,
+          "lufs": -22.5,
+          "momentary_max_lufs": -20.8,
+          "attack_ms": 1658.07,
+          "bands_pct": {
+            "0-100": 1.4,
+            "100-300": 26.7,
+            "300-1000": 59.9,
+            "1000-3000": 11.8,
+            "3000-8000": 0.1,
+            "8000-22050": 0.0
+          }
+        },
+        "Shambler_Groan4": {
+          "seconds": 1.692,
+          "peak_dbfs": -6.0,
+          "dc_offset": -4e-06,
+          "lufs": -19.6,
+          "momentary_max_lufs": -17.3,
+          "attack_ms": 377.32,
+          "bands_pct": {
+            "0-100": 0.2,
+            "100-300": 44.5,
+            "300-1000": 45.8,
+            "1000-3000": 9.4,
+            "3000-8000": 0.2,
+            "8000-22050": 0.0
+          }
+        },
+        "Shambler_Groan5": {
+          "seconds": 2.199,
+          "peak_dbfs": -5.98,
+          "dc_offset": -1.7e-05,
+          "lufs": -20.8,
+          "momentary_max_lufs": -19.5,
+          "attack_ms": 996.55,
+          "bands_pct": {
+            "0-100": 0.4,
+            "100-300": 21.2,
+            "300-1000": 67.4,
+            "1000-3000": 10.8,
+            "3000-8000": 0.1,
+            "8000-22050": 0.0
+          }
+        },
+        "Shambler_Groan6": {
+          "seconds": 1.866,
+          "peak_dbfs": -5.93,
+          "dc_offset": -3e-06,
+          "lufs": -21.1,
+          "momentary_max_lufs": -19.5,
+          "attack_ms": 468.71,
+          "bands_pct": {
+            "0-100": 1.3,
+            "100-300": 25.6,
+            "300-1000": 61.8,
+            "1000-3000": 11.1,
+            "3000-8000": 0.2,
+            "8000-22050": 0.0
+          }
+        },
+        "Shambler_Attack1": {
+          "seconds": 0.898,
+          "peak_dbfs": -4.67,
+          "dc_offset": -7e-06,
+          "lufs": -18.8,
+          "momentary_max_lufs": -17.5,
+          "attack_ms": 367.71,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 2.7,
+            "300-1000": 58.5,
+            "1000-3000": 35.2,
+            "3000-8000": 3.5,
+            "8000-22050": 0.1
+          }
+        },
+        "Shambler_Attack2": {
+          "seconds": 0.898,
+          "peak_dbfs": -4.06,
+          "dc_offset": -1.5e-05,
+          "lufs": -18.8,
+          "momentary_max_lufs": -16.7,
+          "attack_ms": 377.46,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 5.4,
+            "300-1000": 60.9,
+            "1000-3000": 29.9,
+            "3000-8000": 3.7,
+            "8000-22050": 0.1
+          }
+        },
+        "Shambler_Attack3": {
+          "seconds": 0.898,
+          "peak_dbfs": -4.17,
+          "dc_offset": -4e-06,
+          "lufs": -17.7,
+          "momentary_max_lufs": -16.1,
+          "attack_ms": 354.38,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 4.8,
+            "300-1000": 62.3,
+            "1000-3000": 27.0,
+            "3000-8000": 5.8,
+            "8000-22050": 0.1
+          }
+        },
+        "Runner_Shriek1": {
+          "seconds": 1.548,
+          "peak_dbfs": -2.89,
+          "dc_offset": 7e-06,
+          "lufs": -14.2,
+          "momentary_max_lufs": -13.0,
+          "attack_ms": 199.25,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 1.7,
+            "300-1000": 65.5,
+            "1000-3000": 23.0,
+            "3000-8000": 9.7,
+            "8000-22050": 0.1
+          }
+        },
+        "Runner_Shriek2": {
+          "seconds": 1.68,
+          "peak_dbfs": -3.01,
+          "dc_offset": 4e-06,
+          "lufs": -14.4,
+          "momentary_max_lufs": -13.1,
+          "attack_ms": 840.66,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.4,
+            "300-1000": 62.3,
+            "1000-3000": 25.8,
+            "3000-8000": 11.4,
+            "8000-22050": 0.1
+          }
+        },
+        "Runner_Shriek3": {
+          "seconds": 1.435,
+          "peak_dbfs": -2.74,
+          "dc_offset": -9e-06,
+          "lufs": -14.1,
+          "momentary_max_lufs": -12.7,
+          "attack_ms": 151.02,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 3.6,
+            "300-1000": 66.1,
+            "1000-3000": 20.8,
+            "3000-8000": 9.3,
+            "8000-22050": 0.1
+          }
+        },
+        "Infected_Death1": {
+          "seconds": 1.56,
+          "peak_dbfs": -5.91,
+          "dc_offset": -2.4e-05,
+          "lufs": -23.2,
+          "momentary_max_lufs": -22.1,
+          "attack_ms": 852.09,
+          "bands_pct": {
+            "0-100": 0.1,
+            "100-300": 15.8,
+            "300-1000": 60.2,
+            "1000-3000": 17.9,
+            "3000-8000": 5.9,
+            "8000-22050": 0.1
+          }
+        },
+        "Infected_Death2": {
+          "seconds": 1.749,
+          "peak_dbfs": -6.0,
+          "dc_offset": -2.2e-05,
+          "lufs": -20.6,
+          "momentary_max_lufs": -18.2,
+          "attack_ms": 1046.8,
+          "bands_pct": {
+            "0-100": 0.2,
+            "100-300": 15.0,
+            "300-1000": 64.2,
+            "1000-3000": 15.3,
+            "3000-8000": 5.3,
+            "8000-22050": 0.1
+          }
+        },
+        "Infected_Death3": {
+          "seconds": 1.774,
+          "peak_dbfs": -6.27,
+          "dc_offset": -5.9e-05,
+          "lufs": -22.3,
+          "momentary_max_lufs": -19.8,
+          "attack_ms": 1128.03,
+          "bands_pct": {
+            "0-100": 0.1,
+            "100-300": 27.8,
+            "300-1000": 50.5,
+            "1000-3000": 15.1,
+            "3000-8000": 6.3,
+            "8000-22050": 0.2
+          }
+        },
+        "Infected_Death4": {
+          "seconds": 1.438,
+          "peak_dbfs": -6.16,
+          "dc_offset": -2.2e-05,
+          "lufs": -20.1,
+          "momentary_max_lufs": -17.8,
+          "attack_ms": 878.03,
+          "bands_pct": {
+            "0-100": 0.3,
+            "100-300": 22.7,
+            "300-1000": 58.6,
+            "1000-3000": 13.4,
+            "3000-8000": 5.0,
+            "8000-22050": 0.1
+          }
+        },
+        "Infected_Hit1": {
+          "seconds": 0.251,
+          "peak_dbfs": -8.0,
+          "dc_offset": -8.5e-05,
+          "momentary_max_lufs": -29.2,
+          "attack_ms": 1.16,
+          "bands_pct": {
+            "0-100": 32.8,
+            "100-300": 8.6,
+            "300-1000": 42.2,
+            "1000-3000": 15.3,
+            "3000-8000": 1.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Infected_Hit2": {
+          "seconds": 0.253,
+          "peak_dbfs": -8.3,
+          "dc_offset": -0.000137,
+          "momentary_max_lufs": -23.6,
+          "attack_ms": 4.04,
+          "bands_pct": {
+            "0-100": 23.2,
+            "100-300": 7.9,
+            "300-1000": 47.3,
+            "1000-3000": 19.6,
+            "3000-8000": 1.8,
+            "8000-22050": 0.0
+          }
+        },
+        "Infected_Hit3": {
+          "seconds": 0.251,
+          "peak_dbfs": -7.87,
+          "dc_offset": -2.2e-05,
+          "momentary_max_lufs": -28.1,
+          "attack_ms": 2.29,
+          "bands_pct": {
+            "0-100": 41.3,
+            "100-300": 9.5,
+            "300-1000": 35.4,
+            "1000-3000": 12.0,
+            "3000-8000": 1.7,
+            "8000-22050": 0.0
+          }
+        },
+        "Howler_Scream1": {
+          "seconds": 1.994,
+          "peak_dbfs": -3.16,
+          "dc_offset": 1e-06,
+          "lufs": -14.9,
+          "momentary_max_lufs": -14.4,
+          "attack_ms": 1599.27,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 51.7,
+            "1000-3000": 27.3,
+            "3000-8000": 20.6,
+            "8000-22050": 0.4
+          }
+        },
+        "Howler_Scream2": {
+          "seconds": 2.0,
+          "peak_dbfs": -2.85,
+          "dc_offset": 1e-06,
+          "lufs": -14.6,
+          "momentary_max_lufs": -13.6,
+          "attack_ms": 990.36,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 43.5,
+            "1000-3000": 34.0,
+            "3000-8000": 22.1,
+            "8000-22050": 0.4
+          }
+        },
+        "Bloater_Gurgle1": {
+          "seconds": 1.7,
+          "peak_dbfs": -6.04,
+          "dc_offset": -3e-06,
+          "lufs": -23.2,
+          "momentary_max_lufs": -19.9,
+          "attack_ms": 1006.17,
+          "bands_pct": {
+            "0-100": 1.1,
+            "100-300": 33.9,
+            "300-1000": 52.2,
+            "1000-3000": 12.5,
+            "3000-8000": 0.3,
+            "8000-22050": 0.0
+          }
+        },
+        "Bloater_Gurgle2": {
+          "seconds": 1.675,
+          "peak_dbfs": -6.0,
+          "dc_offset": 1.9e-05,
+          "lufs": -20.9,
+          "momentary_max_lufs": -19.5,
+          "attack_ms": 813.56,
+          "bands_pct": {
+            "0-100": 1.5,
+            "100-300": 25.5,
+            "300-1000": 61.3,
+            "1000-3000": 11.4,
+            "3000-8000": 0.3,
+            "8000-22050": 0.0
+          }
+        },
+        "Bloater_Burst": {
+          "seconds": 0.942,
+          "peak_dbfs": -3.03,
+          "dc_offset": -7e-06,
+          "lufs": -27.2,
+          "momentary_max_lufs": -23.1,
+          "attack_ms": 2.56,
+          "bands_pct": {
+            "0-100": 29.0,
+            "100-300": 22.4,
+            "300-1000": 33.7,
+            "1000-3000": 14.6,
+            "3000-8000": 0.1,
+            "8000-22050": 0.1
+          }
+        },
+        "Spitter_Spit1": {
+          "seconds": 0.4,
+          "peak_dbfs": -6.08,
+          "dc_offset": -1e-06,
+          "momentary_max_lufs": -25.7,
+          "attack_ms": 165.56,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.6,
+            "300-1000": 15.4,
+            "1000-3000": 45.7,
+            "3000-8000": 35.2,
+            "8000-22050": 3.2
+          }
+        },
+        "Spitter_Spit2": {
+          "seconds": 0.449,
+          "peak_dbfs": -6.74,
+          "dc_offset": -2e-06,
+          "lufs": -25.1,
+          "momentary_max_lufs": -25.1,
+          "attack_ms": 167.8,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.3,
+            "300-1000": 9.5,
+            "1000-3000": 39.4,
+            "3000-8000": 46.1,
+            "8000-22050": 4.7
+          }
+        },
+        "Binder_Tether": {
+          "seconds": 1.584,
+          "peak_dbfs": -5.95,
+          "dc_offset": 1.3e-05,
+          "lufs": -23.6,
+          "momentary_max_lufs": -22.0,
+          "attack_ms": 978.37,
+          "bands_pct": {
+            "0-100": 6.0,
+            "100-300": 20.9,
+            "300-1000": 59.6,
+            "1000-3000": 13.5,
+            "3000-8000": 0.1,
+            "8000-22050": 0.0
+          }
+        },
+        "Binder_Snap": {
+          "seconds": 0.502,
+          "peak_dbfs": -3.93,
+          "dc_offset": 7.5e-05,
+          "lufs": -29.6,
+          "momentary_max_lufs": -26.9,
+          "attack_ms": 0.43,
+          "bands_pct": {
+            "0-100": 14.0,
+            "100-300": 3.7,
+            "300-1000": 9.6,
+            "1000-3000": 13.3,
+            "3000-8000": 15.9,
+            "8000-22050": 43.4
+          }
+        },
+        "Ripper_Screech": {
+          "seconds": 1.277,
+          "peak_dbfs": -4.19,
+          "dc_offset": 3e-06,
+          "lufs": -17.3,
+          "momentary_max_lufs": -15.5,
+          "attack_ms": 28.05,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 8.0,
+            "300-1000": 9.7,
+            "1000-3000": 64.1,
+            "3000-8000": 18.1,
+            "8000-22050": 0.2
+          }
+        },
+        "Ripper_Lunge": {
+          "seconds": 0.453,
+          "peak_dbfs": -4.32,
+          "dc_offset": -3.2e-05,
+          "lufs": -18.4,
+          "momentary_max_lufs": -18.3,
+          "attack_ms": 132.68,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 4.1,
+            "300-1000": 48.6,
+            "1000-3000": 41.9,
+            "3000-8000": 5.1,
+            "8000-22050": 0.1
+          }
+        },
+        "Brute_Roar1": {
+          "seconds": 3.199,
+          "peak_dbfs": -2.01,
+          "dc_offset": -1e-06,
+          "lufs": -16.6,
+          "momentary_max_lufs": -15.0,
+          "attack_ms": 1633.83,
+          "bands_pct": {
+            "0-100": 0.1,
+            "100-300": 3.2,
+            "300-1000": 47.9,
+            "1000-3000": 38.7,
+            "3000-8000": 10.0,
+            "8000-22050": 0.2
+          }
+        },
+        "Brute_Roar2": {
+          "seconds": 3.598,
+          "peak_dbfs": -2.16,
+          "dc_offset": 2.2e-05,
+          "lufs": -16.0,
+          "momentary_max_lufs": -14.7,
+          "attack_ms": 2290.57,
+          "bands_pct": {
+            "0-100": 0.1,
+            "100-300": 3.4,
+            "300-1000": 45.7,
+            "1000-3000": 41.3,
+            "3000-8000": 9.4,
+            "8000-22050": 0.2
+          }
+        },
+        "Brute_Windup": {
+          "seconds": 3.533,
+          "peak_dbfs": -5.99,
+          "dc_offset": 2.6e-05,
+          "lufs": -22.8,
+          "momentary_max_lufs": -21.2,
+          "attack_ms": 2558.89,
+          "bands_pct": {
+            "0-100": 69.8,
+            "100-300": 29.8,
+            "300-1000": 0.4,
+            "1000-3000": 0.0,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Brute_Slam": {
+          "seconds": 1.964,
+          "peak_dbfs": -1.94,
+          "dc_offset": -3e-06,
+          "lufs": -27.5,
+          "momentary_max_lufs": -21.1,
+          "attack_ms": 3.31,
+          "bands_pct": {
+            "0-100": 39.8,
+            "100-300": 14.9,
+            "300-1000": 38.6,
+            "1000-3000": 6.2,
+            "3000-8000": 0.2,
+            "8000-22050": 0.3
+          }
+        },
+        "Stalker_Sting": {
+          "seconds": 2.4,
+          "peak_dbfs": -3.03,
+          "dc_offset": 2.9e-05,
+          "lufs": -24.8,
+          "momentary_max_lufs": -18.4,
+          "attack_ms": 8.1,
+          "bands_pct": {
+            "0-100": 45.0,
+            "100-300": 32.5,
+            "300-1000": 16.5,
+            "1000-3000": 5.0,
+            "3000-8000": 0.9,
+            "8000-22050": 0.1
+          }
+        },
+        "Matriarch_Roar": {
+          "seconds": 3.976,
+          "peak_dbfs": -1.62,
+          "dc_offset": 0.000106,
+          "lufs": -17.8,
+          "momentary_max_lufs": -16.5,
+          "attack_ms": 1127.12,
+          "bands_pct": {
+            "0-100": 1.4,
+            "100-300": 27.0,
+            "300-1000": 47.5,
+            "1000-3000": 21.6,
+            "3000-8000": 2.4,
+            "8000-22050": 0.0
+          }
+        },
+        "Warden_Roar": {
+          "seconds": 3.98,
+          "peak_dbfs": -1.45,
+          "dc_offset": 4e-06,
+          "lufs": -17.1,
+          "momentary_max_lufs": -15.4,
+          "attack_ms": 2253.11,
+          "bands_pct": {
+            "0-100": 0.5,
+            "100-300": 11.5,
+            "300-1000": 50.5,
+            "1000-3000": 24.5,
+            "3000-8000": 12.3,
+            "8000-22050": 0.7
+          }
+        },
+        "Bloom_Roar": {
+          "seconds": 3.964,
+          "peak_dbfs": -1.74,
+          "dc_offset": -3.8e-05,
+          "lufs": -20.3,
+          "momentary_max_lufs": -16.8,
+          "attack_ms": 891.47,
+          "bands_pct": {
+            "0-100": 3.7,
+            "100-300": 22.5,
+            "300-1000": 59.8,
+            "1000-3000": 12.7,
+            "3000-8000": 1.0,
+            "8000-22050": 0.2
+          }
+        },
+        "Boss_Spew": {
+          "seconds": 1.549,
+          "peak_dbfs": -4.06,
+          "dc_offset": -5.3e-05,
+          "lufs": -19.0,
+          "momentary_max_lufs": -17.0,
+          "attack_ms": 69.59,
+          "bands_pct": {
+            "0-100": 8.2,
+            "100-300": 24.5,
+            "300-1000": 53.7,
+            "1000-3000": 13.5,
+            "3000-8000": 0.1,
+            "8000-22050": 0.0
+          }
+        },
+        "Boss_Stomp": {
+          "seconds": 1.6,
+          "peak_dbfs": -1.85,
+          "dc_offset": -1.5e-05,
+          "lufs": -27.0,
+          "momentary_max_lufs": -21.4,
+          "attack_ms": 4.08,
+          "bands_pct": {
+            "0-100": 65.7,
+            "100-300": 16.1,
+            "300-1000": 16.3,
+            "1000-3000": 1.5,
+            "3000-8000": 0.1,
+            "8000-22050": 0.4
+          }
+        },
+        "Geyser": {
+          "seconds": 1.732,
+          "peak_dbfs": -4.17,
+          "dc_offset": 9.1e-05,
+          "lufs": -18.7,
+          "momentary_max_lufs": -15.8,
+          "attack_ms": 309.09,
+          "bands_pct": {
+            "0-100": 31.2,
+            "100-300": 47.9,
+            "300-1000": 20.8,
+            "1000-3000": 0.1,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Trap_Arm": {
+          "seconds": 0.552,
+          "peak_dbfs": -6.07,
+          "dc_offset": -3.2e-05,
+          "lufs": -25.3,
+          "momentary_max_lufs": -24.7,
+          "attack_ms": 0.36,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 50.1,
+            "1000-3000": 47.6,
+            "3000-8000": 2.2,
+            "8000-22050": 0.1
+          }
+        },
+        "Trap_Burst": {
+          "seconds": 0.604,
+          "peak_dbfs": -3.58,
+          "dc_offset": -0.000106,
+          "lufs": -26.7,
+          "momentary_max_lufs": -24.0,
+          "attack_ms": 6.24,
+          "bands_pct": {
+            "0-100": 58.7,
+            "100-300": 3.6,
+            "300-1000": 1.5,
+            "1000-3000": 12.7,
+            "3000-8000": 19.2,
+            "8000-22050": 4.3
+          }
+        },
+        "Homing": {
+          "seconds": 1.455,
+          "peak_dbfs": -6.1,
+          "dc_offset": -5.8e-05,
+          "lufs": -22.4,
+          "momentary_max_lufs": -19.2,
+          "attack_ms": 441.7,
+          "bands_pct": {
+            "0-100": 21.4,
+            "100-300": 25.9,
+            "300-1000": 22.1,
+            "1000-3000": 27.5,
+            "3000-8000": 3.1,
+            "8000-22050": 0.1
+          }
+        },
+        "Shroud_Up": {
+          "seconds": 1.834,
+          "peak_dbfs": -5.89,
+          "dc_offset": -4.6e-05,
+          "lufs": -24.8,
+          "momentary_max_lufs": -21.8,
+          "attack_ms": 847.3,
+          "bands_pct": {
+            "0-100": 0.1,
+            "100-300": 6.9,
+            "300-1000": 70.9,
+            "1000-3000": 22.1,
+            "3000-8000": 0.1,
+            "8000-22050": 0.0
+          }
+        },
+        "Shroud_Break": {
+          "seconds": 1.556,
+          "peak_dbfs": -3.83,
+          "dc_offset": 1e-05,
+          "lufs": -26.1,
+          "momentary_max_lufs": -22.0,
+          "attack_ms": 0.29,
+          "bands_pct": {
+            "0-100": 59.2,
+            "100-300": 3.6,
+            "300-1000": 1.7,
+            "1000-3000": 11.3,
+            "3000-8000": 10.1,
+            "8000-22050": 14.0
+          }
+        },
+        "Acid_Loop": {
+          "seconds": 2.991,
+          "peak_dbfs": -14.32,
+          "dc_offset": 1e-06,
+          "lufs": -31.6,
+          "momentary_max_lufs": -30.4,
+          "loop": {
+            "seam_hf_dbfs": -37.7,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 0.96,
+            "seam_ok": true,
+            "sample_jump": 0.03043,
+            "typical_step_p99": 0.05717
+          }
+        },
+        "Leech_Loop": {
+          "seconds": 2.999,
+          "peak_dbfs": -12.0,
+          "dc_offset": -3e-05,
+          "lufs": -26.8,
+          "momentary_max_lufs": -26.0,
+          "loop": {
+            "seam_hf_dbfs": -72.9,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 1609.26,
+            "seam_ok": true,
+            "sample_jump": 0.00436,
+            "typical_step_p99": 0.00634
+          }
+        },
+        "Stalker_Loop": {
+          "seconds": 6.0,
+          "peak_dbfs": -11.98,
+          "dc_offset": 2.4e-05,
+          "lufs": -26.6,
+          "momentary_max_lufs": -24.3,
+          "loop": {
+            "seam_hf_dbfs": -82.8,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 522521.6,
+            "seam_ok": true,
+            "sample_jump": 0.0023,
+            "typical_step_p99": 0.00418
+          }
+        },
+        "Beacon_On": {
+          "seconds": 2.008,
+          "peak_dbfs": -3.98,
+          "dc_offset": 0.000103,
+          "lufs": -21.4,
+          "momentary_max_lufs": -17.5,
+          "attack_ms": 447.73,
+          "bands_pct": {
+            "0-100": 66.3,
+            "100-300": 19.2,
+            "300-1000": 9.0,
+            "1000-3000": 4.8,
+            "3000-8000": 0.6,
+            "8000-22050": 0.0
+          }
+        },
+        "Beacon_Off": {
+          "seconds": 1.206,
+          "peak_dbfs": -6.17,
+          "dc_offset": 7.5e-05,
+          "lufs": -25.5,
+          "momentary_max_lufs": -22.2,
+          "attack_ms": 102.86,
+          "bands_pct": {
+            "0-100": 80.3,
+            "100-300": 12.2,
+            "300-1000": 5.7,
+            "1000-3000": 1.7,
+            "3000-8000": 0.1,
+            "8000-22050": 0.0
+          }
+        },
+        "Dark_Warning": {
+          "seconds": 2.898,
+          "peak_dbfs": -5.85,
+          "dc_offset": 5.4e-05,
+          "lufs": -19.9,
+          "momentary_max_lufs": -17.4,
+          "attack_ms": 1230.32,
+          "bands_pct": {
+            "0-100": 38.8,
+            "100-300": 39.3,
+            "300-1000": 21.7,
+            "1000-3000": 0.2,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Supply_Arrive": {
+          "seconds": 1.5,
+          "peak_dbfs": -5.9,
+          "dc_offset": -4.4e-05,
+          "lufs": -22.8,
+          "momentary_max_lufs": -19.1,
+          "attack_ms": 1.36,
+          "bands_pct": {
+            "0-100": 61.8,
+            "100-300": 3.1,
+            "300-1000": 12.4,
+            "1000-3000": 9.3,
+            "3000-8000": 12.2,
+            "8000-22050": 1.2
+          }
+        },
+        "Supply_Buy": {
+          "seconds": 0.774,
+          "peak_dbfs": -8.93,
+          "dc_offset": 1.4e-05,
+          "lufs": -30.4,
+          "momentary_max_lufs": -27.4,
+          "attack_ms": 0.86,
+          "bands_pct": {
+            "0-100": 0.1,
+            "100-300": 0.4,
+            "300-1000": 79.5,
+            "1000-3000": 16.1,
+            "3000-8000": 3.0,
+            "8000-22050": 0.9
+          }
+        },
+        "Supply_Deny": {
+          "seconds": 0.354,
+          "peak_dbfs": -9.98,
+          "dc_offset": 0.000115,
+          "momentary_max_lufs": -18.1,
+          "attack_ms": 278.1,
+          "bands_pct": {
+            "0-100": 0.8,
+            "100-300": 76.5,
+            "300-1000": 20.8,
+            "1000-3000": 1.9,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Radio_Open": {
+          "seconds": 0.282,
+          "peak_dbfs": -10.86,
+          "dc_offset": -2.5e-05,
+          "momentary_max_lufs": -28.8,
+          "attack_ms": 15.37,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 8.8,
+            "1000-3000": 70.6,
+            "3000-8000": 19.8,
+            "8000-22050": 0.8
+          }
+        },
+        "Radio_Close": {
+          "seconds": 0.108,
+          "peak_dbfs": -10.1,
+          "dc_offset": 7.3e-05,
+          "momentary_max_lufs": -33.2,
+          "attack_ms": 0.32,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.2,
+            "300-1000": 9.2,
+            "1000-3000": 66.0,
+            "3000-8000": 23.7,
+            "8000-22050": 1.0
+          }
+        },
+        "Radio_Beep": {
+          "seconds": 0.203,
+          "peak_dbfs": -11.9,
+          "dc_offset": 1e-06,
+          "momentary_max_lufs": -20.1,
+          "attack_ms": 3.11,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 98.2,
+            "1000-3000": 1.8,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Note_Pickup": {
+          "seconds": 0.581,
+          "peak_dbfs": -14.67,
+          "dc_offset": 1e-06,
+          "lufs": -30.3,
+          "momentary_max_lufs": -29.1,
+          "attack_ms": 154.65,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.1,
+            "300-1000": 4.8,
+            "1000-3000": 42.7,
+            "3000-8000": 46.9,
+            "8000-22050": 5.6
+          }
+        },
+        "Codex_Unlock": {
+          "seconds": 1.368,
+          "peak_dbfs": -9.81,
+          "dc_offset": -3.2e-05,
+          "lufs": -28.7,
+          "momentary_max_lufs": -23.5,
+          "attack_ms": 162.63,
+          "bands_pct": {
+            "0-100": 0.1,
+            "100-300": 1.3,
+            "300-1000": 52.5,
+            "1000-3000": 38.5,
+            "3000-8000": 7.5,
+            "8000-22050": 0.1
+          }
+        },
+        "Perk_Reveal": {
+          "seconds": 0.393,
+          "peak_dbfs": -9.89,
+          "dc_offset": 1e-06,
+          "momentary_max_lufs": -29.2,
+          "attack_ms": 54.44,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.1,
+            "300-1000": 3.3,
+            "1000-3000": 38.6,
+            "3000-8000": 50.5,
+            "8000-22050": 7.5
+          }
+        },
+        "Perk_Pick": {
+          "seconds": 0.67,
+          "peak_dbfs": -10.08,
+          "dc_offset": -7.6e-05,
+          "lufs": -32.0,
+          "momentary_max_lufs": -29.1,
+          "attack_ms": 12.09,
+          "bands_pct": {
+            "0-100": 64.8,
+            "100-300": 8.3,
+            "300-1000": 24.4,
+            "1000-3000": 2.2,
+            "3000-8000": 0.2,
+            "8000-22050": 0.0
+          }
+        },
+        "Perk_Burn": {
+          "seconds": 0.962,
+          "peak_dbfs": -10.46,
+          "dc_offset": -4e-06,
+          "lufs": -27.1,
+          "momentary_max_lufs": -25.1,
+          "attack_ms": 199.48,
+          "bands_pct": {
+            "0-100": 0.1,
+            "100-300": 1.5,
+            "300-1000": 35.2,
+            "1000-3000": 56.0,
+            "3000-8000": 7.0,
+            "8000-22050": 0.2
+          }
+        },
+        "Scrip": {
+          "seconds": 0.111,
+          "peak_dbfs": -16.01,
+          "dc_offset": -0.000201,
+          "momentary_max_lufs": -38.1,
+          "attack_ms": 0.45,
+          "bands_pct": {
+            "0-100": 0.2,
+            "100-300": 0.1,
+            "300-1000": 0.7,
+            "1000-3000": 42.1,
+            "3000-8000": 46.2,
+            "8000-22050": 10.5
+          }
+        },
+        "UI_Click": {
+          "seconds": 0.045,
+          "peak_dbfs": -13.95,
+          "dc_offset": 1.4e-05,
+          "momentary_max_lufs": -46.0,
+          "attack_ms": 0.45,
+          "bands_pct": {
+            "0-100": 0.2,
+            "100-300": 0.7,
+            "300-1000": 28.6,
+            "1000-3000": 42.3,
+            "3000-8000": 24.6,
+            "8000-22050": 3.6
+          }
+        },
+        "UI_Hover": {
+          "seconds": 0.061,
+          "peak_dbfs": -20.1,
+          "dc_offset": -0.000294,
+          "momentary_max_lufs": -46.1,
+          "attack_ms": 0.52,
+          "bands_pct": {
+            "0-100": 0.5,
+            "100-300": 0.2,
+            "300-1000": 3.0,
+            "1000-3000": 96.1,
+            "3000-8000": 0.2,
+            "8000-22050": 0.0
+          }
+        },
+        "UI_Error": {
+          "seconds": 0.282,
+          "peak_dbfs": -12.09,
+          "dc_offset": 2.4e-05,
+          "momentary_max_lufs": -21.9,
+          "attack_ms": 112.7,
+          "bands_pct": {
+            "0-100": 0.6,
+            "100-300": 90.9,
+            "300-1000": 7.3,
+            "1000-3000": 1.2,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Countdown": {
+          "seconds": 0.35,
+          "peak_dbfs": -10.01,
+          "dc_offset": -0.000184,
+          "momentary_max_lufs": -32.9,
+          "attack_ms": 1.36,
+          "bands_pct": {
+            "0-100": 2.1,
+            "100-300": 26.9,
+            "300-1000": 66.1,
+            "1000-3000": 4.9,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Act_Banner": {
+          "seconds": 2.309,
+          "peak_dbfs": -2.96,
+          "dc_offset": -6.4e-05,
+          "lufs": -23.7,
+          "momentary_max_lufs": -19.9,
+          "attack_ms": 11.77,
+          "bands_pct": {
+            "0-100": 92.9,
+            "100-300": 6.0,
+            "300-1000": 1.0,
+            "1000-3000": 0.0,
+            "3000-8000": 0.0,
+            "8000-22050": 0.1
+          }
+        },
+        "Evac_Horn": {
+          "seconds": 3.573,
+          "peak_dbfs": -5.88,
+          "dc_offset": -2.9e-05,
+          "lufs": -16.9,
+          "momentary_max_lufs": -13.1,
+          "attack_ms": 910.79,
+          "bands_pct": {
+            "0-100": 0.4,
+            "100-300": 31.7,
+            "300-1000": 65.0,
+            "1000-3000": 2.8,
+            "3000-8000": 0.1,
+            "8000-22050": 0.0
+          }
+        },
+        "Thunder1": {
+          "seconds": 5.96,
+          "peak_dbfs": -2.06,
+          "dc_offset": -4e-05,
+          "lufs": -24.7,
+          "momentary_max_lufs": -20.3,
+          "attack_ms": 89.46,
+          "bands_pct": {
+            "0-100": 54.8,
+            "100-300": 28.5,
+            "300-1000": 11.9,
+            "1000-3000": 4.3,
+            "3000-8000": 0.2,
+            "8000-22050": 0.3
+          }
+        },
+        "Thunder2": {
+          "seconds": 5.904,
+          "peak_dbfs": -3.95,
+          "dc_offset": 9.1e-05,
+          "lufs": -22.3,
+          "momentary_max_lufs": -17.5,
+          "attack_ms": 441.04,
+          "bands_pct": {
+            "0-100": 84.3,
+            "100-300": 14.5,
+            "300-1000": 0.2,
+            "1000-3000": 0.1,
+            "3000-8000": 0.2,
+            "8000-22050": 0.7
+          }
+        },
+        "Wind_Gust1": {
+          "seconds": 2.378,
+          "peak_dbfs": -8.98,
+          "dc_offset": -4e-06,
+          "lufs": -25.1,
+          "momentary_max_lufs": -21.1,
+          "attack_ms": 524.81,
+          "bands_pct": {
+            "0-100": 0.3,
+            "100-300": 6.0,
+            "300-1000": 60.5,
+            "1000-3000": 31.7,
+            "3000-8000": 1.4,
+            "8000-22050": 0.0
+          }
+        },
+        "Wind_Gust2": {
+          "seconds": 2.339,
+          "peak_dbfs": -8.05,
+          "dc_offset": 5e-06,
+          "lufs": -24.7,
+          "momentary_max_lufs": -19.9,
+          "attack_ms": 686.15,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 1.2,
+            "300-1000": 30.5,
+            "1000-3000": 61.3,
+            "3000-8000": 6.8,
+            "8000-22050": 0.1
+          }
+        },
+        "Tremor": {
+          "seconds": 3.998,
+          "peak_dbfs": -3.94,
+          "dc_offset": -4.9e-05,
+          "lufs": -23.1,
+          "momentary_max_lufs": -19.2,
+          "attack_ms": 1087.55,
+          "bands_pct": {
+            "0-100": 87.9,
+            "100-300": 11.8,
+            "300-1000": 0.2,
+            "1000-3000": 0.1,
+            "3000-8000": 0.0,
+            "8000-22050": 0.0
+          }
+        },
+        "Power_Fail": {
+          "seconds": 1.6,
+          "peak_dbfs": -5.96,
+          "dc_offset": 5e-06,
+          "lufs": -24.2,
+          "momentary_max_lufs": -21.2,
+          "attack_ms": 106.98,
+          "bands_pct": {
+            "0-100": 83.0,
+            "100-300": 12.9,
+            "300-1000": 3.7,
+            "1000-3000": 0.2,
+            "3000-8000": 0.2,
+            "8000-22050": 0.0
+          }
+        },
+        "Beacon_Charge": {
+          "seconds": 2.4,
+          "peak_dbfs": -12.07,
+          "dc_offset": -6.6e-05,
+          "lufs": -24.2,
+          "momentary_max_lufs": -23.9,
+          "loop": {
+            "seam_hf_dbfs": -51.5,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 0.69,
+            "seam_ok": true,
+            "sample_jump": 0.00556,
+            "typical_step_p99": 0.02213
+          }
+        },
+        "Light_Hum": {
+          "seconds": 1.99,
+          "peak_dbfs": -20.06,
+          "dc_offset": -1e-06,
+          "lufs": -32.3,
+          "momentary_max_lufs": -32.1,
+          "loop": {
+            "seam_hf_dbfs": -53.5,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 1.07,
+            "seam_ok": true,
+            "sample_jump": 0.00589,
+            "typical_step_p99": 0.00989
+          }
+        },
+        "Radio_Static": {
+          "seconds": 2.996,
+          "peak_dbfs": -15.92,
+          "dc_offset": 1e-06,
+          "lufs": -27.5,
+          "momentary_max_lufs": -26.7,
+          "loop": {
+            "seam_hf_dbfs": -51.9,
+            "reference": "neighbouring windows",
+            "seam_vs_reference": 0.78,
+            "seam_ok": true,
+            "sample_jump": 0.00333,
+            "typical_step_p99": 0.02813
+          }
+        },
+        "Evac_Rotor": {
+          "seconds": 1.999,
+          "peak_dbfs": -5.95,
+          "dc_offset": 5e-06,
+          "lufs": -29.1,
+          "momentary_max_lufs": -27.5,
+          "loop": {
+            "seam_hf_dbfs": -56.2,
+            "reference": "same phase every 0.200 s",
+            "seam_vs_reference": 0.85,
+            "seam_ok": true,
+            "sample_jump": 0.02896,
+            "typical_step_p99": 0.00684
+          }
+        },
+        "Evac_Engine": {
+          "seconds": 2.0,
+          "peak_dbfs": -7.98,
+          "dc_offset": -3.9e-05,
+          "lufs": -32.2,
+          "momentary_max_lufs": -30.4,
+          "loop": {
+            "seam_hf_dbfs": -83.4,
+            "reference": "same phase every 0.083 s",
+            "seam_vs_reference": 3.11,
+            "seam_ok": true,
+            "sample_jump": 0.00126,
+            "typical_step_p99": 0.00369
+          }
+        },
+        "Alarm": {
+          "seconds": 3.999,
+          "peak_dbfs": -11.82,
+          "dc_offset": 2e-06,
+          "lufs": -15.4,
+          "momentary_max_lufs": -14.9,
+          "loop": {
+            "seam_hf_dbfs": -51.2,
+            "reference": "same phase every 2.000 s",
+            "seam_vs_reference": 0.44,
+            "seam_ok": true,
+            "sample_jump": 0.00187,
+            "typical_step_p99": 0.08
+          }
+        }
       }
     }
   }

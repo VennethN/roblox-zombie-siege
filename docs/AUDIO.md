@@ -22,14 +22,17 @@ and `src/shared/Generated/AudioRegions.luau` generated from it (keep the format 
 
 | File | Holds | Level |
 | --- | --- | --- |
-| `Music.ogg` | the music loops and stingers | -16 LUFS per loop |
+| `Music.ogg` | the calm music loops and stingers | -16 LUFS per loop |
+| `Music_Combat.ogg` | the combat, boss and evac loops (too long to share `Music.ogg`) | -16 LUFS per loop |
 | `Ambience.ogg` | the ambience loops | -22 LUFS per loop |
 | `SFX_Weapons.ogg` | gunshots, gun mechanics, melee, impacts, explosions | peaks ≤ -1 dBFS |
 | `SFX_World.ogg` | body, infected, run, story and UI sounds | peaks ≤ -1 dBFS |
 
 Loops: give each loop 0.3 s of its own end before it and 0.3 s of its own start after it in the file
 (as the existing pipeline does), loop region exact to the sample, and check the join (no click) the way
-`audio/build_audio.py` does. Variants are numbered `Name1`, `Name2`, ...
+`audio/build_audio.py` does. In the sound-effect files, variants are numbered `Name1`, `Name2`, ... and
+`src/shared/Sounds.luau` picks one at random. In the music and ambience files every region is its own cue,
+so `Combat1`, `Combat2` and `Combat3` are three tracks, not variants.
 
 ## Music (`Music.ogg`)
 
@@ -155,3 +158,40 @@ Loops: give each loop 0.3 s of its own end before it and 0.3 s of its own start 
 | `Wind_Gust` | 2 | |
 | `Tremor` | 1 | Earth rumble. |
 | `Power_Fail` | 1 | Lights clunk off, hum stops. |
+
+## Notes from building them
+
+Added by the audio build (`audio/build_lmms.py`; see `audio/README.md`). All 217 cues of the tables
+above exist with these names, variant counts and loop flags. The build checks them against this file.
+
+- **Five files, not four.** The music asked for here runs about 9 minutes: the five 32-bar loops alone
+  are 5.4 minutes. That is more than one 6.5-minute upload. So the music is in two files:
+  - `Music_Combat.ogg`: `Combat1`, `Combat2`, `Combat3`, `Boss`, `Evac`. 331 s, 6.9 MB.
+  - `Music.ogg`: `Lobby`, `Calm`, `Supply`, `Stalker`, `ActStart`, `ActClear`, `Victory`, `Defeat`.
+    220 s, 2.8 MB.
+
+  `src/shared/Sounds.luau` reads every file listed in `AudioRegions`, so the split needed no code
+  change; `AssetIds.Audio` holds one id per file once `tools/upload_assets.py` has uploaded them.
+  The other files are `Ambience.ogg` (268 s, 3.9 MB), `SFX_Weapons.ogg` (82 s, 0.6 MB, mono) and
+  `SFX_World.ogg` (223 s, 1.9 MB, mono).
+- **Lengths chosen.**
+  - Music loops: `Lobby` 20 bars (68.6 s), `Calm` 14 bars at 72 BPM (46.7 s), `Supply` 16 bars at
+    90 BPM (42.7 s), `Stalker` 6 bars at 56 BPM (25.7 s). Each combat loop is exactly 32 bars at its
+    tempo.
+  - Stingers: `ActStart` 6.5 s, `ActClear` 4.5 s, `Victory` 10.5 s, `Defeat` 8.5 s.
+  - Ambience loops: 46-60 s.
+- **Levels.**
+  - Music: every cue at -16.0 LUFS (`Boss` -16.1, `Evac` -16.6), peaks at or below -1.2 dBFS after
+    encoding. A limiter takes 2-5 dB off the loudest drum hits of the combat loops.
+  - Ambience: -22.0 to -22.3 LUFS.
+  - Sound effects: by peak, at or below -1.3 dBFS after encoding. Gunshots, explosions and boss
+    roars are at -1.5 dBFS; footsteps are at -14 to -16 and UI at -14 to -20. Gunshots reach their
+    peak within 2.1 ms.
+  - No file clips, and the DC offset is below 0.0003 in every region.
+- **Loops.** All 32 loop joins pass the join check of the old build, measured on the decoded files.
+- **Old region names are gone.** `Ambience_Night.ogg` and `SFX.ogg` are deleted, and `Music.ogg` has
+  new contents. Regions such as `SFX.RifleShot1`, `Music.Prep` and `Ambience_Night.Loop` no longer
+  exist, and nothing in the game uses them. `tests/check_static.py` checks every cue the code plays
+  against the built regions (reading names the way `Sounds.luau` does), `tests/validate.luau` checks
+  `AudioRegions.luau` against `regions.json`, and `tests/smoke_audio.luau` checks on a real server that
+  every uploaded file loads and is long enough for its regions.

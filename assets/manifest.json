@@ -3,9 +3,33 @@
   "Creators": {
     "Group:143713389": {
       "Animation": {
+        "Binder_Tether": {
+          "id": 105767854664532,
+          "sha256": "dbbcb59d552238ebf08395d84070ea3c36b3c3e2ddfce5137c785e1709cfee3a"
+        },
+        "Boss_Roar": {
+          "id": 117704111994355,
+          "sha256": "2c16c3fe82042f67759ded2366c03293ba5b33c3ed31e070743660287a4712ae"
+        },
         "Boss_Slam": {
           "id": 103666813048236,
           "sha256": "8245dab702a109689a0c288f1d890313f4ecff76e8c9e3a10587ea89c11e7009"
+        },
+        "Boss_Spew": {
+          "id": 72088198870534,
+          "sha256": "eb93510916486786a51f505bce25c3c160edc08332685c155961bdd1058a0d1d"
+        },
+        "Boss_Stomp": {
+          "id": 85003452536900,
+          "sha256": "4517627c3a30d12f95441b0ea28ba07603cb269f443fa3e6d8cad4adfbaca08b"
+        },
+        "Brute_Charge": {
+          "id": 83209061047410,
+          "sha256": "9000853ed582b1d2081314d1c6815d7b3f73235c90ae29ab41fbfc98980eed35"
+        },
+        "Brute_Windup": {
+          "id": 72449234951610,
+          "sha256": "a92ab5cbfe89016e63b12c097a7482279931d1722df0abc0ec71d4f6db6941df"
         },
         "Commando_ADS": {
           "id": 75366247192476,
@@ -30,6 +54,14 @@
         "Commando_Stim": {
           "id": 107346672192664,
           "sha256": "b04e7031df523cb190af6f29f43e0e1a8733f5951f4bb66b5c7abacef019c01c"
+        },
+        "Crouch_Idle": {
+          "id": 70493357237997,
+          "sha256": "ec8260c2b63f335de9e08bf9244db601a5b38ce39b6651e210bde38742f6c4d7"
+        },
+        "Crouch_Walk": {
+          "id": 110959645586525,
+          "sha256": "414713c6cb599b6cd44c790b69c8dbbefa0c64eeae162ed5ca956c58a9c60f53"
         },
         "Defender_Knight_Hold": {
           "id": 112492299294917,
@@ -91,6 +123,22 @@
           "id": 126940572772404,
           "sha256": "ad5372eec9c87718ad9f0cb64220a1b2b7c11568d6c35e843ac90f035907705f"
         },
+        "Infected_Lunge": {
+          "id": 139493940654979,
+          "sha256": "2b469ec34a78eaad569b179739f61b5b6e6ed910e9449f65ab6d84c8dd2b0841"
+        },
+        "Infected_Run": {
+          "id": 77486426548736,
+          "sha256": "0aa3439163b0293d291b8af1996ddfbe1d679941a276abcfc33f001409f8171b"
+        },
+        "Infected_Scream": {
+          "id": 119337058050567,
+          "sha256": "a234fb5d523aed789079e9e72c44e12766410fc92fc0094fed17d0fdedf2d724"
+        },
+        "Infected_Stagger": {
+          "id": 72401574250390,
+          "sha256": "7fd8342d6c0c6594592d19a27c055a703a81dde263b516c9d7231448c5c34de0"
+        },
         "Juggernaut_Brace": {
           "id": 107557714257378,
           "sha256": "8eb07671555fa422b3116e5cf84a08bcb440f22f38ce42f1e1520d1d030f23ee"
@@ -115,9 +163,49 @@
           "id": 97183622352912,
           "sha256": "429b47a3c9fb280cb4eb6e82918a66cd3c9ae53e4532e7c0e32fb686fd6c511f"
         },
+        "Leech_Link": {
+          "id": 115093121447858,
+          "sha256": "bd709b14fe1ea359d689e2edf67e7aed5c613bccff667c3c295b00595a2b50dc"
+        },
         "Marksman_Fire": {
           "id": 95767502072190,
           "sha256": "d49e3a1dc2f968d02c901d55bc90a4120ff5c993d46acfb6179288b3b1da3287"
+        },
+        "Melee1H_Heavy": {
+          "id": 130523426714209,
+          "sha256": "b1d4a06914c86626f7d7b7767a5dbc3305cf95456b8b93c8f23b46e7a4a1c4ce"
+        },
+        "Melee1H_Hold": {
+          "id": 126889726181452,
+          "sha256": "0d77c43faa71f3a55ef6a981774c9090c19e8137d776dedbca263ee5b40803ab"
+        },
+        "Melee1H_Swing1": {
+          "id": 139953322538535,
+          "sha256": "71f9a4a837da1a19e12ffad0daff1694a2126ad4338cf89bea9596157d28bd6e"
+        },
+        "Melee1H_Swing2": {
+          "id": 90149094247123,
+          "sha256": "6dea003298eb68c55997bfb85748bccde5a6f0aed3cec193aedbcb7aa28972b3"
+        },
+        "Pistol_Fire": {
+          "id": 113889288468479,
+          "sha256": "3994b4f06530d1e6f5883a93d8d8b7a8f7ede5026ae4d9266264592681f3204e"
+        },
+        "Pistol_Hold": {
+          "id": 129608335546240,
+          "sha256": "677c5fa52b36ea742a4cd54f900386501304a9f33607d25c4f65c50ae979aae8"
+        },
+        "Pistol_Reload": {
+          "id": 99992746234212,
+          "sha256": "4e090a1e9570e49b0cae80eee328f0e3cc4c6b80c75c3e4441c7906f5bc2e213"
+        },
+        "Pistol_Sprint": {
+          "id": 108868890203167,
+          "sha256": "5e5400141c78071c646a60c2975afe538d0388e4e4aebe972a8064a7f42aff63"
+        },
+        "Rally_Shout": {
+          "id": 121272153419598,
+          "sha256": "46d9e3b4cc8ce00d998e9f60f42df10ef3c16d6973b423baa14bf33bac182c04"
         },
         "Ravager_Chop1": {
           "id": 71038426337248,
@@ -151,9 +239,37 @@
           "id": 80403539584348,
           "sha256": "39bc3d7877d6d1a8843e11763ac85f214bf5f33b075bfcda845c257b0b896ec3"
         },
+        "Shellback_Curl": {
+          "id": 77253317123706,
+          "sha256": "3b244d2a4924d98e54bc8f617f101d909d8be8c07df3c6a50b880797089c1845"
+        },
+        "Shove_Kick": {
+          "id": 82554518463956,
+          "sha256": "b989b4604f6cdd74c89f7d281552754da9970ac85343250461beb1aeb4fd3f1f"
+        },
+        "Slide": {
+          "id": 117964206857203,
+          "sha256": "8c607ced9864e919cd378e388a3e908bc3193db246afa6b5213d0e519019cdee"
+        },
+        "Stalker_Walk": {
+          "id": 129046708840715,
+          "sha256": "b0fb1fe344923f8bf29c24eedf014735db46047871ab923de5e681b6b4372e67"
+        },
         "Tech_Pulse": {
           "id": 75187410034024,
           "sha256": "832633088dbf0a2154c638b2b4581a5eda920c58efe1c4b5caeb8d8dd448e8f7"
+        },
+        "Use_Bandage": {
+          "id": 78852355041898,
+          "sha256": "4fb612c51df793536ac1744366383371c9ba7d0242de052b0263ae64bdc22c97"
+        },
+        "Use_Medkit": {
+          "id": 124987009409525,
+          "sha256": "090f66539f4ebb7a3a5ebb8a818dd8733135b35db0990e5e0a95781e4654e033"
+        },
+        "Use_Syringe": {
+          "id": 75613957831848,
+          "sha256": "228b3c156a029b615d4a8cfc1d004b477f3e7113a65fd71334384fe2f47c5639"
         },
         "Vanguard_Guard": {
           "id": 119681318718111,
@@ -209,20 +325,79 @@
         }
       },
       "Audio": {
-        "Ambience_Night": {
-          "id": 91888285222693,
-          "sha256": "81f245c2429598922f545d1396f782e93e282c504311551bd305b33029258cdb"
+        "Ambience": {
+          "id": 82844942993185,
+          "sha256": "9098082e9f4010646edccdc8f4e710c51e40c55d69feaa0f6c8de502898a26ca"
         },
         "Music": {
-          "id": 140394380221535,
-          "sha256": "585588986e80ca6640b3da4f85d093925a9ca35814d1862b218678d78305fcd1"
+          "id": 74240623369382,
+          "previous_ids": [
+            140394380221535
+          ],
+          "sha256": "106e60a0cb4a93ef0d6f4034da9e6ae82b47d84e32c277eb9e2f3d1aac587179"
         },
-        "SFX": {
-          "id": 132064304904323,
-          "sha256": "01ae0efb29bc79ca8a8c02d4babcd7f60f92a1da822bf5b85ec2c7ed31ca0757"
+        "Music_Combat": {
+          "id": 118811686535166,
+          "sha256": "4826695ece0375dee3dd01aa036215ef90bd5de0a0bd1c6a52dbeb597c0ca857"
+        },
+        "SFX_Weapons": {
+          "id": 100279459053731,
+          "sha256": "bcab4ec98e614ee0cbda13bba81a7adae7b00529fe3074a92be52fdf46d4831c"
+        },
+        "SFX_World": {
+          "id": 95659013545118,
+          "sha256": "7b9321d21137ea2a4e5be563f99321d678b3b60394375b4babd13f97fa38c1ad"
         }
       },
       "Image": {
+        "Ability_AdrenalShot": {
+          "id": 115528966788602,
+          "sha256": "bb549cacca9ca37b966eb11924afc67a95284c023bdbf4aa42a66193c10275cb"
+        },
+        "Ability_AmmoCrate": {
+          "id": 114446848151077,
+          "sha256": "252e8662b2b7a62abbb83b5a34f3c94a9da9bbe9617c96b581705e2a3740be2a"
+        },
+        "Ability_Flare": {
+          "id": 75927379292926,
+          "sha256": "c691b7fe5a4aff473b9263b743076242135f3bca79d25dbd73f616d5e9a040a3"
+        },
+        "Ability_Flashbang": {
+          "id": 107412029865802,
+          "sha256": "1b0af0613546226757b1be28ae923bfa87ed89733b61ecfee73599dbcdc08336"
+        },
+        "Ability_FragGrenade": {
+          "id": 112898834076926,
+          "sha256": "8b929888bc30ad90130ecd120e6a499b5662aafcf4d2a1d959a5809484bc1ff8"
+        },
+        "Ability_MedPack": {
+          "id": 124380334831249,
+          "sha256": "b716ca49b8ba5d9383d7051c8ece256bc83801ebfd1c11b41479890e2f292f2c"
+        },
+        "Ability_PipeBomb": {
+          "id": 101875290225357,
+          "sha256": "b4625acea5a63236d4087c4dbadc7cccce090db594e301286fdf46d45eff8a47"
+        },
+        "Ability_Rally": {
+          "id": 121414449793827,
+          "sha256": "98ea21c25bb0a363b36fbf6ba9462a12405dfd1da96bbf53f9fbf45a373ad69f"
+        },
+        "Ability_SandbagWall": {
+          "id": 113430066042561,
+          "sha256": "818b79ee37b27179cb977be7c8bb5495be29484ebb05503c6804af3a66f9b4bd"
+        },
+        "Ability_Shove": {
+          "id": 88061790235575,
+          "sha256": "2dfc1755517765138dba3522aa9535927e8cf3eef25a5f8003d0edc07f8607a4"
+        },
+        "Ability_TraumaStation": {
+          "id": 102966944217232,
+          "sha256": "b7bcb42bbe802d6c6b93f96c85f1ac4e2dc0f94bdded6d29024b47940d811da5"
+        },
+        "Ability_Tripwire": {
+          "id": 138873791504619,
+          "sha256": "9eec18ae6ea92ea2a99d6b0869ed5eabdc1f9c699ba29c18309c9ecf59b8c855"
+        },
         "Icon_Commando_E": {
           "id": 135217519204044,
           "sha256": "0cd533347654685a5d53f0607d8511cc76570267d6fd6c1f923f2adcfd3d633a"
@@ -367,9 +542,121 @@
           "id": 104035705465305,
           "sha256": "979a2b3fab7ab35c50b56cb24ad6c1ff999436ff54a64edab3327871e8b2493d"
         },
+        "Item_Adrenaline": {
+          "id": 74755884146736,
+          "sha256": "75b8225fd252b11724bccaa1659ca77543b39d9b3f884a6cf8acebaf7b92ee32"
+        },
+        "Item_AmmoBox": {
+          "id": 109886377601415,
+          "sha256": "ab20eed5f5124b22d12e373c5d300f46c98893b12d7eda037ad80be5574b59b6"
+        },
+        "Item_Anvil": {
+          "id": 108738179675450,
+          "sha256": "6df1a7594b8aa778042c973420af0ce87796e730f027bf5858e198e643d85cad"
+        },
+        "Item_Bandage": {
+          "id": 76147083899701,
+          "sha256": "a3c26fb4acb2f5c63494d04eec5ea0e9bc45604983379cc2f0e092d1a791c547"
+        },
+        "Item_C5": {
+          "id": 78802594697437,
+          "sha256": "c0b7c545c9093871706fac6a64984b1deda90c7b7faf5682a756e20a0911f6dd"
+        },
+        "Item_D10": {
+          "id": 84361146768480,
+          "sha256": "2201a4821d76e7e3d28caeef0cb7aa82e6ebc8d58c1a7e86652dc128ef4a407d"
+        },
+        "Item_FireAxe": {
+          "id": 109840956458341,
+          "sha256": "8fbc07dfb9bb72b9c6e2087fed0fbfbb732553fa7a29b68d16fa59a3531b608e"
+        },
+        "Item_Flashbang": {
+          "id": 93028133010966,
+          "sha256": "c1d7401f1897a4f50efbe2456708d6b4ee295226db5999201c5bf7a27e3701e8"
+        },
+        "Item_Frag": {
+          "id": 76274129360475,
+          "sha256": "e12bf732f2029ca2264a09cf7f5abe70b1dc89279a14fb0a1e87d8daf93cbe76"
+        },
+        "Item_GasMask": {
+          "id": 86874395652331,
+          "sha256": "84b3dc32d037a2c6726805e353515ae5ea7bbd57ec71dd3ff8911e94d88cf8d3"
+        },
+        "Item_HeavyVest": {
+          "id": 89153864957711,
+          "sha256": "49f867a30fc22cfc55e3f5b46e1568c8b77929f50542d5ba24d124060bb702ae"
+        },
+        "Item_Helmet": {
+          "id": 97396485913441,
+          "sha256": "d34b94bdb0474e646f21073cf4e196df200a49f7cd1143630e1455f9e4a9ab6a"
+        },
+        "Item_Knife": {
+          "id": 116041520672144,
+          "sha256": "d8f8be128e44594a59dca05f160059ff42692d6a21fa3b2df2dcab436f82aa6c"
+        },
+        "Item_L308": {
+          "id": 131130961620782,
+          "sha256": "56be2ceabfcf120799e5b4a7ad87bb247e6ec850c04473f6bdc084f2af2510e1"
+        },
+        "Item_Lifeline": {
+          "id": 131089276967844,
+          "sha256": "2e579b19818652dca65befb6fdf70d9c38c26dd228442f3def30e30b80a03cd4"
+        },
+        "Item_LightVest": {
+          "id": 137926143695120,
+          "sha256": "95b31c82c768043dc5648fd6297f2186027317c012ac4acd45cdf12666aaa9a2"
+        },
+        "Item_Machete": {
+          "id": 90765391037428,
+          "sha256": "21ad0a8e7319fc061fa1683e1e0103ee47f8ab0e9503f31897168b57324db658"
+        },
+        "Item_Medkit": {
+          "id": 135037366932498,
+          "sha256": "4f9c1d4f927df55c3e9114713d841631948f779082ce1d5ed2856a351ba167c4"
+        },
+        "Item_Molotov": {
+          "id": 96367815436940,
+          "sha256": "383e330cb8d09d58d5c9fe4b14efb4bc9b12b927e0222bf7c080bffc160352da"
+        },
+        "Item_P9": {
+          "id": 122737858730720,
+          "sha256": "e9f08e2ae4d6fc220e0b5c7e6463b6c34b964494e68f20b65bf35bccc68d84e7"
+        },
+        "Item_PipeBomb": {
+          "id": 99218216266033,
+          "sha256": "41d8e45005e6a79c2bae56cb7a4f86cfed72e75e1b77d779a3b118d59967a9b7"
+        },
+        "Item_R7": {
+          "id": 98681948874689,
+          "sha256": "5c68a34e47689af1930cada56ab2846980b2212731040e885a9d697365494880"
+        },
+        "Item_Splint": {
+          "id": 101358994631380,
+          "sha256": "1d8758bead6e4a68df6e04a9bf4be800fa3e06b8533fb18d85667ef74a279ba9"
+        },
+        "Item_TraumaPad": {
+          "id": 139661462022117,
+          "sha256": "03c6140e0b8c6f672cb197c16c038522c250937a5a5ddba8be423d769b026b50"
+        },
+        "Item_Vesper": {
+          "id": 104329687470703,
+          "sha256": "1f1ee4ec25e9003efb936c9f10e94a5f8df7dedc4cdabd0f7e92b547d4413159"
+        },
+        "Item_Warden12": {
+          "id": 140620243216500,
+          "sha256": "7a597314b2d9ae391f7a4b02969aedc74a5f0fa69a39a6423a8da3943c51616d"
+        },
+        "Portrait_Breacher": {
+          "id": 113069422936070,
+          "sha256": "e78516efa046b1209a1aadb9cdde4908e4d798a910a89c6eb22d430e68720fd3"
+        },
         "Portrait_Commando": {
           "id": 122629256732356,
           "sha256": "d4557e0a6cb91e676486b900025a418cc425f9378193bd701353ebabe8ecbf67"
+        },
+        "Portrait_Gunner": {
+          "id": 89226392334534,
+          "sha256": "6cc565c053e068642038638e1ea87594a3343d46f9908a6c506552848c8409eb"
         },
         "Portrait_Juggernaut": {
           "id": 106299850739753,
@@ -380,19 +667,41 @@
           "sha256": "0e881a4aa221a1b081d573fc78dddd37a90ca3599f220ccc33c1abc08e5ed9e5"
         },
         "Portrait_Medic": {
-          "id": 99566084577110,
-          "sha256": "5943746175574eff2060a73148c785cd21b5f7457227f9c81457a922c6fefa7f"
+          "id": 82861088015412,
+          "previous_ids": [
+            99566084577110
+          ],
+          "sha256": "5544ad8a9654e2601232a09045fe40e6739f1d6b81550f147263b2f580c9f848"
         },
         "Portrait_Ravager": {
           "id": 83348713145675,
           "sha256": "8a14b7fea69239add629067cdf9a676f09dead9df6bef62270d825c318836f5d"
         },
+        "Portrait_Rifleman": {
+          "id": 135712630286999,
+          "sha256": "d2b3849d5199a128f0be25c5ea4ed0d323f11dff5c9a860f6c20751e78c5949a"
+        },
+        "Portrait_Scout": {
+          "id": 76331890148744,
+          "sha256": "dbd8ad81b83533e9517f7033ac646b02c5478951ef10c59be41d7d1dff8011b0"
+        },
         "Portrait_Vanguard": {
-          "id": 113059925146272,
-          "sha256": "63ab7aa687cc5853677598be6836fe07f18d15de4e3222336c4eaf7b719d1482"
+          "id": 106040684430510,
+          "previous_ids": [
+            113059925146272
+          ],
+          "sha256": "5b551d83f82452d3196436e51ecb7cab905dd3725c9c4a7108a5f592717c86b9"
         }
       },
       "Model": {
+        "AmmoCrate": {
+          "id": 92972704726052,
+          "sha256": "f925ab1878dc6c8901764c5ef3ae258f06c114619ec2ebe035c37273e0cfd3c9"
+        },
+        "Anvil": {
+          "id": 104428760918668,
+          "sha256": "210626d76bde72866154a8f34b4d02d2303f96de8706e9fa673c2c6614b959c9"
+        },
         "ArcAxe": {
           "id": 92052465047474,
           "sha256": "697fe19af80b12ab7b214919bc44e7df77c4a7fb89399b8384eb243263d27a2e"
@@ -441,17 +750,77 @@
           "id": 111005852053693,
           "sha256": "66792373858d3a04ce20182d716b8ff5225c6b76b73b7a1c6994f2d3861b3604"
         },
+        "Beacon": {
+          "id": 79345140089884,
+          "sha256": "6b958b70804ecaa3a4eb54c0f802da135f42aca453173cde1e6611ff92d8765b"
+        },
         "BusterSword": {
           "id": 94464469159564,
           "sha256": "b07c6ab164313d8cc5c579ce21db3696d966336846d4b632a30112aea0ba4ad0"
+        },
+        "C5": {
+          "id": 114700446964816,
+          "sha256": "440c36e489835ad35d08f76fb01cc57670b2dd2beaddeff04efd880f163580a6"
         },
         "Chopper": {
           "id": 109456175081080,
           "sha256": "90942598450065d2a2493cf7fbf208e769db2d0095d83f5f9b9f8d9daf88891b"
         },
+        "D10": {
+          "id": 108904923554879,
+          "sha256": "034f7de3bd3a0994750b969625ed4c98ac8193147ff74f64a97303862dae1b21"
+        },
+        "FireAxe": {
+          "id": 83628372219433,
+          "sha256": "ce995e936a3efd23f771fb8329c9f3c0eb0e53b7476c1dfca51125ebdd655135"
+        },
+        "Flare": {
+          "id": 78077608486818,
+          "sha256": "216f193c06816cd06a934eab4fd5326315590cc78a17ad7d18b8af549f003157"
+        },
+        "Flashbang": {
+          "id": 83340026437642,
+          "sha256": "1626521213ff606b6059c19e3ab1e31df272b40093385f7a0dcbaf4906ced5a1"
+        },
+        "Frag": {
+          "id": 94277988295737,
+          "sha256": "4da2913c95fd264c64464acb18a950e0f4f11f07392e6ff258c41aa872926ee1"
+        },
         "Grenade": {
           "id": 125505601676215,
           "sha256": "bbed54b6fc80189a687dd34e81a5596709fd4cd916beb14344c7c933e5cbbb1d"
+        },
+        "JournalNote": {
+          "id": 99123846297123,
+          "sha256": "9e726f8694ea68f69ab2824658f1e144339efcf6d5231ac48899ff3638975303"
+        },
+        "Kit_Breacher": {
+          "id": 117816251487623,
+          "sha256": "5fe95b66aa6073d30093c4e7f9864175d3d614a70b71956940d1395965ee4bca"
+        },
+        "Kit_Gunner": {
+          "id": 117393416696319,
+          "sha256": "58f8426c9e52556749b65c0a3bfc4648143ff881703994a8693f687211b511de"
+        },
+        "Kit_Medic": {
+          "id": 136940628749315,
+          "sha256": "14874b02f1ca03f2da9bf513d3742903ccf2959727fe1977b75388253a169fa3"
+        },
+        "Kit_Rifleman": {
+          "id": 80662678815127,
+          "sha256": "46c8f24abdcaefdd1fda885a83ec6f547038de02d54f297adb77c77392248ae0"
+        },
+        "Kit_Scout": {
+          "id": 82541857658837,
+          "sha256": "3210c0ba814575b68dcde2a96a9272af6b05ae33fcbe4d712af25d9f49ce70e7"
+        },
+        "Kit_Vanguard": {
+          "id": 105964863759843,
+          "sha256": "477712d0ea41dc6ad503b2f36fe3002fce12bade6e9d454546b2fbb54158218e"
+        },
+        "Knife": {
+          "id": 103257404121576,
+          "sha256": "f87120cd2451712972b092bf2f042734e9c4c6bcf31002d776738fdf4824a89b"
         },
         "KnightShield": {
           "id": 125744514572437,
@@ -461,9 +830,21 @@
           "id": 101429298415989,
           "sha256": "daa2a2b48e47a2fe74f6c286a021b141f4657006aaf7190b6aa1d80ca73c3759"
         },
+        "L308": {
+          "id": 93552368121390,
+          "sha256": "ce6eaaa59c72eca4f8033ed3e6860a6a2eee72c712af1a4dcd61f22815593c2a"
+        },
+        "Machete": {
+          "id": 130989662615295,
+          "sha256": "816d738741dc55431b0e32860a0ef1a3cb3f719dff31813f3112cea426cc0fc6"
+        },
         "MedCanister": {
           "id": 122198740995951,
           "sha256": "77a7d407eaa9409b6d6286981bd779edce02e0061e25d32cb23fb17cb2d461b0"
+        },
+        "MedPack": {
+          "id": 72017356564020,
+          "sha256": "c7bf4e65e7955e3fafe248499c0c32167d92f033ff4aacf8173a24370abc411e"
         },
         "MedStation": {
           "id": 91304512358315,
@@ -472,6 +853,18 @@
         "Medkit": {
           "id": 80034643726292,
           "sha256": "26366d0acf3e5075ab0b4183a4b70d89f4fdf073a9f99b9373bd165061f987cb"
+        },
+        "Molotov": {
+          "id": 101123908281506,
+          "sha256": "bd1508f059d8fb8a1cd862a4c8f0ed6935b85eba179a0f6346d2f291ad48a010"
+        },
+        "P9": {
+          "id": 81254006202236,
+          "sha256": "289273cfa7eb722766e8523fef86ac8355f86c4ad863cda51348a81beee3ed81"
+        },
+        "PipeBomb": {
+          "id": 92892721852056,
+          "sha256": "f16b84b5666d789408d093d59192964add1a27d1d4d7e8e9647e79a907951b0a"
         },
         "Pistol": {
           "id": 88357968403486,
@@ -489,6 +882,18 @@
           "id": 89029317973892,
           "sha256": "aaeac72ba36522d2b53147a1a8c3f9bfb19b840b885b32b199d70a490dae8a70"
         },
+        "Pustule": {
+          "id": 125550471722307,
+          "sha256": "1ae874def0a858c1acae51775f16f23238352043b4e1f49c097247dc85773154"
+        },
+        "R7": {
+          "id": 111415290172634,
+          "sha256": "69ad13131c3b0d66a70bd93cc4e7adf9b0834988bf39020bef8d456fdf50a588"
+        },
+        "RadioSet": {
+          "id": 95661248639306,
+          "sha256": "c2ba13c74eb94f060e731f097387c720ba1e3dcc421a3b7a28d1fb52e1fdd683"
+        },
         "RailRifle": {
           "id": 70776727648155,
           "sha256": "15e4ca07e9d9707a3333e17640fa2890c4fe1617bbdf17fc68fdd912de21c0aa"
@@ -505,9 +910,33 @@
           "id": 118966592804433,
           "sha256": "4d26d0af10d9d51729e3fcf4d5f2b10f603ecd71209cefda7b1a1669dea59ea3"
         },
+        "SandbagWall": {
+          "id": 119049919546410,
+          "sha256": "2e8bba6c45fe2cec4d40ba3283fb4889b03071e6570cdf10e62c1fe90938580b"
+        },
         "ShockMine": {
           "id": 82269472480335,
           "sha256": "aa718f8e417531258816256762628d8c7c78d4fd594402e10000ad44908c955a"
+        },
+        "SupplyCache": {
+          "id": 75903792942239,
+          "sha256": "5617a6feb218f09ab9e9da627db7210ee818824f9be88a7b2c08b5af79b38f8f"
+        },
+        "TraumaStation": {
+          "id": 108999866992897,
+          "sha256": "bb76b05c64004e8338c1f652da7b15405f3df18931109ce2b276c007b4abdbb5"
+        },
+        "Tripwire": {
+          "id": 88547110451236,
+          "sha256": "aac32d101b962cd0473115532a4a676569aa74710c64d443bc4b7a5fc53b234e"
+        },
+        "Vesper": {
+          "id": 116465655134563,
+          "sha256": "cbd2a2143cb587a2635bef72612d9f9bfc1271e325fd089cf0903b394692f0b6"
+        },
+        "Warden12": {
+          "id": 139371461043750,
+          "sha256": "58b57f98c4e58b49a7653ff1332566cb5350493404c989f222d088a425dd1fdc"
         }
       }
     },
