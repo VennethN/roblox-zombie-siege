@@ -37,6 +37,8 @@ local lastShot = 0
 local busyUntil = 0
 local spinUntil = 0
 local fireMode = "Auto"
+local spinStartedAt: number? = nil -- Juggernaut: when the barrels started spinning
+local triggerLetGoAt = 0
 local adsAnimPlaying: string? = nil
 local rng = Random.new()
 
@@ -127,11 +129,15 @@ local function fireGun(hero: any)
 		MovementController.setSprintRequested(false)
 		return
 	end
-	if fireMode == "Semi" and not triggerReleased then
+	if (fireMode == "Semi" or primary.Semi) and not triggerReleased then
+		return
+	end
+	-- The rotary cannon only fires once its barrels are up to speed.
+	if primary.SpinUp and (spinStartedAt == nil or t - spinStartedAt < primary.SpinUp) then
 		return
 	end
 	local overdrive = (LocalPlayer:GetAttribute("OverdriveUntil") or 0) > t
-	local rate = primary.FireRate * (LocalPlayer:GetAttribute("Stat_AttackSpeed") or 1) * (if overdrive then hero.Abilities.F.FireRateMultiplier else 1)
+	local rate = primary.FireRate * (LocalPlayer:GetAttribute("Stat_AttackSpeed") or 1) * (if overdrive then hero.Abilities.F.FireRateMultiplier or 1 else 1)
 	if t - lastShot < 1 / rate then
 		return
 	end
@@ -172,7 +178,7 @@ local function fireGun(hero: any)
 		EffectsController.tracer(muzzle, muzzle + direction * (aim - muzzle).Magnitude)
 		EffectsController.muzzleFlash(muzzle)
 	end
-	EffectsController.playSound("Shot", nil, 0.6, 0.04)
+	EffectsController.playSound(primary.FireSound or "Shot", nil, 0.6, 0.04)
 	local recoil = primary.Recoil
 	if recoil and not overdrive then
 		local scale = if ads then recoil.AdsMultiplier else 1
@@ -387,7 +393,7 @@ function InputController.init()
 	end)
 	bindAction("ZSFireMode", { Enum.KeyCode.V, Enum.KeyCode.DPadLeft }, "Mode", UDim2.new(1, -280, 1, -100), function(state)
 		local hero = currentHero()
-		if state == Enum.UserInputState.Begin and hero and hero.Primary.Type == "Gun" then
+		if state == Enum.UserInputState.Begin and hero and hero.Primary.Type == "Gun" and not hero.Primary.Semi then
 			fireMode = if fireMode == "Auto" then "Semi" else "Auto"
 			LocalPlayer:SetAttribute("FireMode", fireMode)
 			EffectsController.playSound("Ping", nil, 0.4)
@@ -450,6 +456,19 @@ function InputController.init()
 		if ClientState.ADS and not canAct() then
 			setAds(false)
 		end
+		-- Spin-up: the barrels keep turning for a moment after the trigger is let go.
+		local hero = currentHero()
+		local t = now()
+		if hero and hero.Primary.SpinUp and firing and canAct() and not LocalPlayer:GetAttribute("Reloading") then
+			if spinStartedAt == nil then
+				spinStartedAt = t
+				EffectsController.playSound("Dodge", nil, 0.6, 0)
+			end
+			triggerLetGoAt = t
+		elseif spinStartedAt and t - triggerLetGoAt > 0.35 then
+			spinStartedAt = nil
+		end
+		ClientState.Spinning = spinStartedAt ~= nil
 		if firing then
 			tryPrimary()
 		end

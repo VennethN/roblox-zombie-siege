@@ -40,6 +40,8 @@ Cards.Stats = {
 	DefenderDamage = 1, -- × damage of defenders you hire
 	DefenderCost = 1, -- × defender prices for you (never below 0.4)
 	SelfRevive = 0, -- times per wave you get back up on your own
+	HealPower = 1, -- × healing from your abilities and stations
+	Pierce = 0, -- + zombies each of your shots passes through
 }
 
 export type Effect = { Stat: string?, Add: number?, Instant: string?, Amount: number? }
@@ -75,7 +77,17 @@ Cards.List = {
 		Rarity = "Common",
 		Text = "+50% magazine size and 25% faster reloads",
 		Effects = { { Stat = "MagSize", Add = 0.5 }, { Stat = "ReloadSpeed", Add = 0.25 } },
-		Heroes = { "Commando" },
+		Heroes = { "Commando", "Medic", "Marksman", "Juggernaut" },
+	},
+	{ Id = "FieldSurgeon", Name = "Field Surgeon", Rarity = "Rare", Text = "+40% healing from your abilities and Med Station", Effects = { { Stat = "HealPower", Add = 0.4 } }, Heroes = { "Medic" } },
+	{ Id = "Penetrator", Name = "Penetrator Rounds", Rarity = "Rare", Text = "Your shots pierce 2 more zombies", Effects = { { Stat = "Pierce", Add = 2 } }, Heroes = { "Marksman" } },
+	{
+		Id = "Reinforced",
+		Name = "Reinforced Plating",
+		Rarity = "Rare",
+		Text = "+60% health for your barrier walls and defenders",
+		Effects = { { Stat = "DefenderHealth", Add = 0.6 } },
+		Heroes = { "Juggernaut" },
 	},
 	{ Id = "LongReach", Name = "Long Reach", Rarity = "Common", Text = "+20% melee reach", Effects = { { Stat = "MeleeReach", Add = 0.2 } }, Heroes = { "Vanguard", "Ravager" } },
 	{ Id = "QuickRecovery", Name = "Quick Recovery", Rarity = "Rare", Text = "-15% ability cooldowns", Effects = { { Stat = "Cooldown", Add = -0.15 } } },

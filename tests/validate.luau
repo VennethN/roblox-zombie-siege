@@ -56,8 +56,13 @@ for _, heroName in Heroes.Order do
 	for _, anim in hero.Primary.FireAnims or {} do
 		wanted[anim] = heroName .. " fire"
 	end
-	if hero.Primary.ReloadAnim then
-		wanted[hero.Primary.ReloadAnim] = heroName .. " reload"
+	for _, field in { "ReloadAnim", "AdsAnim", "SprintAnim" } do
+		if hero.Primary[field] then
+			wanted[hero.Primary[field]] = heroName .. " " .. field
+		end
+	end
+	if hero.Heavy then
+		wanted[hero.Heavy.Anim] = heroName .. " heavy"
 	end
 	for slot, ability in hero.Abilities do
 		if ability.Anim then
@@ -202,8 +207,10 @@ do
 		end
 	end
 	for _, heroName in Heroes.Order do
-		local swing = Heroes[heroName].Primary.SwingSound
-		check(swing == nil or cues[swing] == true, heroName .. ".Primary.SwingSound names an unknown sound cue " .. tostring(swing))
+		for _, field in { "SwingSound", "FireSound" } do
+			local cue = Heroes[heroName].Primary[field]
+			check(cue == nil or cues[cue] == true, heroName .. ".Primary." .. field .. " names an unknown sound cue " .. tostring(cue))
+		end
 	end
 end
 

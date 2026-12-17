@@ -1,7 +1,10 @@
 -- Builds the lobby out of parts at server start: a sci-fi hangar and briefing room at night with the
--- ZOMBIE SIEGE holo-screen, three hero pedestals, three squad deploy pads and a holographic briefing
+-- ZOMBIE SIEGE holo-screen, a pedestal per class, three squad deploy pads and a holographic briefing
 -- table in the middle.
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Heroes = require(ReplicatedStorage.Shared.Config.Heroes)
 
 local LobbyMap = {}
 
@@ -245,10 +248,17 @@ function LobbyMap.build(): Map
 	})
 
 	-- Hero pedestals on a raised stage in front of the screen.
-	part(root, { Name = "Stage", Size = Vector3.new(64, 1.2, 16), CFrame = CFrame.new(0, 0.6, -50), Color = COLORS.Metal, Material = Enum.Material.DiamondPlate })
-	deco(root, { Name = "StageEdge", Size = Vector3.new(64.2, 0.3, 0.4), CFrame = CFrame.new(0, 1.1, -42), Color = COLORS.Orange, Material = Enum.Material.Neon })
+	-- One pedestal per class, 13 studs apart.
+	local classCount = #Heroes.Order
+	local stageWidth = classCount * 13 + 6
+	part(root, { Name = "Stage", Size = Vector3.new(stageWidth, 1.2, 16), CFrame = CFrame.new(0, 0.6, -50), Color = COLORS.Metal, Material = Enum.Material.DiamondPlate })
+	deco(root, { Name = "StageEdge", Size = Vector3.new(stageWidth + 0.2, 0.3, 0.4), CFrame = CFrame.new(0, 1.1, -42), Color = COLORS.Orange, Material = Enum.Material.Neon })
 	local pedestals: { CFrame } = {}
-	for index, x in { -18, 0, 18 } do
+	local xs = {}
+	for i = 1, classCount do
+		table.insert(xs, (i - (classCount + 1) / 2) * 13)
+	end
+	for index, x in xs do
 		local base = Vector3.new(x, 0, -48)
 		cylinder(root, base + Vector3.new(0, 1, 0), 7, 2, { Name = "Pedestal" .. index, Color = COLORS.WallDark, Material = Enum.Material.Metal })
 		cylinder(root, base + Vector3.new(0, 2.05, 0), 7.4, 0.1, { Name = "PedestalGlow", Color = COLORS.Glow, Material = Enum.Material.Neon, CanCollide = false, CanQuery = false })

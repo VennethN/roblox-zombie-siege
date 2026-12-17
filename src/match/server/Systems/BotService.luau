@@ -273,20 +273,41 @@ function BotService.clearAll()
 end
 
 -- Heroes for `count` bots, preferring heroes nobody in the squad plays yet.
+-- Bots fill the squad's gaps: a healer first, then a tank, then any class nobody plays yet (in a
+-- random order), and only then repeats.
+local ROLE_PRIORITY = { { "Medic" }, { "Vanguard", "Juggernaut" } }
+
 function BotService.pickHeroes(count: number, taken: { string }): { string }
 	local chosen = {}
 	local used = table.clone(taken)
-	for _ = 1, count do
-		local pick: string? = nil
-		for _, heroName in Heroes.Order do
-			if not table.find(used, heroName) then
-				pick = heroName
-				break
-			end
+	local function take(heroName: string)
+		table.insert(chosen, heroName)
+		table.insert(used, heroName)
+	end
+	for _, role in ROLE_PRIORITY do
+		if #chosen >= count then
+			break
 		end
-		pick = pick or Heroes.Order[rng:NextInteger(1, #Heroes.Order)]
-		table.insert(chosen, pick :: string)
-		table.insert(used, pick :: string)
+		local covered = false
+		for _, heroName in role do
+			covered = covered or table.find(used, heroName) ~= nil
+		end
+		if not covered and Heroes[role[1]] then
+			take(role[rng:NextInteger(1, #role)])
+		end
+	end
+	local rest = {}
+	for _, heroName in Heroes.Order do
+		if not table.find(used, heroName) then
+			table.insert(rest, heroName)
+		end
+	end
+	for i = #rest, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		rest[i], rest[j] = rest[j], rest[i]
+	end
+	while #chosen < count do
+		take(table.remove(rest, 1) or Heroes.Order[rng:NextInteger(1, #Heroes.Order)])
 	end
 	return chosen
 end
@@ -546,6 +567,48 @@ local function roll(bot: Bot, ability: any, away: Vector3)
 	end)
 end
 
+-- Allies (players and bots, this bot included) within `radius` whose health is below `fraction`,
+-- and where the most hurt of them stands.
+local function hurtAllies(position: Vector3, radius: number, fraction: number): (number, Vector3?)
+	local count, worst, worstFraction = 0, nil, math.huge
+	local function consider(root: BasePart, humanoid: Humanoid)
+		if (root.Position - position).Magnitude <= radius then
+			local f = humanoid.Health / math.max(1, humanoid.MaxHealth)
+			if f < fraction then
+				count += 1
+				if f < worstFraction then
+					worst, worstFraction = root.Position, f
+				end
+			end
+		end
+	end
+	for _, target in ctx.Players.activeTargets() do
+		consider(target.Root, target.Humanoid)
+	end
+	for _, other in BotService.activeTargets() do
+		if other.Root and other.Humanoid then
+			consider(other.Root, other.Humanoid)
+		end
+	end
+	return count, worst
+end
+
+local function downedWithin(position: Vector3, radius: number): number
+	local count = 0
+	for _, player in game:GetService("Players"):GetPlayers() do
+		local root = Util.getRoot(player.Character)
+		if ctx.Players.isDowned(player) and root and (root.Position - position).Magnitude <= radius then
+			count += 1
+		end
+	end
+	for _, other in bots do
+		if other.Downed and other.Root and (other.Root.Position - position).Magnitude <= radius then
+			count += 1
+		end
+	end
+	return count
+end
+
 local function tryAbilities(bot: Bot, target: any)
 	local actor = bot.Actor
 	if ctx.Combat.isBusy(actor) then
@@ -589,6 +652,26 @@ local function tryAbilities(bot: Bot, target: any)
 			elseif kind == "Rage" then
 				local count, boss = countWithin(position, 16)
 				use = count >= 4 or boss
+			elseif kind == "HealGrenade" then
+				local hurt, where = hurtAllies(position, 50, 0.7)
+				use = hurt >= 1 and where ~= nil
+				aim = where
+			elseif kind == "MedStation" then
+				local hurt = hurtAllies(position, ability.Radius, 0.8)
+				use = (hurt >= 2 or healthFraction < 0.6) and countWithin(position, 35) >= 2
+			elseif kind == "RevivePulse" then
+				local hurt = hurtAllies(position, ability.Radius, 0.4)
+				use = downedWithin(position, ability.Radius) >= 1 or hurt >= 2
+			elseif kind == "Mine" then
+				-- Plant mines in the path of an approaching group, not under our own feet mid-melee.
+				use = countWithin(position, 35) >= 2 and nearestZombie(position, 8) == nil
+				aim = bestCluster(position, 35, 2)
+			elseif kind == "Mark" then
+				local count, boss = countWithin(position, ability.Radius * 0.8)
+				use = count >= 6 or boss
+			elseif kind == "Barrier" then
+				aim = bestCluster(position, 25, 3)
+				use = aim ~= nil and healthFraction < 0.9
 			end
 			if use then
 				if aim then
@@ -716,10 +799,13 @@ local function fight(bot: Bot, target: any, t: number)
 			bot.LastPrimary = t
 		end
 	else
-		if distance > 40 then
+		-- Each gun has a range the bot likes to fight at: close for the SMG and the cannon, far
+		-- for the rail rifle.
+		local preferred = primary.BotRange or 40
+		if distance > preferred then
 			moveTo(bot, targetPosition)
 			return
-		elseif distance < 9 then
+		elseif distance < math.max(9, preferred * 0.3) then
 			moveTo(bot, position + Util.flatUnit(position - targetPosition) * 10)
 		else
 			stop(bot)
@@ -772,7 +858,7 @@ local function think(bot: Bot, t: number)
 	end
 	local phase = GameState.get("Phase")
 	local melee = bot.Hero.Primary.Type == "Melee"
-	local engage = if melee then 32 else 55
+	local engage = if melee then 32 else math.max(55, (bot.Hero.Primary.BotRange or 40) + 15)
 	local target = nearestZombie(position, engage)
 	if not target and (phase == "Wave" or phase == "Prep") then
 		-- Defend the gate even if the zombie is a little beyond our own reach.

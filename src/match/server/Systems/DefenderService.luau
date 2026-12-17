@@ -26,6 +26,11 @@ export type Entry = {
 	TurretParts: { { Part: BasePart, Offset: CFrame } }?,
 	Pivot: Vector3?,
 	Yaw: number?,
+	-- Barrier walls: when they run out, who put them up, and the wall's ends (zombies attack the
+	-- nearest point on it).
+	ExpiresAt: number?,
+	OwnerKey: any,
+	Segment: { Vector3 }?,
 }
 
 local ctx: any
@@ -67,7 +72,7 @@ local function remove(entry: Entry)
 	if index then
 		table.remove(list, index)
 	end
-	if entry.Pad.Defender == entry then
+	if entry.Pad and entry.Pad.Defender == entry then
 		entry.Pad.Defender = nil
 		setPadPrompt(entry.Pad, true)
 	end
@@ -228,6 +233,12 @@ local function die(entry: Entry)
 	end
 	entry.Dead = true
 	remove(entry)
+	if entry.Type == "Barrier" then
+		-- The wall flickers out instead of falling over.
+		GameState.fx("Pulse", { Position = entry.Root.Position, Radius = 6, Color = Color3.fromRGB(255, 200, 60) })
+		entry.Model:Destroy()
+		return
+	end
 	if entry.TurretParts then
 		GameState.fx("Explosion", { Position = entry.Root.Position + Vector3.new(0, 2, 0), Radius = 6 })
 	end
@@ -244,6 +255,59 @@ local function die(entry: Entry)
 	task.delay(2.5, function()
 		entry.Model:Destroy()
 	end)
+end
+
+-- The Juggernaut's barrier wall: blocks zombies (not heroes or bullets) and draws them to attack it
+-- until it breaks or runs out. One per hero; a new one replaces the old.
+local BARRIER_CONFIG = { DisplayName = "Barrier Wall", TauntRadius = 18 }
+
+function DefenderService.placeBarrier(actor: any, cf: CFrame, ability: any): Entry
+	for _, other in table.clone(list) do
+		if other.Type == "Barrier" and other.OwnerKey == actor.Key then
+			die(other)
+		end
+	end
+	local folder = workspace:FindFirstChild("Defenders")
+	local model = ctx.Assets.placeProp("BarrierWall", cf, folder :: Instance)
+	model.Name = "Barrier Wall"
+	local field: BasePart? = nil
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CanCollide = true
+			part.CanQuery = false
+			part.CollisionGroup = "Barriers"
+			if string.find(part.Name, "Field") then
+				field = part
+			end
+		end
+	end
+	local _, size = model:GetBoundingBox()
+	local root = field or model:FindFirstChildWhichIsA("BasePart", true) :: BasePart
+	local humanoid = Instance.new("Humanoid")
+	humanoid.MaxHealth = math.floor(ability.Health * (if actor.Player then ctx.Stats.get(actor.Player, "DefenderHealth") else 1))
+	humanoid.Health = humanoid.MaxHealth
+	humanoid.DisplayName = ""
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	humanoid.Parent = model
+	model:SetAttribute("Defender", "Barrier")
+	local halfWidth = size.X / 2 - 0.5
+	local centre = cf.Position + Vector3.new(0, 3, 0)
+	local entry: Entry = {
+		Type = "Barrier",
+		Config = BARRIER_CONFIG,
+		Model = model,
+		Humanoid = humanoid,
+		Root = root,
+		Pad = nil,
+		Owner = actor.Player,
+		NextAction = now(),
+		Dead = false,
+		ExpiresAt = now() + ability.Duration,
+		OwnerKey = actor.Key,
+		Segment = { centre - cf.RightVector * halfWidth, centre + cf.RightVector * halfWidth },
+	}
+	table.insert(list, entry)
+	return entry
 end
 
 function DefenderService.damage(entry: Entry, amount: number)
@@ -397,6 +461,12 @@ local function medic(entry: Entry, t: number)
 	end
 end
 
+local function barrier(entry: Entry, t: number)
+	if entry.ExpiresAt and t >= entry.ExpiresAt then
+		die(entry)
+	end
+end
+
 local function turret(entry: Entry, t: number)
 	local cfg = entry.Config
 	local pivot = entry.Pivot :: Vector3
@@ -425,7 +495,7 @@ local function turret(entry: Entry, t: number)
 	ctx.Zombies.damage(target, ownerDamage(entry, cfg.Damage), attacker(entry), nil)
 end
 
-local BEHAVIOURS = { Rifleman = rifleman, Knight = knight, Medic = medic, Turret = turret }
+local BEHAVIOURS = { Rifleman = rifleman, Knight = knight, Medic = medic, Turret = turret, Barrier = barrier }
 
 function DefenderService.init(context)
 	ctx = context

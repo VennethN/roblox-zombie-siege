@@ -66,6 +66,7 @@ local reserveLabel: TextLabel
 local fireModeLabel: TextLabel
 local crosshair: Frame
 local redDot: Frame
+local scope: Frame
 local hitMarker: Frame
 local banner: TextLabel
 local downedLabel: TextLabel
@@ -392,6 +393,45 @@ local function buildCenter()
 	UIKit.corner(redDot, 3)
 	UIKit.stroke(redDot, Color3.fromRGB(255, 120, 100), 2, 0.6)
 
+	-- The Marksman's scope: a round window whose very thick black outline covers the rest of the
+	-- screen, with fine cross hairs and a violet centre dot.
+	scope = UIKit.frame(gui, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.86, 0.86),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 0,
+	})
+	local window = Instance.new("UICorner")
+	window.CornerRadius = UDim.new(0.5, 0)
+	window.Parent = scope
+	local blackout = Instance.new("UIStroke")
+	blackout.Color = Color3.new(0, 0, 0)
+	blackout.Thickness = 2500
+	blackout.Transparency = 0.02
+	blackout.Parent = scope
+	for _, spec in { { UDim2.new(1, 0, 0, 1) }, { UDim2.new(0, 1, 1, 0) } } do
+		UIKit.frame(scope, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = spec[1],
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.2,
+			ZIndex = 0,
+		})
+	end
+	local scopeDot = UIKit.frame(scope, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(4, 4),
+		BackgroundColor3 = Color3.fromRGB(190, 140, 255),
+		BackgroundTransparency = 0,
+		ZIndex = 0,
+	})
+	UIKit.corner(scopeDot, 2)
+
 	hitMarker = UIKit.frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 1, Visible = false })
 	for _, spec in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 		UIKit.frame(hitMarker, {
@@ -716,12 +756,19 @@ local function updateAmmo(now: number)
 		return
 	end
 	local reserve = LocalPlayer:GetAttribute("ReserveAmmo")
+	local heroName = LocalPlayer:GetAttribute("Hero")
+	local hero = if typeof(heroName) == "string" then Heroes[heroName] else nil
 	local fireMode = LocalPlayer:GetAttribute("FireMode")
+	if hero and hero.Primary.Semi then
+		fireMode = "Semi"
+	elseif hero and hero.Primary.SpinUp then
+		fireMode = if ClientState.Spinning then "Spinning" else "Spin up"
+	end
 	fireModeLabel.Text = if typeof(fireMode) == "string" then string.upper(fireMode) else ""
 	if (LocalPlayer:GetAttribute("OverdriveUntil") or 0) > now then
 		ammoLabel.Text = "∞"
 		ammoLabel.TextColor3 = C.Gold
-		reserveLabel.Text = "DEAD EYE"
+		reserveLabel.Text = if hero and hero.Abilities.F.Name then string.upper(hero.Abilities.F.Name) else "OVERDRIVE"
 	elseif LocalPlayer:GetAttribute("Reloading") then
 		ammoLabel.Text = "--"
 		ammoLabel.TextColor3 = C.Muted
@@ -820,7 +867,9 @@ local function update()
 	end
 	local aiming = hero ~= nil and not ClientState.MenuOpen and not ClientState.FreeMouse and not downed
 	crosshair.Visible = aiming and not ClientState.ADS
-	redDot.Visible = hero ~= nil and ClientState.ADS and not ClientState.MenuOpen and not downed
+	local scoped = hero ~= nil and hero.Primary.Scope == true and ClientState.ADS and not ClientState.MenuOpen and not downed
+	scope.Visible = scoped
+	redDot.Visible = hero ~= nil and ClientState.ADS and not ClientState.MenuOpen and not downed and not scoped
 	if resultsFrame and phase ~= "Victory" and phase ~= "Defeat" then
 		resultsFrame:Destroy()
 		resultsFrame = nil

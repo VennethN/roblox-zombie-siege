@@ -48,6 +48,9 @@ export type Entry = {
 	NextStuckCheck: number,
 	LastAttacker: any, -- CombatService actor (player or bot)
 	Dead: boolean,
+	-- Recon Pulse: until when the zombie is marked and how much more damage it takes.
+	MarkedUntil: number?,
+	MarkBonus: number?,
 }
 
 local ctx: any
@@ -234,6 +237,9 @@ function ZombieService.damage(entry: Entry, amount: number, attacker: any, knock
 		return 0
 	end
 	local humanoid = entry.Humanoid
+	if entry.MarkedUntil and GameState.now() < entry.MarkedUntil then
+		amount *= 1 + (entry.MarkBonus or 0)
+	end
 	amount = math.min(amount, humanoid.Health)
 	if attacker then
 		entry.LastAttacker = attacker
@@ -253,6 +259,19 @@ function ZombieService.damage(entry: Entry, amount: number, attacker: any, knock
 		onDied(entry)
 	end
 	return amount
+end
+
+-- Marks a zombie (Recon Pulse): it takes more damage until `untilTime`, and every client
+-- outlines it through walls (the "MarkedUntil" attribute).
+function ZombieService.mark(entry: Entry, untilTime: number, bonus: number)
+	if entry.Dead then
+		return
+	end
+	if (entry.MarkedUntil or 0) < untilTime then
+		entry.MarkedUntil = untilTime
+		entry.MarkBonus = math.max(entry.MarkBonus or 0, bonus)
+		entry.Model:SetAttribute("MarkedUntil", untilTime)
+	end
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -377,6 +396,14 @@ local function targetInfo(entry: Entry): (Vector3?, number)
 		end
 	elseif kind == "Defender" then
 		if not target.Dead and target.Root.Parent then
+			local segment = target.Segment
+			if segment then
+				-- A barrier wall: go for the nearest point along it.
+				local a, b = segment[1], segment[2]
+				local ab = b - a
+				local along = math.clamp((entry.Root.Position - a):Dot(ab) / math.max(ab:Dot(ab), 0.01), 0, 1)
+				return a + ab * along, 0.8
+			end
 			return target.Root.Position, 1.4
 		end
 	elseif kind == "Bot" then

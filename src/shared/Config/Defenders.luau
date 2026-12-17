@@ -6,7 +6,7 @@ Defenders.Order = { "Turret", "Rifleman", "Knight", "Medic" }
 
 Defenders.Turret = {
 	DisplayName = "Auto Turret",
-	Description = "Fast-firing sentry gun that tears through crowds. Medics can repair it.",
+	Description = "Fast-firing sentry gun that tears through crowds. Field Medics can repair it.",
 	Cost = 175,
 	Health = 320,
 	Model = "AutoTurret", -- a prop instead of a character
@@ -49,7 +49,7 @@ Defenders.Knight = {
 }
 
 Defenders.Medic = {
-	DisplayName = "Medic",
+	DisplayName = "Field Medic", -- not "Medic", which is a playable class
 	Description = "Heals nearby players and defenders, and slowly repairs the core.",
 	Cost = 125,
 	Health = 130,

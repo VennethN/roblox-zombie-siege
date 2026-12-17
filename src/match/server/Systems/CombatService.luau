@@ -11,6 +11,7 @@ local Remotes = require(Shared.Remotes)
 local Util = require(Shared.Util)
 local GameState = require(script.Parent.GameState)
 local Projectiles = require(script.Parent.Projectiles)
+local Shields = require(script.Parent.Shields)
 
 local CombatService = {}
 
@@ -41,6 +42,9 @@ type CState = {
 	ReloadToken: number,
 	OverdriveUntil: number,
 	OverdriveMultiplier: number,
+	OverdriveDamage: number,
+	OverdrivePierce: number,
+	OverdriveReduction: number,
 	RageUntil: number,
 	RageMultiplier: number,
 	RageLifesteal: number,
@@ -85,6 +89,9 @@ local function getState(key: any): CState
 			ReloadToken = 0,
 			OverdriveUntil = 0,
 			OverdriveMultiplier = 1,
+			OverdriveDamage = 1,
+			OverdrivePierce = 0,
+			OverdriveReduction = 0,
 			RageUntil = 0,
 			RageMultiplier = 1,
 			RageLifesteal = 0,
@@ -180,6 +187,9 @@ function CombatService.incomingMultiplier(key: any): number
 	local multiplier = ctx.Stats.get(key, "DamageTaken")
 	if state and t < state.GuardUntil then
 		multiplier *= 1 - state.GuardReduction
+	end
+	if state and t < state.OverdriveUntil then
+		multiplier *= 1 - state.OverdriveReduction
 	end
 	return multiplier
 end
@@ -565,29 +575,48 @@ function CombatService.primary(actor: Actor, aimPoint: Vector3, comboIndex: numb
 			spreadDegrees += primary.MoveSpread or 0
 		end
 		direction = spread(direction.Unit, spreadDegrees) * primary.Range
-		local result = workspace:Raycast(origin, direction, characterParams())
-		local hitPosition = if result then result.Position else origin + direction
-		if result then
-			local entry = ctx.Zombies.fromPart(result.Instance)
-			if entry then
-				local damage = primary.Damage
-				-- Damage falls off between FalloffStart and FalloffEnd.
-				if primary.FalloffStart and primary.FalloffEnd and primary.MinDamage then
-					local distance = (result.Position - origin).Magnitude
-					local alpha = math.clamp((distance - primary.FalloffStart) / (primary.FalloffEnd - primary.FalloffStart), 0, 1)
-					damage = primary.Damage + (primary.MinDamage - primary.Damage) * alpha
-				end
-				local headshot = result.Instance.Name == "Head"
-				if headshot then
-					damage *= primary.HeadshotMultiplier
-				end
-				hitZombie(actor, entry, damage, nil, headshot)
+		-- A piercing shot carries on through each zombie it hits, up to `pierce` more of them.
+		local pierce = (primary.Pierce or 0) + math.floor(stat(actor, "Pierce")) + (if overdrive then state.OverdrivePierce else 0)
+		local damageScale = if overdrive then state.OverdriveDamage else 1
+		local params = characterParams()
+		local from = origin
+		local remaining = direction
+		local hitPosition = origin + direction
+		for _ = 0, pierce do
+			local result = workspace:Raycast(from, remaining, params)
+			if not result then
+				hitPosition = from + remaining
+				break
 			end
+			hitPosition = result.Position
+			local entry = ctx.Zombies.fromPart(result.Instance)
+			if not entry then
+				break
+			end
+			local damage = primary.Damage
+			-- Damage falls off between FalloffStart and FalloffEnd.
+			if primary.FalloffStart and primary.FalloffEnd and primary.MinDamage then
+				local distance = (result.Position - origin).Magnitude
+				local alpha = math.clamp((distance - primary.FalloffStart) / (primary.FalloffEnd - primary.FalloffStart), 0, 1)
+				damage = primary.Damage + (primary.MinDamage - primary.Damage) * alpha
+			end
+			local headshot = result.Instance.Name == "Head"
+			if headshot then
+				damage *= primary.HeadshotMultiplier
+			end
+			hitZombie(actor, entry, damage * damageScale, nil, headshot)
+			params:AddToFilter(entry.Model)
+			local travelled = (result.Position - origin).Magnitude
+			if travelled >= primary.Range then
+				break
+			end
+			from = result.Position
+			remaining = direction.Unit * (primary.Range - travelled)
 		end
 		local muzzle = if #hero.Weapons == 1
 			then muzzlePosition(character, hero.Weapons[1].Hand, origin)
 			else muzzlePosition(character, if state.FireRight then "RightHand" else "LeftHand", origin)
-		GameState.fx("Tracer", { From = muzzle, To = hitPosition }, actor.Player)
+		GameState.fx("Tracer", { From = muzzle, To = hitPosition, Sound = primary.FireSound }, actor.Player)
 		if not overdrive and ammo <= 0 then
 			startReload(actor)
 		end
@@ -725,11 +754,180 @@ ABILITIES.Stim = function(actor, state, _hero, ability, _aim)
 	end)
 end
 
+-- Dead Eye, Overcharge and Siege Mode: for a while, faster fire with no reloading, and optionally
+-- harder-hitting piercing shots, less damage taken and slower movement.
 ABILITIES.Overdrive = function(actor, state, _hero, ability, _aim)
-	state.OverdriveUntil = now() + ability.Duration
-	state.OverdriveMultiplier = ability.FireRateMultiplier
-	setAttr(actor, "OverdriveUntil", state.OverdriveUntil)
+	local untilTime = now() + ability.Duration
+	state.OverdriveUntil = untilTime
+	state.OverdriveMultiplier = ability.FireRateMultiplier or 1
+	state.OverdriveDamage = ability.DamageMultiplier or 1
+	state.OverdrivePierce = ability.Pierce or 0
+	state.OverdriveReduction = ability.DamageReduction or 0
+	setAttr(actor, "OverdriveUntil", untilTime)
 	finishReloadNow(actor)
+	if ability.SpeedMultiplier then
+		setSpeed(actor, actor.baseSpeed() * ability.SpeedMultiplier)
+		task.delay(ability.Duration, function()
+			if actor.isActive() and stateOf(actor).OverdriveUntil == untilTime then
+				setSpeed(actor, actor.baseSpeed())
+			end
+		end)
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Support abilities (Medic, Marksman, Juggernaut)
+
+-- Heals every active player and bot within `radius` of `center`. Returns how many were healed.
+local function healAround(center: Vector3, radius: number, amount: number): number
+	local count = 0
+	for _, target in ctx.Players.activeTargets() do
+		if (target.Root.Position - center).Magnitude <= radius then
+			ctx.Players.heal(target.Player, amount)
+			GameState.fx("Heal", { Position = target.Root.Position })
+			count += 1
+		end
+	end
+	for _, bot in ctx.Bots.activeTargets() do
+		if bot.Root and (bot.Root.Position - center).Magnitude <= radius then
+			ctx.Bots.heal(bot, amount)
+			GameState.fx("Heal", { Position = bot.Root.Position })
+			count += 1
+		end
+	end
+	return count
+end
+CombatService.healAround = healAround
+CombatService.areaDamage = areaDamage
+
+-- Throws something along an arc to `aim` (at most 90 studs away) and calls `onLand` where it lands.
+local function lob(actor: Actor, aim: Vector3, speed: number, visual: string, onLand: (Vector3) -> ())
+	local character = actor.character()
+	local root = Util.getRoot(character)
+	if not (character and root) then
+		return
+	end
+	local origin = handPosition(character, "LeftHand", root.Position) + Vector3.new(0, 1, 0)
+	local target = aim
+	local horizontal = Util.flat(target - origin)
+	if horizontal.Magnitude > 90 then
+		target = origin + horizontal.Unit * 90 + Vector3.new(0, target.Y - origin.Y, 0)
+		horizontal = Util.flat(target - origin)
+	end
+	local gravity = 70
+	local flightTime = math.max(0.3, horizontal.Magnitude / speed)
+	local vertical = (target.Y - origin.Y + 0.5 * gravity * flightTime * flightTime) / flightTime
+	local velocity = (if horizontal.Magnitude > 0.1 then horizontal.Unit * (horizontal.Magnitude / flightTime) else Vector3.zero)
+		+ Vector3.new(0, vertical, 0)
+	Projectiles.launch({
+		Origin = origin,
+		Velocity = velocity,
+		Gravity = gravity,
+		Radius = 0.4,
+		MaxTime = 4,
+		Visual = ctx.Assets.clone(visual),
+		SpinAxis = Vector3.xAxis,
+		SpinSpeed = 10,
+		Params = characterParams(),
+		OnEnd = onLand,
+	})
+end
+
+-- Runs `fn` at the ability's impact time unless the actor was interrupted (dodge, death).
+local function atImpact(actor: Actor, state: CState, ability: any, fn: (Model, BasePart) -> ())
+	state.BusyUntil = now() + (ability.Lock or 0.5)
+	local token = state.Token
+	local impact = ability.Impact or ability.Release or 0.3
+	commitUntil(state, impact)
+	task.delay(impact, function()
+		local character = actor.character()
+		local root = Util.getRoot(character)
+		if state.Token ~= token or not (character and root) or not actor.isActive() then
+			return
+		end
+		fn(character :: Model, root :: BasePart)
+	end)
+end
+
+-- Where on the ground something set down `distance` studs in front of `root` goes.
+local function groundInFront(root: BasePart, distance: number): CFrame
+	local forward = Util.flatUnit(root.CFrame.LookVector)
+	local spot = root.Position + forward * distance
+	local hit = workspace:Raycast(spot + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), characterParams())
+	local y = if hit then hit.Position.Y else root.Position.Y - 3
+	return CFrame.lookAt(Vector3.new(spot.X, y, spot.Z), Vector3.new(spot.X, y, spot.Z) + forward)
+end
+
+ABILITIES.HealGrenade = function(actor, state, _hero, ability, aim)
+	atImpact(actor, state, ability, function()
+		lob(actor, aim, ability.Speed, "MedCanister", function(position)
+			healAround(position, ability.Radius * stat(actor, "Area"), ability.Heal * stat(actor, "HealPower"))
+			GameState.fx("HealBurst", { Position = position, Radius = ability.Radius * stat(actor, "Area") })
+		end)
+	end)
+end
+
+ABILITIES.MedStation = function(actor, state, _hero, ability, _aim)
+	atImpact(actor, state, ability, function(_character, root)
+		ctx.Deployables.placeStation(actor, groundInFront(root, 3), ability)
+	end)
+end
+
+ABILITIES.Mine = function(actor, state, _hero, ability, _aim)
+	atImpact(actor, state, ability, function(_character, root)
+		ctx.Deployables.placeMine(actor, groundInFront(root, 2.5), ability)
+	end)
+end
+
+ABILITIES.Barrier = function(actor, state, _hero, ability, _aim)
+	atImpact(actor, state, ability, function(_character, root)
+		ctx.Defenders.placeBarrier(actor, groundInFront(root, ability.Distance or 8), ability)
+	end)
+end
+
+ABILITIES.RevivePulse = function(actor, state, _hero, ability, _aim)
+	atImpact(actor, state, ability, function(_character, root)
+		local center = root.Position
+		local radius = ability.Radius * stat(actor, "Area")
+		local reviverName = if actor.Player then actor.Player.DisplayName else (actor.character() :: Model).Name
+		-- Downed allies get up first, then everyone around is healed and their shields refilled.
+		for _, player in Players:GetPlayers() do
+			local otherRoot = Util.getRoot(player.Character)
+			if ctx.Players.isDowned(player) and otherRoot and (otherRoot.Position - center).Magnitude <= radius then
+				ctx.Players.revive(player, nil, reviverName)
+			end
+		end
+		for _, bot in ctx.Bots.all() do
+			if bot.Downed and bot.Root and (bot.Root.Position - center).Magnitude <= radius then
+				ctx.Bots.revive(bot, reviverName)
+			end
+		end
+		for _, target in ctx.Players.activeTargets() do
+			if (target.Root.Position - center).Magnitude <= radius then
+				ctx.Players.heal(target.Player, target.Humanoid.MaxHealth * ability.HealFraction * stat(actor, "HealPower"))
+				Shields.refill(target.Player)
+			end
+		end
+		for _, bot in ctx.Bots.activeTargets() do
+			if bot.Root and bot.Humanoid and (bot.Root.Position - center).Magnitude <= radius then
+				ctx.Bots.heal(bot, bot.Humanoid.MaxHealth * ability.HealFraction * stat(actor, "HealPower"))
+				Shields.refill(bot)
+			end
+		end
+		GameState.fx("Pulse", { Position = center, Radius = radius, Color = Color3.fromRGB(90, 230, 140) })
+	end)
+end
+
+ABILITIES.Mark = function(actor, state, _hero, ability, _aim)
+	atImpact(actor, state, ability, function(_character, root)
+		local center = root.Position
+		local radius = ability.Radius * stat(actor, "Area")
+		local untilTime = now() + ability.Duration
+		for _, entry in ctx.Zombies.queryRadius(center, radius) do
+			ctx.Zombies.mark(entry, untilTime, ability.DamageBonus)
+		end
+		GameState.fx("Pulse", { Position = center, Radius = radius, Color = Color3.fromRGB(170, 120, 255) })
+	end)
 end
 
 local function setWeaponHidden(character: Model, handName: string, hidden: boolean)

@@ -13,6 +13,7 @@ local CardService = require(Systems.CardService)
 local CombatService = require(Systems.CombatService)
 local CoreService = require(Systems.CoreService)
 local DefenderService = require(Systems.DefenderService)
+local Deployables = require(Systems.Deployables)
 local DeployService = require(Systems.DeployService)
 local GameLoop = require(Systems.GameLoop)
 local GameState = require(Systems.GameState)
@@ -73,6 +74,14 @@ function Bootstrap.start(options: Options?): any
 			PhysicsService:CollisionGroupSetCollidable(a, b, false)
 		end
 	end
+	-- Barrier walls stop zombies only: heroes, bots and defenders walk through them.
+	if not PhysicsService:IsCollisionGroupRegistered("Barriers") then
+		PhysicsService:RegisterCollisionGroup("Barriers")
+	end
+	for _, group in { "Characters", "Defenders", "Barriers" } do
+		PhysicsService:CollisionGroupSetCollidable("Barriers", group, false)
+	end
+	PhysicsService:CollisionGroupSetCollidable("Barriers", "Zombies", true)
 
 	GameState.setPhase("Loading")
 	local stage, launch = chooseStage(options)
@@ -85,6 +94,7 @@ function Bootstrap.start(options: Options?): any
 		Combat = CombatService,
 		Zombies = ZombieService,
 		Defenders = DefenderService,
+		Deployables = Deployables,
 		Deploy = DeployService,
 		Bots = BotService,
 		Stats = StatsService,
@@ -103,6 +113,7 @@ function Bootstrap.start(options: Options?): any
 	DeployService.init(ctx)
 	ZombieService.init(ctx)
 	DefenderService.init(ctx)
+	Deployables.init(ctx)
 	GameLoop.init(ctx)
 
 	AssetLoader.waitForUploads(15)

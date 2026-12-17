@@ -36,6 +36,11 @@ local POLYMER = style(38, 40, 46, Enum.Material.SmoothPlastic)
 local ORANGE_GLOW = style(255, 140, 40, Enum.Material.Neon)
 local TEAL_GLOW = style(60, 230, 220, Enum.Material.Neon)
 local RED_GLOW = style(255, 70, 60, Enum.Material.Neon)
+local GREEN_GLOW = style(90, 230, 140, Enum.Material.Neon)
+local VIOLET_GLOW = style(170, 120, 255, Enum.Material.Neon)
+local AMBER_GLOW = style(255, 200, 60, Enum.Material.Neon)
+local LIGHT_PLATE = style(200, 206, 212, Enum.Material.SmoothPlastic)
+local FIELD = style(255, 200, 60, Enum.Material.ForceField)
 
 -- Colours and materials by model and part name (applied to uploaded meshes too, so they match).
 local PALETTE: { [string]: { [string]: PartStyle } } = {
@@ -82,6 +87,23 @@ local PALETTE: { [string]: { [string]: PartStyle } } = {
 	},
 	ArcAxe = { Handle = POLYMER, Head = GUNMETAL, Edge = style(150, 156, 168, Enum.Material.Metal), Glow = TEAL_GLOW, Wrap = PLATE },
 	AutoTurret = { Base = PLATE, Head = GUNMETAL, Barrel = POLYMER, Glow = TEAL_GLOW },
+	PulseSMG = { Body = GUNMETAL, Barrel = POLYMER, Stock = POLYMER, Magazine = POLYMER, Foregrip = POLYMER, Optic = POLYMER, Glow = GREEN_GLOW, Handle = POLYMER },
+	RailRifle = {
+		Body = GUNMETAL,
+		Barrel = POLYMER,
+		Coils = PLATE,
+		Stock = POLYMER,
+		Magazine = POLYMER,
+		Handguard = GUNMETAL,
+		Scope = POLYMER,
+		Glow = VIOLET_GLOW,
+		Handle = POLYMER,
+	},
+	RotaryCannon = { Body = GUNMETAL, Barrels = POLYMER, Drum = PLATE, Handle = POLYMER, Glow = AMBER_GLOW },
+	MedCanister = { Body = LIGHT_PLATE, Glow = GREEN_GLOW },
+	MedStation = { Base = PLATE, Pylon = LIGHT_PLATE, Emitter = GREEN_GLOW, Glow = GREEN_GLOW },
+	ShockMine = { Body = GUNMETAL, Glow = VIOLET_GLOW },
+	BarrierWall = { Post = GUNMETAL, Post_L = GUNMETAL, Post_R = GUNMETAL, Field = FIELD, Glow = AMBER_GLOW },
 	ReactorDome = {
 		Base = PLATE,
 		Reactor = GUNMETAL,
@@ -108,6 +130,10 @@ local PROP_SIZE: { [string]: number } = {
 	AutoTurret = 4, -- height
 	ReactorDome = 12, -- height
 	Barricade = 8, -- longest side
+	MedCanister = 1,
+	MedStation = 3.5, -- height
+	ShockMine = 1.6,
+	BarrierWall = 12,
 }
 
 -- Glow colours per model (Glow parts become Neon in this colour; weapons also get a small light).
@@ -120,6 +146,16 @@ local GLOW: { [string]: Color3 } = {
 	Armor_Vanguard = ORANGE_GLOW.Color,
 	Armor_Commando = TEAL_GLOW.Color,
 	Armor_Ravager = RED_GLOW.Color,
+	PulseSMG = GREEN_GLOW.Color,
+	RailRifle = VIOLET_GLOW.Color,
+	RotaryCannon = AMBER_GLOW.Color,
+	MedCanister = GREEN_GLOW.Color,
+	MedStation = GREEN_GLOW.Color,
+	ShockMine = VIOLET_GLOW.Color,
+	BarrierWall = AMBER_GLOW.Color,
+	Armor_Medic = GREEN_GLOW.Color,
+	Armor_Marksman = VIOLET_GLOW.Color,
+	Armor_Juggernaut = AMBER_GLOW.Color,
 }
 
 -- Marker parts turned into Attachments with the same name (muzzle flash, optic, turret pivot).
@@ -142,6 +178,13 @@ local MODEL_NAMES = {
 	"AutoTurret",
 	"ReactorDome",
 	"Barricade",
+	"PulseSMG",
+	"RailRifle",
+	"RotaryCannon",
+	"MedCanister",
+	"MedStation",
+	"ShockMine",
+	"BarrierWall",
 }
 
 local function isArmor(name: string): boolean
@@ -310,7 +353,7 @@ end
 local function normaliseProp(model: Model, modelName: string)
 	convertPointMarkers(model)
 	model.WorldPivot = CFrame.identity
-	if modelName == "Grenade" then
+	if modelName == "Grenade" or modelName == "MedCanister" then
 		-- Thrown, not held: pivot at its centre.
 		local centre = model:GetBoundingBox()
 		model.WorldPivot = CFrame.new(centre.Position)
@@ -332,7 +375,7 @@ local function normaliseProp(model: Model, modelName: string)
 	local _, size = model:GetBoundingBox()
 	local expected = PROP_SIZE[modelName]
 	if expected then
-		local tall = modelName == "PowerCore" or modelName == "AutoTurret" or modelName == "ReactorDome"
+		local tall = modelName == "PowerCore" or modelName == "AutoTurret" or modelName == "ReactorDome" or modelName == "MedStation"
 		local measured = if tall then size.Y else math.max(size.X, size.Y, size.Z)
 		if measured > 0 and math.abs(measured / expected - 1) > 0.5 then
 			model:ScaleTo(model:GetScale() * expected / measured)
@@ -484,6 +527,78 @@ local BUILDERS: { [string]: (Model) -> () } = {
 		piece(m, "Barrier", v(8, 2.6, 1.4), at(0, 1.3, 0))
 		piece(m, "Stripes", v(8.05, 0.4, 1.45), at(0, 1.9, 0))
 		piece(m, "Wire", v(1.0, 7.6, 1.0), at(0, 3.0, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
+	end,
+	PulseSMG = function(m)
+		piece(m, "Handle", v(0.2, 0.28, 0.45), at(0, 0.05, 0.05))
+		piece(m, "Body", v(0.28, 1.2, 0.4), at(0, -0.4, -0.28))
+		piece(m, "Foregrip", v(0.16, 0.2, 0.4), at(0, -1.55, 0.0))
+		piece(m, "Barrel", v(0.12, 0.7, 0.12), at(0, -1.35, -0.32))
+		piece(m, "Stock", v(0.2, 0.7, 0.3), at(0, 0.6, -0.2))
+		piece(m, "Magazine", v(0.16, 0.25, 0.7), at(0, -0.6, 0.15))
+		piece(m, "Optic", v(0.18, 0.3, 0.2), at(0, -0.45, -0.58))
+		piece(m, "Glow", v(0.3, 0.4, 0.05), at(0, -0.9, -0.46))
+		local body = m:FindFirstChild("Body") :: BasePart
+		for name, position in { Muzzle = Vector3.new(0, -1.7, -0.32), Sight = Vector3.new(0, -0.45, -0.7) } do
+			local attachment = Instance.new("Attachment")
+			attachment.Name = name
+			attachment.Parent = body
+			attachment.WorldPosition = position
+		end
+	end,
+	RailRifle = function(m)
+		piece(m, "Handle", v(0.2, 0.28, 0.5), at(0, 0.05, 0.05))
+		piece(m, "Body", v(0.3, 1.8, 0.44), at(0, -0.5, -0.3))
+		piece(m, "Handguard", v(0.26, 1.0, 0.3), at(0, -1.7, -0.32))
+		piece(m, "Barrel", v(0.14, 1.9, 0.14), at(0, -3.1, -0.34))
+		piece(m, "Coils", v(0.24, 0.9, 0.24), at(0, -2.6, -0.34))
+		piece(m, "Stock", v(0.24, 1.1, 0.42), at(0, 0.85, -0.22))
+		piece(m, "Magazine", v(0.18, 0.3, 0.45), at(0, -0.7, 0.1))
+		piece(m, "Scope", v(0.24, 1.1, 0.24), at(0, -0.55, -0.72))
+		piece(m, "Glow", v(0.26, 0.9, 0.05), at(0, -2.6, -0.48))
+		local body = m:FindFirstChild("Body") :: BasePart
+		for name, position in { Muzzle = Vector3.new(0, -4.05, -0.34), Sight = Vector3.new(0, 0.0, -0.72) } do
+			local attachment = Instance.new("Attachment")
+			attachment.Name = name
+			attachment.Parent = body
+			attachment.WorldPosition = position
+		end
+	end,
+	RotaryCannon = function(m)
+		piece(m, "Handle", v(0.22, 0.3, 0.55), at(0, 0.05, 0.1))
+		piece(m, "Body", v(0.7, 1.5, 0.7), at(0, -0.6, -0.35))
+		piece(m, "Drum", v(0.7, 0.8, 0.8), at(0.55, -0.4, 0.05))
+		piece(m, "Barrels", v(0.5, 1.8, 0.5), at(0, -2.2, -0.35))
+		piece(m, "Handle", v(0.18, 0.5, 0.18), at(-0.1, -1.2, -0.85))
+		piece(m, "Glow", v(0.55, 0.1, 0.55), at(0, -1.35, -0.35))
+		local body = m:FindFirstChild("Body") :: BasePart
+		for name, position in { Muzzle = Vector3.new(0, -3.15, -0.35), Spin = Vector3.new(0, -2.2, -0.35) } do
+			local attachment = Instance.new("Attachment")
+			attachment.Name = name
+			attachment.Parent = body
+			attachment.WorldPosition = position
+		end
+	end,
+	MedCanister = function(m)
+		piece(m, "Body", v(0.45, 0.8, 0.45), at(0, 0, 0))
+		piece(m, "Glow", v(0.5, 0.15, 0.5), at(0, 0.1, 0))
+	end,
+	MedStation = function(m)
+		piece(m, "Base", v(2.2, 0.4, 2.2), at(0, 0.2, 0))
+		piece(m, "Pylon", v(0.8, 2.6, 0.8), at(0, 1.7, 0))
+		piece(m, "Emitter", v(1.2, 0.5, 1.2), at(0, 3.2, 0))
+		piece(m, "Glow", v(0.9, 0.12, 0.3), at(0, 1.8, -0.42))
+		piece(m, "Glow", v(0.3, 0.9, 0.12), at(0, 1.8, -0.42))
+	end,
+	ShockMine = function(m)
+		piece(m, "Body", v(0.35, 1.6, 1.6), at(0, 0.18, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
+		piece(m, "Glow", v(0.1, 0.7, 0.7), at(0, 0.38, 0) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
+	end,
+	BarrierWall = function(m)
+		piece(m, "Post", v(0.8, 7, 0.8), at(-5.6, 3.5, 0))
+		piece(m, "Post", v(0.8, 7, 0.8), at(5.6, 3.5, 0))
+		piece(m, "Field", v(10.4, 6.4, 0.3), at(0, 3.3, 0))
+		piece(m, "Glow", v(0.2, 6, 0.2), at(-5.6, 3.5, -0.42))
+		piece(m, "Glow", v(0.2, 6, 0.2), at(5.6, 3.5, -0.42))
 	end,
 	Chopper = function(m)
 		piece(m, "Body", v(6, 6, 12), at(0, 4.5, 0))

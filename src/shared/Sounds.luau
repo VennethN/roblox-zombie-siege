@@ -12,6 +12,7 @@ export type Cue = {
 	Region: NumberRange?,
 	Volume: number,
 	Looped: boolean,
+	Pitch: number,
 }
 
 type Spec = {
@@ -20,6 +21,7 @@ type Spec = {
 	Volume: number,
 	Fallback: string?,
 	Looped: boolean?,
+	Pitch: number?, -- playback speed: below 1 is deeper and longer
 }
 
 local CUES: { [string]: Spec } = {
@@ -33,6 +35,9 @@ local CUES: { [string]: Spec } = {
 	BulletImpact = { File = "SFX", Variants = { "BulletImpact" }, Volume = 0.35 },
 	HitMarker = { File = "SFX", Variants = { "HitMarker" }, Volume = 0.45 },
 	TurretShot = { File = "SFX", Variants = { "TurretShot" }, Volume = 0.45, Fallback = "rbxasset://sounds/paintball.wav" },
+	SmgShot = { File = "SFX", Variants = { "RifleShot1", "RifleShot2", "RifleShot3" }, Volume = 0.4, Pitch = 1.25, Fallback = "rbxasset://sounds/paintball.wav" },
+	SniperShot = { File = "SFX", Variants = { "RifleShot1", "RifleShot2", "RifleShot3" }, Volume = 1, Pitch = 0.7, Fallback = "rbxasset://sounds/paintball.wav" },
+	CannonShot = { File = "SFX", Variants = { "TurretShot" }, Volume = 0.4, Pitch = 0.85, Fallback = "rbxasset://sounds/paintball.wav" },
 	Explosion = { File = "SFX", Variants = { "Explosion1", "Explosion2" }, Volume = 1, Fallback = "rbxasset://sounds/collide.wav" },
 	Lunge = { Volume = 0.6, Fallback = "rbxasset://sounds/swordlunge.wav" },
 	Equip = { Volume = 0.5, Fallback = "rbxasset://sounds/unsheath.wav" },
@@ -103,11 +108,12 @@ function Sounds.cue(name: string): Cue?
 				Region = NumberRange.new(region[1], region[2]),
 				Volume = spec.Volume,
 				Looped = spec.Looped == true,
+				Pitch = spec.Pitch or 1,
 			}
 		end
 	end
 	if spec.Fallback then
-		return { Id = spec.Fallback, Region = nil, Volume = spec.Volume, Looped = spec.Looped == true }
+		return { Id = spec.Fallback, Region = nil, Volume = spec.Volume, Looped = spec.Looped == true, Pitch = spec.Pitch or 1 }
 	end
 	return nil
 end
@@ -121,6 +127,7 @@ function Sounds.apply(sound: Sound, name: string, volumeScale: number?): boolean
 	sound.SoundId = cue.Id
 	sound.Volume = cue.Volume * (volumeScale or 1)
 	sound.Looped = cue.Looped
+	sound.PlaybackSpeed = cue.Pitch
 	if cue.Region then
 		sound.PlaybackRegionsEnabled = true
 		sound.PlaybackRegion = cue.Region
@@ -137,7 +144,7 @@ end
 function Sounds.duration(name: string): number
 	local cue = Sounds.cue(name)
 	if cue and cue.Region then
-		return cue.Region.Max - cue.Region.Min
+		return (cue.Region.Max - cue.Region.Min) / cue.Pitch
 	end
 	return 3
 end

@@ -57,7 +57,7 @@ function EffectsController.playSound(name: string, at: (Vector3 | BasePart)?, vo
 		return nil
 	end
 	local variance = pitchVariance or 0.06
-	sound.PlaybackSpeed = 1 + soundRng:NextNumber(-variance, variance)
+	sound.PlaybackSpeed *= 1 + soundRng:NextNumber(-variance, variance)
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = 8
 	sound.RollOffMaxDistance = 220
@@ -244,6 +244,19 @@ local HANDLERS: { [string]: (any) -> () } = {
 		EffectsController.spark(data.Position, Color3.fromRGB(110, 200, 255))
 		ring(data.Position - Vector3.new(0, 2.5, 0), 2.5, Color3.fromRGB(110, 200, 255), 0.25)
 	end,
+	-- Revive Pulse, Recon Pulse, a new Med Station, a barrier breaking: a coloured ring sweeping out.
+	Pulse = function(data)
+		local color = if typeof(data.Color) == "Color3" then data.Color else Color3.fromRGB(120, 220, 255)
+		ring(data.Position - Vector3.new(0, 2.5, 0), data.Radius, color, 0.7)
+		if distanceToMe(data.Position) < 120 then
+			EffectsController.playSound("CardReveal", data.Position, 0.6, 0.05)
+		end
+	end,
+	HealBurst = function(data)
+		burst(data.Position, data.Radius * 0.6, Color3.fromRGB(90, 230, 140))
+		ring(data.Position - Vector3.new(0, 1, 0), data.Radius, Color3.fromRGB(90, 230, 140), 0.5)
+		EffectsController.playSound("ShieldHit", data.Position, 1, 0.1)
+	end,
 	CoreHit = function(data)
 		EffectsController.spark(data.Position, Color3.fromRGB(120, 220, 255))
 		-- The reactor's alarm chirps at most every few seconds so you notice it is under attack.
@@ -293,6 +306,59 @@ local function watchGlow(model: Model)
 	end)
 end
 
+-- Zombies marked by a Recon Pulse get a violet outline everyone can see through walls.
+local function watchMark(model: Model)
+	local function update()
+		local untilTime = model:GetAttribute("MarkedUntil")
+		if typeof(untilTime) ~= "number" or untilTime <= workspace:GetServerTimeNow() then
+			return
+		end
+		local highlight = model:FindFirstChild("ReconMark") :: Highlight?
+		if not highlight then
+			local new = Instance.new("Highlight")
+			new.Name = "ReconMark"
+			new.FillColor = Color3.fromRGB(170, 120, 255)
+			new.FillTransparency = 0.75
+			new.OutlineColor = Color3.fromRGB(200, 160, 255)
+			new.OutlineTransparency = 0
+			new.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			new.Parent = model
+			highlight = new
+		end
+		local mark = highlight :: Highlight
+		task.delay(untilTime - workspace:GetServerTimeNow(), function()
+			if model:GetAttribute("MarkedUntil") == untilTime and mark.Parent then
+				mark:Destroy()
+			end
+		end)
+	end
+	model:GetAttributeChangedSignal("MarkedUntil"):Connect(update)
+	update()
+end
+
+-- A faint ring on the ground shows how far a Med Station reaches.
+local function watchDeployable(model: Instance)
+	if not model:IsA("Model") or model:GetAttribute("Deployable") ~= "MedStation" then
+		return
+	end
+	local radius = model:GetAttribute("Radius")
+	if typeof(radius) ~= "number" then
+		return
+	end
+	local disc = effectPart({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.12, radius * 2, radius * 2),
+		CFrame = CFrame.new(model:GetPivot().Position + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(90, 230, 140),
+		Transparency = 0.82,
+	})
+	model.AncestryChanged:Connect(function()
+		if not model:IsDescendantOf(workspace) then
+			disc:Destroy()
+		end
+	end)
+end
+
 function EffectsController.init()
 	(Remotes.get("Fx") :: any).OnClientEvent:Connect(function(kind, data)
 		local handler = HANDLERS[kind]
@@ -307,7 +373,17 @@ function EffectsController.init()
 			if child:IsA("Model") and child:GetAttribute("Zombie") == "Boomer" then
 				watchGlow(child)
 			end
+			if child:IsA("Model") then
+				watchMark(child)
+			end
 		end)
+	end)
+	task.spawn(function()
+		local deployables = workspace:WaitForChild("Deployables")
+		deployables.ChildAdded:Connect(watchDeployable)
+		for _, child in deployables:GetChildren() do
+			watchDeployable(child)
+		end
 	end)
 	local function watchCharacter(player: Player)
 		player.CharacterAdded:Connect(function(character)
