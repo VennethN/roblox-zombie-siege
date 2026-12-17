@@ -45,6 +45,32 @@ for _, bot in all do
 end
 report.weapons = weapons
 
+-- Armour sets and the cannon's spinning barrels.
+local armor = {}
+for _, bot in all do
+	local set = (bot.Model :: Model):FindFirstChild("Armor")
+	local count = 0
+	if set then
+		for _, part in set:GetDescendants() do
+			if part:IsA("BasePart") then
+				count += 1
+			end
+		end
+	end
+	armor[bot.HeroName] = count
+	check(count >= 8, bot.HeroName .. " bot wears " .. count .. " armour pieces")
+end
+report.armorPieces = armor
+local barrelMotor = (juggernaut.Model :: Model):FindFirstChild("BarrelSpin", true)
+report.barrelMotor = barrelMotor ~= nil and barrelMotor:IsA("Motor6D")
+check(report.barrelMotor, "the rotary cannon's barrels have no spin motor")
+local models = {}
+for _, name in { "PulseSMG", "RailRifle", "RotaryCannon", "MedCanister", "MedStation", "ShockMine", "BarrierWall", "Armor_Medic", "Armor_Marksman", "Armor_Juggernaut" } do
+	models[name] = ctx.Assets.source(name)
+	check(models[name] == "uploaded", name .. " did not load from its upload (" .. tostring(models[name]) .. ")")
+end
+report.models = models
+
 local function zombieAt(position: Vector3, typeName: string?): any
 	local entry = ctx.Zombies.spawn(typeName or "Walker", 1, 1)
 	entry.Model:PivotTo(CFrame.new(position))

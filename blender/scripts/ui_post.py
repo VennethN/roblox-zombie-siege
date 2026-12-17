@@ -22,6 +22,9 @@ ACCENT = {
     "Commando": (30, 235, 225),
     "Ravager": (255, 55, 40),
     "Generic": (115, 200, 255),
+    "Medic": (90, 230, 140),
+    "Marksman": (170, 120, 255),
+    "Juggernaut": (255, 200, 60),
 }
 ORDER = [
     "Portrait_Vanguard", "Portrait_Commando", "Portrait_Ravager",
@@ -29,12 +32,18 @@ ORDER = [
     "Icon_Commando_Primary", "Icon_Commando_Heavy", "Icon_Commando_Q", "Icon_Commando_E", "Icon_Commando_F",
     "Icon_Ravager_Primary", "Icon_Ravager_Heavy", "Icon_Ravager_Q", "Icon_Ravager_E", "Icon_Ravager_F",
     "Icon_Dodge", "Icon_Sprint", "Icon_Turret", "Icon_Rifleman", "Icon_Knight", "Icon_Medic",
+    "Portrait_Medic", "Portrait_Marksman", "Portrait_Juggernaut",
+    "Icon_Medic_Primary", "Icon_Medic_Heavy", "Icon_Medic_Q", "Icon_Medic_E", "Icon_Medic_F",
+    "Icon_Marksman_Primary", "Icon_Marksman_Heavy", "Icon_Marksman_Q", "Icon_Marksman_E", "Icon_Marksman_F",
+    "Icon_Juggernaut_Primary", "Icon_Juggernaut_Heavy", "Icon_Juggernaut_Q", "Icon_Juggernaut_E", "Icon_Juggernaut_F",
 ]
+HEROES = ("Vanguard", "Commando", "Ravager", "Medic", "Marksman", "Juggernaut")
 
 
 def accent_for(name):
-    for hero in ("Vanguard", "Commando", "Ravager"):
-        if hero in name:
+    # Exact prefixes, so the defender icon "Icon_Medic" keeps the Commando teal it was made with.
+    for hero in HEROES:
+        if name == "Portrait_" + hero or name.startswith("Icon_%s_" % hero):
             return ACCENT[hero]
     if name in ("Icon_Dodge", "Icon_Sprint"):
         return ACCENT["Generic"]
@@ -76,7 +85,8 @@ def main():
     cols = 6
     cell = 280
     rows = (len(done) + cols - 1) // cols
-    small_h = 120
+    per_strip = (cols * cell - 12) // 70
+    small_h = 20 + 70 * ((len(done) + per_strip - 1) // per_strip) + 20
     sheet = Image.new("RGB", (cols * cell, 60 + rows * (cell + 24) + small_h), (24, 27, 34))
     d = ImageDraw.Draw(sheet)
     d.text((12, 14), "UI images (256 px, transparent) and at 64 px", fill=(255, 255, 255), font=font(28))
@@ -88,8 +98,8 @@ def main():
     y = 60 + rows * (cell + 24) + 20
     for i, (name, im) in enumerate(done):
         small = im.resize((64, 64), Image.LANCZOS)
-        x = 12 + i * 70
-        sheet.paste(small, (x, y), small)
+        x = 12 + (i % per_strip) * 70
+        sheet.paste(small, (x, y + (i // per_strip) * 70), small)
     sheet.save(SHEET, optimize=True)
     print("UI_SHEET", os.path.relpath(SHEET, REPO), len(done))
 

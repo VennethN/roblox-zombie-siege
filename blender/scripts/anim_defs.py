@@ -503,6 +503,149 @@ anim("Commando_Stim", 0.6, False, "Action3", "Upper", [
     (0.6, merge(C_TORSO, C_HOLD)),
 ], preview="commando")
 
+# ---------------------------------------------------------------------------
+# Medic, Marksman, Juggernaut (docs/SCIFI_CONTRACT.md, "New classes")
+# ---------------------------------------------------------------------------
+# The Medic (PulseSMG) and Marksman (RailRifle) hold their guns with the Commando animations: both guns
+# put the left-hand support point and the sight where the AssaultRifle has them. Arm angles below come
+# from blender/tools/ik_classes.py.
+
+# Marksman_Fire keys only UpperTorso at the Commando yaw, like Commando_Fire, so it works over
+# Commando_Hold and Commando_ADS; a bigger kick and a slower recovery for a single heavy shot.
+anim("Marksman_Fire", 0.35, False, "Action3", "Upper", [
+    (0.0, {UT: (0, -50, 0)}),
+    (0.04, {UT: (11, -46.5, 2.5)}),
+    (0.14, {UT: (4, -48.8, 0.8)}),
+    (0.35, {UT: (0, -50, 0)}),
+], preview="marksman", preview_base="Commando_ADS")
+
+# Tech_Pulse: the left hand taps the wrist computer on the right forearm, then pushes the palm forward.
+# The right arm stays in the Commando hold so the gun keeps pointing ahead.
+TP_LIFT = {LUA: (-31.8, 19.9, 144.9), LLA: (66.6, 0, 0), LH: (-9.7, 24.6, 5.5)}
+TP_TAP = {LUA: (-17.2, -35.4, 110.1), LLA: (76.7, 0, 0), LH: (-12.5, 23.8, -9.5)}
+TP_PRESS = {LUA: (324.1, -34.4, 107.1), LLA: (71.3, 0, 0), LH: (-13.1, 17.7, -10.0)}
+TP_COCK = {LUA: (-1.5, 57.1, 85.6), LLA: (127.5, 0, 0), LH: (-4.2, -27.0, 37.2)}
+TP_PUSH = {LUA: (160.8, 58.7, -77.9), LLA: (27.2, 0, 0), LH: (-3.9, -37.1, 6.6)}
+C_HOLD_R = {RUA: C_HOLD[RUA], RLA: C_HOLD[RLA], RH: C_HOLD[RH]}
+anim("Tech_Pulse", 0.8, False, "Action3", "Upper", [
+    (0.0, merge(C_TORSO, C_HOLD)),
+    (0.07, merge({UT: (0, -50, 0), HD: (-8, 50, 0)}, C_HOLD_R, TP_LIFT)),
+    (0.14, merge({UT: (0, -50, 0), HD: (-12, 50, 0)}, C_HOLD_R, TP_TAP)),
+    (0.21, merge({UT: (0, -50, 0), HD: (-14, 50, 0)}, C_HOLD_R, TP_PRESS)),
+    (0.28, merge({UT: (2, -50, 0), HD: (0, 50, 0)}, C_HOLD_R, TP_COCK)),
+    (0.35, merge({UT: (-6, -46, 0), HD: (4, 46, 0)}, C_HOLD_R, TP_PUSH)),
+    (0.55, merge({UT: (-5, -46, 0), HD: (3, 46, 0)}, C_HOLD_R, TP_PUSH)),
+    (0.8, merge(C_TORSO, C_HOLD)),
+], impact=0.35, preview="medic_sci")
+
+# Deploy_Crouch: drop onto the right knee, the right hand sets the device down in front (the gun stays in
+# the hand, level and clear of the ground), the left forearm rests on the left knee; stand back up.
+DEPLOY_STAND = merge(STAND, {UT: (0, -20, 0), HD: (0, 20, 0)},
+                     {RUA: (45.4, 50.6, -22.6), RLA: (57.8, 0, 0), RH: (-18.1, -27.1, 27.8),
+                      LUA: (-22.0, 0.9, 5.7), LLA: (36.1, 0, 0), LH: (-6.5, 0.2, 0.0)})
+DEPLOY_KNEEL = {LT: (-22, -8, 0, 0, -0.9, 0), UT: (-40, -10, 0), HD: (43.4, 15.4, -7.2),
+                RUL: (-18.6, 4.6, 0), RLL: (-55.7, 0, 0), RF: (36.9, 0, 0),
+                LUL: (115.3, -1.5, 0), LLL: (-85.3, 0, 0), LF: (-8.3, -0.1, -1.5)}
+# On the way down and up: right knee half way to the ground, left foot stepping forward, both feet planted.
+DEPLOY_MID = {LT: (-10, -4, 0, 0, -0.45, 0), UT: (-20, -15, 0), HD: (16, 14, -3),
+              RUL: (10.8, 0, 0), RLL: (-82.2, 0, 0), RF: (31.9, 0, 0),
+              LUL: (70.5, -0.3, 0), LLL: (-73.3, 0, 0), LF: (12.8, 0, -0.4)}
+DEPLOY_MID_ARMS = {RUA: (28.0, 42.2, -18.1), RLA: (80.9, 0, 0), RH: (-3.3, 3.9, 26.1),
+                   LUA: (-20.4, -6.1, 13.0), LLA: (77.4, 0, 0), LH: (-10.0, 5.1, 0.5)}
+# First step: weight onto the left foot, right heel coming up.
+DEPLOY_STEP = {LT: (-5, -2, 0, 0, -0.13, 0), UT: (-10, -18, 0), HD: (8, 18, 0),
+               RUL: (18, 0, 0), RLL: (-62, 0, 0), RF: (25, 0, 0), LUL: (30, 0, 0), LLL: (-40, 0, 0), LF: (15, 0, 0)}
+DEPLOY_RISE_ARMS = {RUA: (70.9, 46.3, -32.1), RLA: (40.2, 0, 0), RH: (14.6, -13.2, 37.5), LUA: (-39.4, -16.0, 7.9), LLA: (83.2, 0, 0), LH: (-4.5, -2.1, 1.2)}
+DEPLOY_PLACE = {RUA: (97.8, 39.9, -37.6), RLA: (22.7, 0, 0), RH: (48.5, 3.3, 38.1), LUA: (-58.5, -32.7, 4.3), LLA: (130.3, 0, 0), LH: (-2.4, -4.4, 2.4)}
+anim("Deploy_Crouch", 0.7, False, "Action2", "Full", [
+    (0.0, DEPLOY_STAND),
+    (0.1, merge(DEPLOY_STAND, DEPLOY_STEP)),
+    (0.2, merge(DEPLOY_MID, DEPLOY_MID_ARMS)),
+    (0.4, merge(DEPLOY_KNEEL, DEPLOY_PLACE)),
+    (0.5, merge(DEPLOY_KNEEL, DEPLOY_PLACE, {RUA: (93.0, 39.9, -37.6), RH: (44.0, 3.3, 38.1)})),
+    (0.6, merge(DEPLOY_MID, DEPLOY_RISE_ARMS)),
+    (0.65, merge(DEPLOY_STAND, DEPLOY_STEP)),
+    (0.7, DEPLOY_STAND),
+], impact=0.4, preview="juggernaut")
+
+# Juggernaut: RotaryCannon at the right hip, right hand on the rear grip, left hand on the side handle.
+# Hold, Brace and Fire share the torso (Fire keys only UpperTorso), so Brace leans in with the head and
+# arms: chin down over the gun, left elbow up on the handle, right elbow out.
+J_UT = (-8, -38, 0)
+J_TORSO = {UT: J_UT, HD: (10.1, 37.6, -6.2)}
+J_HOLD = {RUA: (72.2, 57.7, -30.4), RLA: (45.5, 0, 0), RH: (15.5, -29.9, 22.6), LUA: (111.2, -45.8, 48.4), LLA: (33.2, 0, 0), LH: (-9.4, 49.6, 9.3)}
+J_BRACE = {RUA: (71.0, 59.9, -27.2), RLA: (50.0, 0, 0), RH: (13.1, -32.7, 23.4), LUA: (120.6, -44.6, 52.6), LLA: (26.3, 0, 0), LH: (-12.0, 49.2, 11.8)}
+J_SPRINT = {RUA: (61.2, 60.5, -29.9), RLA: (49.9, 0, 0), RH: (-22.0, -39.5, -14.0), LUA: (83.8, -64.9, 40.4), LLA: (56.3, 0, 0), LH: (-5.9, 49.1, 7.8)}
+J_RL_R = {RUA: (61.1, 50.5, -27.8), RLA: (68.1, 0, 0), RH: (23.7, -67.3, 19.3)}
+J_RL_LID = {LUA: (106.1, -46.1, 43.2), LLA: (50.7, 0, 0), LH: (-3.1, 52.4, 6.1)}
+J_RL_FLIP = {LUA: (116.9, -35.9, 40.5), LLA: (62.9, 0, 0), LH: (-8.1, 42.5, 8.3)}
+J_RL_IN = {LUA: (108.7, -45.7, 45.0), LLA: (43.1, 0, 0), LH: (-8.7, 46.6, 7.3)}
+J_RL_OUT = {LUA: (100.4, -61.3, 39.4), LLA: (84.9, 0, 0), LH: (13.4, 27.9, 0.7)}
+J_RL_TOSS = {LUA: (-76.3, 5.3, -41.6), LLA: (127.0, 0, 0), LH: (-8.1, 27.6, 16.9)}
+J_RL_POUCH = {LUA: (-54.2, -28.3, -9.3), LLA: (83.4, 0, 0), LH: (-19.3, 28.6, 17.0)}
+J_RL_BRING = {LUA: (-73.7, 11.6, -44.0), LLA: (143.1, 0, 0), LH: (-5.3, 44.4, 15.1)}
+J_RL_SLAP_UP = {LUA: (112.2, -37.1, 41.3), LLA: (71.3, 0, 0), LH: (5.5, 48.7, 0.0)}
+J_RL_SLAP = {LUA: (104.0, -46.9, 42.0), LLA: (53.8, 0, 0), LH: (0.7, 51.6, 2.8)}
+J_RL_HEAD = {UT: J_UT, HD: (-23.0, 41.3, 16.5)}
+
+anim("Juggernaut_Hold", 1.0, True, "Action", "Upper", [
+    (0.0, merge(J_TORSO, J_HOLD)),
+    (0.5, merge(J_TORSO, J_HOLD, {UT: (-7, -38, 0)})),
+], preview="juggernaut")
+
+anim("Juggernaut_Brace", 1.0, True, "Action2", "Upper", [
+    (0.0, merge({UT: J_UT, HD: (-7.6, 37.8, -0.3)}, J_BRACE)),
+    (0.5, merge({UT: (-8.6, -38, 0), HD: (-8.6, 37.8, -0.3)}, J_BRACE)),
+], preview="juggernaut")
+
+anim("Juggernaut_Fire", 0.1, False, "Action3", "Upper", [
+    (0.0, {UT: J_UT}),
+    (0.03, {UT: (-5.5, -36.8, 1.2)}),
+    (0.06, {UT: (-8.8, -38.6, -0.6)}),
+    (0.1, {UT: J_UT}),
+], preview="juggernaut", preview_base="Juggernaut_Brace")
+
+anim("Juggernaut_Reload", 3.6, False, "Action3", "Upper", [
+    (0.0, merge(J_TORSO, J_HOLD)),
+    (0.35, merge(J_RL_HEAD, J_RL_R, J_RL_LID)),
+    (0.6, merge(J_RL_HEAD, J_RL_R, J_RL_LID)),
+    (0.85, merge(J_RL_HEAD, J_RL_R, J_RL_FLIP)),
+    (1.15, merge(J_RL_HEAD, J_RL_R, J_RL_IN)),
+    (1.45, merge(J_RL_HEAD, J_RL_R, J_RL_OUT)),
+    (1.65, merge(J_RL_HEAD, J_RL_R, J_RL_TOSS)),
+    (1.9, merge(J_RL_HEAD, J_RL_R, J_RL_POUCH)),
+    (2.05, merge(J_RL_HEAD, J_RL_R, J_RL_POUCH)),
+    (2.25, merge(J_RL_HEAD, J_RL_R, J_RL_BRING)),
+    (2.45, merge(J_RL_HEAD, J_RL_R, J_RL_IN)),
+    (2.75, merge(J_RL_HEAD, J_RL_R, J_RL_IN, {LLA: (36.0, 0, 0)})),
+    (3.0, merge(J_RL_HEAD, J_RL_R, J_RL_SLAP_UP)),
+    (3.12, merge(J_RL_HEAD, J_RL_R, J_RL_SLAP)),
+    (3.6, merge(J_TORSO, J_HOLD)),
+], preview="juggernaut")
+
+anim("Juggernaut_Sprint", 0.8, True, "Action", "Upper", [
+    (0.0, merge({UT: (-8, -28, 0), HD: (9.0, 27.7, -4.2)}, J_SPRINT)),
+    (0.4, merge({UT: (-5, -27, 0), HD: (6.0, 26.7, -4.2)}, J_SPRINT)),
+], preview="juggernaut")
+
+J_STAND = merge(STAND, J_TORSO, J_HOLD)
+anim("Juggernaut_Stomp", 0.9, False, "Action2", "Full", [
+    (0.0, J_STAND),
+    (0.3, merge(J_TORSO, J_HOLD, {UT: (-2, -38, 0), HD: (4, 37.6, -6.2)},
+                {LT: (0, 0, 0, 0, -0.04, 0), RUL: (105, 0, 0), RLL: (-100, 0, 0), RF: (5, 0, 0),
+                 LUL: (12, 0, 0), LLL: (-24, 0, 0), LF: (12, 0, 0)})),
+    (0.5, merge(J_TORSO, J_HOLD, {UT: (-16, -38, 0), HD: (18, 37.6, -6.2)},
+                {LT: (0, 0, 0, 0, -0.4, 0), RUL: (52, 0, 0), RLL: (-75, 0, 0), RF: (23, 0, 0),
+                 LUL: (40, 0, 0), LLL: (-80, 0, 0), LF: (40, 0, 0)})),
+    (0.62, merge(J_TORSO, J_HOLD, {UT: (-15, -38, 0), HD: (17, 37.6, -6.2)},
+                 {LT: (0, 0, 0, 0, -0.37, 0), RUL: (50, 0, 0), RLL: (-73, 0, 0), RF: (23, 0, 0),
+                  LUL: (38, 0, 0), LLL: (-76, 0, 0), LF: (38, 0, 0)})),
+    (0.76, merge(J_TORSO, J_HOLD, {UT: (-11, -38, 0), HD: (13, 37.6, -6.2)},
+                 {LT: (0, 0, 0, 0, -0.1, 0), RUL: (25, 0, 0), RLL: (-38, 0, 0), RF: (13, 0, 0),
+                  LUL: (20, 0, 0), LLL: (-40, 0, 0), LF: (20, 0, 0)})),
+    (0.9, J_STAND),
+], impact=0.5, preview="juggernaut")
+
 EXPECTED = {
     # name: (length, loop, priority, keys_kind, impact)  -- from docs/ASSET_CONTRACT.md
     "Vanguard_Hold": (1.0, True, "Action", "Arms", None),
@@ -548,6 +691,16 @@ EXPECTED = {
     "Commando_Reload": (2.2, False, "Action3", "Upper", None),
     "Commando_Sprint": (0.8, True, "Action", "Upper", None),
     "Commando_Stim": (0.6, False, "Action3", "Upper", None),
+    # docs/SCIFI_CONTRACT.md, "New classes"
+    "Marksman_Fire": (0.35, False, "Action3", "Upper", None),
+    "Deploy_Crouch": (0.7, False, "Action2", "Full", 0.4),
+    "Tech_Pulse": (0.8, False, "Action3", "Upper", 0.35),
+    "Juggernaut_Hold": (1.0, True, "Action", "Upper", None),
+    "Juggernaut_Brace": (1.0, True, "Action2", "Upper", None),
+    "Juggernaut_Fire": (0.1, False, "Action3", "Upper", None),
+    "Juggernaut_Reload": (3.6, False, "Action3", "Upper", None),
+    "Juggernaut_Sprint": (0.8, True, "Action", "Upper", None),
+    "Juggernaut_Stomp": (0.9, False, "Action2", "Full", 0.5),
 }
 
 

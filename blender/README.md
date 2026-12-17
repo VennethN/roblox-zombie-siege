@@ -32,7 +32,15 @@ markers at the character's feet so the game can find the frame after import.
 
 The Commando's rifle poses come from `tools/ik_rifle.py` (plain Python + numpy, about 5 minutes): it
 solves both arms so the rifle points where it should and the left hand sits under the handguard, and
-prints the joint angles that are pasted into `scripts/anim_defs.py`.
+prints the joint angles that are pasted into `scripts/anim_defs.py`. The Medic and Marksman guns
+(`PulseSMG`, `RailRifle`) put their support point and sight where the AssaultRifle has them, so they use the
+Commando animations unchanged. `tools/ik_classes.py` (numpy + scipy, about 2 minutes) does the same for the
+Juggernaut's RotaryCannon, `Tech_Pulse` and `Deploy_Crouch`: it solves each key near the previous one so arms
+don't spin about their own axis, and checks hands, feet and guns against the body and the ground.
+
+`render_previews.py` takes optional arguments to render only part of the previews: `props`, `scifi`,
+`classes` (or `newprops` / `newclasses`: the Medic, Marksman and Juggernaut sheets, with a `HAND_CHECK`
+line per pose), `anims` or `anims:<preview kind>`; `render_ui.py` takes image names.
 
 Options: `SKIP_RENDER=1` skips the previews (about 5 minutes on 4 CPU cores);
 `FROM_BLEND=1` skips step 1 and exports the existing `.blend`, so changes made

@@ -31,9 +31,14 @@ ACCENTS = {
     "Commando": (0.12, 0.92, 0.88),
     "Ravager": (1.0, 0.2, 0.14),
     "Generic": (0.45, 0.78, 1.0),
+    "Medic": (0.35, 0.90, 0.55),
+    "Marksman": (0.67, 0.47, 1.0),
+    "Juggernaut": (1.0, 0.78, 0.24),
 }
 
-DARK_PARTS = {"Grip_Wrap", "Handle", "Stock", "Wrap", "Barrel", "Optic", "Magazine", "Handguard", "Base", "Pommel"}
+DARK_PARTS = {"Grip_Wrap", "Handle", "Stock", "Wrap", "Barrel", "Optic", "Magazine", "Handguard", "Base", "Pommel",
+              "Foregrip", "Scope", "Barrels", "Drum"}
+ACCENT_PARTS = ("Crystal", "Accent", "Emblem", "Cross", "Emitter", "Field")
 
 
 def mats(accent):
@@ -105,7 +110,7 @@ def copy_prop(coll, prop, matrix, body, dark, acc):
         obj = src.copy()
         obj.data = src.data.copy()
         obj.data.materials.clear()
-        if part.startswith("Glow") or part in ("Crystal", "Accent", "Emblem", "Cross"):
+        if part.startswith("Glow") or part in ACCENT_PARTS:
             obj.data.materials.append(acc)
         elif part in DARK_PARTS:
             obj.data.materials.append(dark)
@@ -301,6 +306,136 @@ def icon_prop(prop, rot_z=-35, tilt=0.0):
     return build
 
 
+# --- Medic / Marksman / Juggernaut icons -------------------------------------------------------
+
+def plus(bm, center, size, thick, t=0.14):
+    bar(bm, center, size, thick, t=t)
+    bar(bm, center, thick, size, t=t)
+
+
+def polyline2d(bm, pts, width, t=0.14):
+    """Thick line through 2D points (X/Z plane)."""
+    for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+        dx, dz = x1 - x0, z1 - z0
+        length = math.hypot(dx, dz)
+        angle = math.degrees(math.atan2(dz, dx))
+        bar(bm, ((x0 + x1) / 2, (z0 + z1) / 2), length + width * 0.9, width, angle, t)
+
+
+HEARTBEAT = [(-2.4, 0.0), (-1.0, 0.0), (-0.6, 0.8), (-0.1, -1.3), (0.45, 1.6), (0.95, -0.45), (1.3, 0.0), (2.4, 0.0)]
+
+
+def icon_holo(coll, body, dark, acc):
+    """Medic ADS: a holographic sight, four arcs and a small plus in the middle."""
+    def arcs(bm):
+        for a0 in (20, 110, 200, 290):
+            annulus(bm, 2.1, 1.82, a0, a0 + 50)
+        for a in (65, 155, 245, 335):
+            r = math.radians(a)
+            bar(bm, (1.62 * math.cos(r), 1.62 * math.sin(r)), 0.5, 0.18, a)
+    shape(coll, "arcs", arcs, body)
+    shape(coll, "dot", lambda bm: plus(bm, (0, 0), 0.9, 0.3, t=0.18), acc)
+
+
+def icon_heal_canister(coll, body, dark, acc):
+    m = Matrix.Translation((0.5, 0, -0.4)) @ Matrix.Rotation(math.radians(-25), 4, "Y") @ Matrix.Scale(2.6, 4)
+    copy_prop(coll, "MedCanister", m, body, dark, acc)
+    shape(coll, "burst1", lambda bm: annulus(bm, 2.5, 2.2, 95, 175, center=(0.3, -0.6)), acc)
+    shape(coll, "burst2", lambda bm: annulus(bm, 2.5, 2.2, 275, 355, center=(0.3, -0.6)), acc)
+    shape(coll, "plus", lambda bm: plus(bm, (-1.5, 1.5), 1.0, 0.34), acc)
+
+
+def icon_revive(coll, body, dark, acc):
+    """Medic F: a heartbeat line through pulse rings."""
+    shape(coll, "ring1", lambda bm: annulus(bm, 2.5, 2.2), body)
+    shape(coll, "ring2", lambda bm: annulus(bm, 1.75, 1.55, 30, 150), body)
+    shape(coll, "ring3", lambda bm: annulus(bm, 1.75, 1.55, 210, 330), body)
+    shape(coll, "beat", lambda bm: polyline2d(bm, HEARTBEAT, 0.3, t=0.2), acc)
+
+
+def icon_scope(coll, body, dark, acc):
+    """Marksman scope: thick ring, thin crosshair with mil dots, a dot in the middle."""
+    def frame(bm):
+        annulus(bm, 2.3, 1.85)
+        for a in (0, 90, 180, 270):
+            r = math.radians(a)
+            w, h = (0.75, 0.16) if a in (0, 180) else (0.16, 0.75)
+            bar(bm, (1.55 * math.cos(r), 1.55 * math.sin(r)), w, h)
+    shape(coll, "frame", frame, body)
+
+    def cross(bm):
+        bar(bm, (0, 0), 2.4, 0.07, t=0.16)
+        bar(bm, (0, 0), 0.07, 2.4, t=0.16)
+        for d in (-0.8, -0.45, 0.45, 0.8):
+            disc(bm, (d, 0), 0.07, 0.17)
+            disc(bm, (0, d), 0.07, 0.17)
+    shape(coll, "cross", cross, body)
+    shape(coll, "dot", lambda bm: disc(bm, (0, 0), 0.2, 0.2), acc)
+
+
+def bolt(bm, center, scale, t=0.14):
+    cx, cz = center
+    pts = [(0.25, 1.0), (-0.45, -0.1), (-0.02, -0.1), (-0.3, -1.0), (0.5, 0.2), (0.06, 0.2), (0.35, 1.0)]
+    poly(bm, [(cx + x * scale, cz + z * scale) for x, z in pts], t)
+
+
+def icon_shock_mine(coll, body, dark, acc):
+    m = Matrix.Translation((0, 0, -0.9)) @ Matrix.Rotation(math.radians(52), 4, "X") @ Matrix.Scale(2.6, 4)
+    copy_prop(coll, "ShockMine", m, body, dark, acc)
+    shape(coll, "bolts", lambda bm: (bolt(bm, (-1.3, 1.1), 0.75), bolt(bm, (1.3, 1.1), 0.75), bolt(bm, (0, 1.6), 0.9)), acc)
+
+
+def icon_recon(coll, body, dark, acc):
+    """Marksman E: radar rings with a target marker."""
+    shape(coll, "rings", lambda bm: (annulus(bm, 2.4, 2.15), annulus(bm, 1.6, 1.4, 0, 360)), body)
+    shape(coll, "sweep", lambda bm: poly(bm, [(0, 0), (2.1, 0.9), (2.1, -0.2)], 0.12), dark)
+    shape(coll, "marker", lambda bm: (poly(bm, [(-0.45, 1.05), (0.45, 1.05), (0, 0.35)], 0.18),
+                                        disc(bm, (0, 0), 0.3, 0.18)), acc)
+
+
+def icon_overcharge(coll, body, dark, acc):
+    """Marksman F: a rail slug piercing three plates, with an energy bolt."""
+    def plates(bm):
+        for x in (-0.6, 0.4, 1.4):
+            bar(bm, (x, -0.3), 0.22, 2.6)
+    shape(coll, "plates", plates, dark)
+    shape(coll, "slug", lambda bm: (bar(bm, (-0.4, -0.3), 4.0, 0.34, t=0.2), arrow_head(bm, (2.45, -0.3), (1, 0), 0.6, t=0.2)), body)
+    shape(coll, "bolt", lambda bm: bolt(bm, (-1.6, 1.25), 1.0, t=0.2), acc)
+
+
+def icon_brace(coll, body, dark, acc):
+    """Juggernaut brace: corner brackets on a planted stand."""
+    def brackets(bm):
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                cx, cz = 1.6 * sx, 0.3 + 1.5 * sz              # corner
+                bar(bm, (cx, cz - 0.35 * sz), 0.22, 0.92)      # vertical arm of the L
+                bar(bm, (cx - 0.35 * sx, cz), 0.92, 0.22)      # horizontal arm
+    shape(coll, "brackets", brackets, body)
+    shape(coll, "legs", lambda bm: (bar(bm, (-1.0, -2.1), 0.25, 1.4, -30), bar(bm, (1.0, -2.1), 0.25, 1.4, 30),
+                                    bar(bm, (0, -2.75), 3.6, 0.25)), dark)
+    shape(coll, "dot", lambda bm: disc(bm, (0, 0.3), 0.42, 0.18), acc)
+
+
+def icon_ground_pound(coll, body, dark, acc):
+    """Juggernaut E: an armoured boot stamping, shockwave and cracks."""
+    boot = [(-0.9, 2.3), (0.5, 2.3), (0.5, 0.6), (1.5, 0.35), (1.6, -0.35), (-0.9, -0.35)]
+    shape(coll, "boot", lambda bm: poly(bm, boot, 0.14), body)
+    shape(coll, "sole", lambda bm: bar(bm, (0.35, -0.5), 2.6, 0.3), dark)
+    shape(coll, "wave1", lambda bm: annulus(bm, 2.7, 2.35, squash=0.28, center=(0.2, -1.0)), acc)
+    shape(coll, "wave2", lambda bm: annulus(bm, 1.75, 1.45, squash=0.28, center=(0.2, -1.0)), acc)
+    shape(coll, "cracks", lambda bm: (polyline2d(bm, [(-2.2, -1.9), (-1.6, -1.5), (-1.3, -1.8)], 0.12),
+                                      polyline2d(bm, [(2.4, -1.85), (1.9, -1.55), (1.6, -1.95)], 0.12)), acc)
+
+
+def icon_siege(coll, body, dark, acc):
+    """Juggernaut F: a shield with an infinity sign (endless ammo, less damage)."""
+    outline = [(-1.9, 2.0), (1.9, 2.0), (1.9, 0.1), (1.0, -1.5), (0, -2.3), (-1.0, -1.5), (-1.9, 0.1)]
+    shape(coll, "shield", lambda bm: poly(bm, outline, 0.12), body)
+    shape(coll, "inf", lambda bm: (annulus(bm, 0.8, 0.52, center=(-0.62, 0.15), t=0.2),
+                                   annulus(bm, 0.8, 0.52, center=(0.62, 0.15), t=0.2)), acc)
+
+
 ICONS = [
     ("Icon_Vanguard_Primary", "Vanguard", icon_weapon("PlasmaBuster", 45)),
     ("Icon_Vanguard_Heavy", "Vanguard", icon_heavy_sword),
@@ -323,7 +458,24 @@ ICONS = [
     ("Icon_Rifleman", "Commando", icon_weapon("Rifle", 25)),
     ("Icon_Knight", "Commando", icon_prop("KnightShield", 180, 0)),
     ("Icon_Medic", "Commando", icon_prop("Medkit", 180, 0)),
+    # Medic / Marksman / Juggernaut
+    ("Icon_Medic_Primary", "Medic", icon_weapon("PulseSMG", 22)),
+    ("Icon_Medic_Heavy", "Medic", icon_holo),
+    ("Icon_Medic_Q", "Medic", icon_heal_canister),
+    ("Icon_Medic_E", "Medic", icon_prop("MedStation", -30, 0)),
+    ("Icon_Medic_F", "Medic", icon_revive),
+    ("Icon_Marksman_Primary", "Marksman", icon_weapon("RailRifle", 18)),
+    ("Icon_Marksman_Heavy", "Marksman", icon_scope),
+    ("Icon_Marksman_Q", "Marksman", icon_shock_mine),
+    ("Icon_Marksman_E", "Marksman", icon_recon),
+    ("Icon_Marksman_F", "Marksman", icon_overcharge),
+    ("Icon_Juggernaut_Primary", "Juggernaut", icon_weapon("RotaryCannon", 20)),
+    ("Icon_Juggernaut_Heavy", "Juggernaut", icon_brace),
+    ("Icon_Juggernaut_Q", "Juggernaut", icon_prop("BarrierWall", -40, 0)),
+    ("Icon_Juggernaut_E", "Juggernaut", icon_ground_pound),
+    ("Icon_Juggernaut_F", "Juggernaut", icon_siege),
 ]
+PORTRAIT_HEROES = ("Vanguard", "Commando", "Ravager", "Medic", "Marksman", "Juggernaut")
 
 
 def frame_camera(cam, objs, view=(0.0, 1.0, 0.0), margin=1.28):
@@ -351,8 +503,10 @@ def render(path):
     bpy.ops.render.render(write_still=True)
 
 
-def render_portraits(cam):
-    for hero in ("Vanguard", "Commando", "Ravager"):
+def render_portraits(cam, only=()):
+    for hero in PORTRAIT_HEROES:
+        if only and "Portrait_" + hero not in only:
+            continue
         coll = new_collection("UI_Portrait_" + hero)
         arm = rig.build_rig("UIP_" + hero, rig.HERO_PALETTE, location=(0, 0, 0), collection=coll)
         from render_previews import mount_armor  # noqa: E402  (shares the armour mounting)
@@ -386,7 +540,7 @@ def main():
         coll.hide_render = True
         print("UI", name)
     if not only or any(o.startswith("Portrait") for o in only):
-        render_portraits(cam)
+        render_portraits(cam, only)
     print("UI_OK")
 
 

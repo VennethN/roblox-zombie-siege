@@ -16,6 +16,7 @@ RAW = os.path.join(REPO, "blender", "build", "previews")
 OUT = os.path.join(REPO, "assets", "previews")
 
 SCIFI_MOVES = ("Dodge_Roll", "Hit_Flinch", "Vanguard_Heavy", "Ravager_Heavy")
+CLASS_MOVES = ("Deploy_Crouch", "Tech_Pulse", "Marksman_Fire")
 GROUPS = [
     ("sheet_vanguard.png", "Vanguard (buster sword)", lambda n: n.startswith("Vanguard_") and n not in SCIFI_MOVES),
     ("sheet_gunslinger.png", "Gunslinger (dual pistols)", lambda n: n.startswith("Gunslinger_")),
@@ -25,6 +26,9 @@ GROUPS = [
     ("sheet_zombies.png", "Zombies and boss", lambda n: n.startswith("Zombie_") or n.startswith("Boss_")),
     ("sheet_shared_defenders.png", "Shared and defenders",
      lambda n: n in ("Downed", "Revive", "Victory") or n.startswith("Defender_")),
+    ("sheet_class_moves.png", "Medic / Marksman moves and the shared Deploy_Crouch (shown with the Juggernaut)",
+     lambda n: n in CLASS_MOVES),
+    ("sheet_juggernaut.png", "Juggernaut (rotary cannon, heavy armour)", lambda n: n.startswith("Juggernaut_")),
 ]
 HEADER = 46
 TITLE = 60
@@ -104,6 +108,19 @@ def main():
     if layout.get("heroes"):
         stack([props_row(e) for e in layout["heroes"]], "Heroes in sci-fi armour (front and back)",
               os.path.join(OUT, "heroes_scifi.png"))
+    if layout.get("new_props"):
+        stack([props_row(e) for e in layout["new_props"]],
+              "Medic / Marksman / Juggernaut props (PulseSMG, RailRifle, RotaryCannon, deployables)",
+              os.path.join(OUT, "props_new_classes.png"))
+    if layout.get("new_classes"):
+        rows = []
+        for e in layout["new_classes"]:
+            row = props_row(e)
+            d = ImageDraw.Draw(row)
+            d.text((10, 6), e["title"], fill=(255, 255, 255), font=font(20))
+            rows.append(row)
+        stack(rows, "Medic (PulseSMG), Marksman (RailRifle), Juggernaut (RotaryCannon) in armour",
+              os.path.join(OUT, "sheet_new_classes.png"))
     by_name = {e["name"]: e for e in layout["animations"]}
     for fname, title, pred in GROUPS:
         rows = [anim_row(by_name[n]) for n in sorted(by_name) if pred(n)]

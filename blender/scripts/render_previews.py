@@ -41,8 +41,16 @@ LOADOUT = {
     "vanguard_sci": (rig.HERO_PALETTE, [("PlasmaBuster", "RightHand")]),
     "commando": (rig.HERO_PALETTE, [("AssaultRifle", "RightHand")]),
     "ravager_sci": (rig.HERO_PALETTE, [("ArcAxe", "RightHand"), ("ArcAxe", "LeftHand")]),
+    # Medic / Marksman / Juggernaut
+    "medic_sci": (rig.HERO_PALETTE, [("PulseSMG", "RightHand")]),
+    "marksman": (rig.HERO_PALETTE, [("RailRifle", "RightHand")]),
+    "juggernaut": (rig.HERO_PALETTE, [("RotaryCannon", "RightHand")]),
 }
-ARMOR = {"vanguard_sci": "Armor_Vanguard", "commando": "Armor_Commando", "ravager_sci": "Armor_Ravager"}
+ARMOR = {"vanguard_sci": "Armor_Vanguard", "commando": "Armor_Commando", "ravager_sci": "Armor_Ravager",
+         "medic_sci": "Armor_Medic", "marksman": "Armor_Marksman", "juggernaut": "Armor_Juggernaut"}
+
+# Where the left hand belongs on each weapon (modelling frame), for the hand check of the new classes.
+SUPPORT = {"PulseSMG": (0.0, 1.15, 0.08), "RailRifle": (0.0, 1.15, 0.08), "RotaryCannon": (-0.56, 0.55, 0.48)}
 
 # Anim camera: from the character's front-right, mostly side-on so weapons that
 # point forward are seen in profile.
@@ -395,16 +403,154 @@ def render_heroes(cam, layout):
     coll.hide_render = True
 
 
+def place_row(names, coll, prefix, x0, gap, rot=Matrix.Identity(4), spacing_y=0.0):
+    """Lay props out left to right (towards -X, as the camera looking along -Y sees them) on the floor."""
+    labels = []
+    x = x0
+    for name, width in names:
+        objs, lowest = place_copies(name, coll, rot, prefix)
+        bpy.context.view_layer.update()
+        xs = [(o.matrix_world @ Vector(c)).x for o in objs for c in o.bound_box]
+        cx = (min(xs) + max(xs)) / 2
+        for obj in objs:
+            obj.matrix_world = Matrix.Translation((x - width / 2 - cx, spacing_y, 0.02 - lowest)) @ rot
+        labels.append((name, (x - width / 2, 0, 0)))
+        x -= width + gap
+    return labels, x
+
+
+def render_new_props(cam, layout):
+    """PulseSMG, RailRifle, RotaryCannon (both sides) and the deployables, with a figure for scale."""
+    aspect = RES[0] / RES[1]
+    right_side = Matrix.Rotation(math.radians(90), 4, "Z")    # forward to screen right, right side to the camera
+    left_side = Matrix.Rotation(math.radians(-90), 4, "Z")    # forward to screen left, left side to the camera
+    weapons = [("PulseSMG", 2.6), ("RailRifle", 4.7), ("RotaryCannon", 4.1)]
+    rows = [
+        ("right side", right_side, weapons, (0.0, -1.0, -0.22), 2.2, 5.2),
+        ("left side", left_side, weapons, (0.0, -1.0, -0.22), 2.2, 5.2),
+        ("", Matrix.Rotation(math.radians(-30), 4, "Z"), [("MedCanister", 1.0), ("ShockMine", 1.8), ("MedStation", 2.3)],
+         (0.0, -1.0, -0.35), 2.6, 5.2),
+        ("", Matrix.Rotation(math.radians(-20), 4, "Z"), [("BarrierWall", 11.8)], (0.0, -1.0, -0.3), 3.7, 7.2),
+    ]
+    for i, (label, rot, names, view, target_z, height) in enumerate(rows):
+        coll = bpy.data.collections.new("Preview_new_props_%d" % i)
+        bpy.context.scene.collection.children.link(coll)
+        rig.build_rig("P_newprops_ref_%d" % i, rig.HERO_PALETTE, location=(0, 0, 0), collection=coll)
+        labels = [("R15 (5.2 studs)", (0, 0, 0))]
+        x0 = -2.0
+        if i < 2:
+            cube_mat = rig.get_material("RefCube", (0.9, 0.9, 0.9))
+            rig.make_box("RefCube_%d" % i, (-2.3, 0, 0.5), (1, 1, 1), cube_mat, coll)
+            labels.append(("1 stud", (-2.3, 0, 0)))
+            x0 = -3.3
+        more, x = place_row(names, coll, "PN%d_" % i, x0, 0.8, rot)
+        labels += [(("%s (%s)" % (n, label)) if label else n, p) for n, p in more]
+        bpy.context.view_layer.update()
+        left, right = x + 0.8, 1.6
+        scale = max((right - left) + 1.0, (height + 1.4) * aspect)
+        aim_camera(cam, ((left + right) / 2, 0, target_z), view, scale)
+        path = os.path.join(RAW_DIR, "new_props_%d.png" % i)
+        render_to(path)
+        layout["new_props"].append({"file": path, "labels": [(n, screen_x(cam, pt)[0]) for n, pt in labels]})
+        coll.hide_render = True
+
+
+def hand_marker(arm, hand, collection):
+    """An empty at the hand's grip point, parented to the hand bone (to measure where the hand is)."""
+    bone = arm.data.bones[hand]
+    grip = arm.matrix_world @ bone.head_local + C.r2b_vec(C.HAND_GRIP_OFFSET)
+    empty = bpy.data.objects.new("%s_%s_grip" % (arm.name, hand), None)
+    collection.objects.link(empty)
+    rig.bone_parent(empty, arm, hand, Matrix.Translation(grip))
+    return empty
+
+
+NEW_CLASS_ROWS = [
+    # (label, view direction, spacing, pose set, extra width, shift of the frame along the row)
+    ("Hold, ADS and Brace from the front left", (0.55, -1.0, -0.2), 4.6, "hold", 1.0, 0.0),
+    ("The same from the front right", (-0.75, -1.0, -0.2), 4.6, "hold", 1.0, 0.0),
+    ("The same from the right side", (-1.0, -0.3, -0.15), 6.0, "hold", 4.5, 1.6),
+    ("The same from behind", (0.5, 1.0, -0.25), 4.6, "hold", 1.0, 0.0),
+    ("Deploy_Crouch impact, Tech_Pulse press and push, Juggernaut_Sprint", (0.6, -1.0, -0.25), 5.0, "moves", 1.0, 0.0),
+    ("Medic and Marksman in Commando_Reload (magazine, charge) and Commando_Sprint", (0.6, -1.0, -0.25), 4.6, "reload", 1.0, 0.0),
+]
+NEW_CLASS_POSES = {
+    "hold": [("medic_sci", "Commando_Hold", 0.0, "Medic Hold"), ("medic_sci", "Commando_ADS", 0.0, "Medic ADS"),
+             ("marksman", "Commando_Hold", 0.0, "Marksman Hold"), ("marksman", "Commando_ADS", 0.0, "Marksman ADS"),
+             ("juggernaut", "Juggernaut_Hold", 0.0, "Juggernaut Hold"),
+             ("juggernaut", "Juggernaut_Brace", 0.0, "Juggernaut Brace")],
+    "moves": [("medic_sci", "Deploy_Crouch", 0.4, "Medic Deploy"), ("marksman", "Deploy_Crouch", 0.4, "Marksman Deploy"),
+              ("juggernaut", "Deploy_Crouch", 0.4, "Juggernaut Deploy"), ("medic_sci", "Tech_Pulse", 0.21, "Tech_Pulse press"),
+              ("marksman", "Tech_Pulse", 0.35, "Tech_Pulse push"), ("juggernaut", "Juggernaut_Sprint", 0.0, "Jugg. Sprint")],
+    "reload": [("medic_sci", "Commando_Reload", 0.3, "Medic mag"), ("medic_sci", "Commando_Reload", 1.75, "Medic charge"),
+               ("medic_sci", "Commando_Sprint", 0.0, "Medic Sprint"), ("marksman", "Commando_Reload", 0.3, "Marksman mag"),
+               ("marksman", "Commando_Reload", 1.75, "Marksman charge"), ("marksman", "Commando_Sprint", 0.0, "Marksman Sprint")],
+}
+
+
+def render_new_classes(cam, layout):
+    """Medic, Marksman and Juggernaut in armour with their weapons, in their main poses, from several sides.
+
+    Prints HAND_CHECK lines: the distance from the left hand's grip point to the weapon's support point
+    (foregrip, handguard or side handle).
+    """
+    scene = bpy.context.scene
+    old_res = (scene.render.resolution_x, scene.render.resolution_y)
+    scene.render.resolution_x, scene.render.resolution_y = 1500, 520
+    coll = bpy.data.collections.new("Preview_new_classes")
+    scene.collection.children.link(coll)
+    figures = {}
+    for set_name, poses in NEW_CLASS_POSES.items():
+        for i, (kind, action_name, t, label) in enumerate(poses):
+            palette, loadout = LOADOUT[kind]
+            arm = rig.build_rig("P_nc_%s_%d" % (set_name, i), palette, location=(0, 0, -50), collection=coll)
+            weapon = [o for prop, hand in loadout for o in mount(prop, arm, hand, coll)]
+            mount_armor(ARMOR[kind], arm, coll)
+            left = hand_marker(arm, "LeftHand", coll)
+            pose_at(arm, bpy.data.actions[action_name], t)
+            figures[(set_name, i)] = (arm, weapon, left, loadout[0][0], label, action_name, t)
+    bpy.context.view_layer.update()
+    for (set_name, i), (arm, weapon, left, prop, label, action_name, t) in sorted(figures.items()):
+        if action_name in ("Deploy_Crouch", "Tech_Pulse", "Commando_Reload"):
+            continue                                  # the left hand is meant to be elsewhere
+        body = weapon[0]
+        support = body.matrix_world @ Vector(SUPPORT[prop])
+        dist = (left.matrix_world.translation - support).length
+        print("HAND_CHECK %-18s %-18s t=%.2f left hand to %s support: %.3f studs" % (
+            label, action_name, t, prop, dist))
+    for r, (title, view, spacing, set_name, extra, shift) in enumerate(NEW_CLASS_ROWS):
+        d = Vector(view).normalized()
+        row_axis = Vector((d.y, -d.x, 0)).normalized()
+        poses = NEW_CLASS_POSES[set_name]
+        for (s, i), (arm, *_rest) in figures.items():
+            arm.location = row_axis * ((i - (len(poses) - 1) / 2) * spacing) if s == set_name else (0, 0, -50)
+        bpy.context.view_layer.update()
+        aim_camera(cam, tuple(row_axis * shift + Vector((0, 0, 2.6))), view, spacing * len(poses) + extra)
+        path = os.path.join(RAW_DIR, "new_classes_%d.png" % r)
+        render_to(path)
+        labels = [(p[3], screen_x(cam, row_axis * ((i - (len(poses) - 1) / 2) * spacing))[0])
+                  for i, p in enumerate(poses)]
+        layout["new_classes"].append({"file": path, "labels": labels, "title": title})
+        print("RENDERED new_classes", r)
+    coll.hide_render = True
+    scene.render.resolution_x, scene.render.resolution_y = old_res
+
+
 def main():
     os.makedirs(RAW_DIR, exist_ok=True)
     only = C.script_args()
     cam = setup_render()
-    layout = {"resolution": RES, "animations": [], "props": [], "scifi_props": [], "heroes": []}
+    layout = {"resolution": RES, "animations": [], "props": [], "scifi_props": [], "heroes": [],
+              "new_props": [], "new_classes": []}
     if not only or "props" in only:
         render_props(cam, layout)
     if not only or "scifi" in only:
         render_scifi_props(cam, layout)
         render_heroes(cam, layout)
+    if not only or "classes" in only or "newprops" in only:
+        render_new_props(cam, layout)
+    if not only or "classes" in only or "newclasses" in only:
+        render_new_classes(cam, layout)
     kinds = [a.split(":", 1)[1] for a in only if a.startswith("anims:")]
     if not only or "anims" in only or kinds:
         render_animations(cam, layout, kinds)

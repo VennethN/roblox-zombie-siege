@@ -85,7 +85,7 @@ for _, inst in workspace:GetDescendants() do
 	end
 end
 report.statuesWithArmor = armored
-check(armored == 3, "expected 3 armoured hero statues, found " .. armored)
+check(armored == #Heroes.Order, "expected " .. #Heroes.Order .. " armoured hero statues (one per class), found " .. armored)
 
 local partCount = 0
 for _, inst in workspace:GetDescendants() do
