@@ -22,7 +22,7 @@ that makes every light matter. Names, maps, characters, enemies and stories here
 | Round | One or two waves. A wave ends when its kill quota is met (more infected keep spawning up to the alive cap). 15 s between waves. |
 | Draft | Before every round except the first, each player drafts 1 of 4 field upgrades (2 drafts per round from Act III). |
 | Act clear | After the act's last round the beacon dims and the next site's beacon is marked. The squad has 120 s to reach it and power it (a radio beat plays). At 30 s left: "THE DARK IS RISING". At 0 the Stalker appears: an unkillable hunter. Powering the beacon (now at double cost) burns it away. |
-| Supply round | After rounds 5 and 10 and before the boss: a supply cache lands at one of the map's supply sites for 120 s (or until everyone votes to skip). No infected spawn. Buy ammo, meds, armour, a gas mask, throwables and weapons with scrip. The act's timers pause. |
+| Supply round | After rounds 5 and 10 and before the boss: a supply cache lands at one of the map's supply sites for 120 s (or until everyone votes to skip). No infected spawn and the Dark lifts, so the cache can be reached wherever it lands. Buy ammo, meds, armour, a gas mask, throwables and weapons with scrip. The act's timers pause. |
 | Act VI: boss | The last beacon is at the boss arena. The campaign's boss fights inside the circle with waves. Every 20 % of its health it raises a shroud (invulnerable) and three pustules grow round the arena; destroying them (or clearing the wave that comes with them) drops the shroud. |
 | Evac | When the boss dies, the radio at the landing zone can call the evac (paid in scrip). The final surge starts: 150 s of the heaviest horde of the run, then the evac arrives and waits 30 s. Everyone standing in the landing zone when it leaves is extracted. |
 | Results | Victory if anyone extracted. The run fails when every player is downed or dead at once, or a player quits the last slot. Retry re-queues the same squad with the same settings. |
@@ -146,6 +146,53 @@ Retcher and the Stalker as the Late Man. The table uses the internal ids the cod
 | Leech | V (Veteran+) | 300 | Links nearby infected, giving them 80 % damage resistance; its grab can be parried | Kill it first |
 | Stalker | neglect | unkillable | Spawns when the dark rises; damage only staggers it | Power the beacon |
 | Bosses | VI | see campaigns | Cone attack, homing projectiles, a stomp to jump over, geysers that launch you, root traps; shrouds every 20 % | Keep moving, break shrouds |
+
+## Bots
+
+Bots fill empty squad slots (up to 3) with classes nobody plays, a Medic first. They play by the same
+rules as players: same loadouts, health, revives, meds and abilities; their shots deal 85 %. The code is
+split in two: `BotBrain` decides (a snapshot of the world in, intents out; tested on built scenarios in
+`tests/check_bots.luau`) and `BotService` carries the intents out (walking with `BotNav`, shooting,
+reviving). A think takes under a millisecond for the squad and never waits.
+
+- **Spacing.** No two squad members (players or bots) stand within about 4 studs of each other. Every
+  goal is checked against the players and the goals other bots already took; walking steers round
+  teammates; bots spawn on separate spots.
+- **Travel.** Bots follow the players in formation: behind and to either side of the player they follow,
+  relative to where the player walks. The formation swings round gradually when the player turns (a
+  player who stops and looks around doesn't swing it until they keep looking one way for 2 s), and each
+  bot takes the slot nearest to it, so bots don't cross each other's paths. Bots sprint when they fall
+  behind and walk when close, and never walk out ahead. When a player stands still the slots spread
+  wider and the bots watch outwards. With every player down the bots stay by them and one revives; with
+  no player alive the first bot leads along the map's route to the armed beacon and waits for anyone who
+  falls behind.
+- **Holding the light** (waves, breaks, the boss, and the seconds between a beacon lighting and its first
+  wave). Bots take posts at 35–70 % of the circle's radius on the sides the infected come from (the
+  infected they can see and the site's spawn points), spread apart, facing out, never outside the light.
+  The layout changes when the threat moves enough to be worth it (checked every second), not with every
+  infected. Holding a post while shooting, a bot sidesteps every couple of seconds; with nothing to shoot
+  it looks round. During the boss, bots keep out of its reach; while it is shrouded they go for its
+  pustules.
+- **Shooting.** Targets are scored: the kind's threat (a Leech, a Ripper or a Brute before a Shambler;
+  the Stalker only when it is on someone, to stagger it), how close it is, and whom it is attacking
+  (anything on a downed teammate first, a Binder tethering someone, a Ripper winding up its lunge). Bots
+  never shoot through walls or past a teammate in the line of fire, react before the first shot, fire
+  full-auto weapons in bursts, and reload in lulls (or when empty; with an infected at arm's length an
+  empty primary gives way to the sidearm). A Bloater is shot from range and never hit with a blade, never
+  next to a downed teammate (its acid would finish them). Gun bots step back from infected clawing at
+  them; the Vanguard closes on what is near with the axe and takes the pistol to Bloaters, Spitters,
+  Howlers, Leeches and the boss.
+- **Hazards.** Bots step out of acid, gas, a Brute's slam radius, a boss's cone, geysers and traps, and
+  jump the boss's stomp ring.
+- **Support.** Bots revive downed teammates (players first, one bot each) when the area round them is
+  clear enough, or straight away when they are about to bleed out; otherwise they clear it first from a
+  few studs off. They use meds when hurt or bleeding and nothing is close, pick up ammo at a Gunner's
+  crate and heal at a trauma station. Abilities go where they help: frags and pipe bombs into packs,
+  flashbangs on wind-ups near the squad, med packs to the hurt, stations, crates, walls and mines at their
+  posts, flares on packs and elites, shoves into crowds, Rally when the squad is hurt.
+- **Supply and evac.** At a supply drop bots go to the cache, restock (a full reserve and two bandages,
+  since they earn no kill scrip to shop with) and hold round it (if the cache is out in the dark, at the
+  edge of the light nearest it). For the evac they spread out inside the landing zone and stay there.
 
 ## Difficulty and modifiers
 

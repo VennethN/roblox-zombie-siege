@@ -450,6 +450,9 @@ end
 local function supplyRound(map: any): string
 	ctx.Infected.stopWave()
 	ctx.Infected.setTrickle(0)
+	-- The cache can land outside the light: no infected come during a supply round, so neither does the
+	-- Dark (it returns with the next wave).
+	ctx.Beacons.setDark(false)
 	local skipped = false
 	ctx.Supply.open(map, Run.SupplyTime, function()
 		skipped = true
@@ -461,6 +464,7 @@ local function supplyRound(map: any): string
 		return skipped
 	end, Run.SupplyTime)
 	ctx.Supply.close()
+	ctx.Beacons.setDark(true)
 	if result == "Wiped" then
 		return "Wiped"
 	end

@@ -882,6 +882,32 @@ function WeaponService.botAmmo(bot: Model): (number, number)
 	return l.Mag[l.Equipped] or 0, l.Reserve[l.Equipped] or 0
 end
 
+-- What a bot carries, for its AI (BotService; a copy): the equipped slot, the weapon id in each slot, the
+-- rounds in each magazine and reserve and their full sizes, and the slot being reloaded (or nil).
+function WeaponService.botLoadout(bot: Model): any
+	local l = loadouts[bot]
+	if not l then
+		return nil
+	end
+	local magSizes, reserveSizes = {}, {}
+	for slot = 1, 3 do
+		local weapon = weaponIn(l, slot)
+		if weapon and weapon.Kind == "Gun" then
+			magSizes[slot] = magSize(l, weapon)
+			reserveSizes[slot] = reserveSize(l, weapon)
+		end
+	end
+	return {
+		Equipped = l.Equipped,
+		Slots = table.clone(l.Slots),
+		Mag = table.clone(l.Mag),
+		Reserve = table.clone(l.Reserve),
+		MagSize = magSizes,
+		ReserveSize = reserveSizes,
+		Reloading = if l.Reloading then l.Reloading.Slot else nil,
+	}
+end
+
 function WeaponService.botMelee(bot: Model, look: Vector3): boolean
 	local l = loadouts[bot]
 	if not l then
