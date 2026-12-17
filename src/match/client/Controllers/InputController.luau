@@ -186,6 +186,29 @@ local function fireGun(hero: any)
 	end
 end
 
+-- Turns the rotary cannon's barrels while they spin, winding up and down smoothly.
+local barrelAngle, barrelSpeed = 0, 0
+local function spinBarrels(dt: number)
+	local target = if ClientState.Spinning then 28 else 0
+	barrelSpeed += (target - barrelSpeed) * math.clamp(dt * 4, 0, 1)
+	if barrelSpeed < 0.05 then
+		return
+	end
+	barrelAngle = (barrelAngle + barrelSpeed * dt) % (2 * math.pi)
+	local character = LocalPlayer.Character
+	if not character then
+		return
+	end
+	for _, child in character:GetChildren() do
+		if child:IsA("Model") and child:GetAttribute("Weapon") then
+			local motor = child:FindFirstChild("BarrelSpin", true)
+			if motor and motor:IsA("Motor6D") then
+				motor.Transform = CFrame.Angles(0, 0, barrelAngle)
+			end
+		end
+	end
+end
+
 local function swingMelee(hero: any)
 	local primary = hero.Primary
 	local t = now()
@@ -451,7 +474,7 @@ function InputController.init()
 		ClientState.ADS = false
 	end)
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		ClientState.Attacking = firing and canAct()
 		if ClientState.ADS and not canAct() then
 			setAds(false)
@@ -469,6 +492,7 @@ function InputController.init()
 			spinStartedAt = nil
 		end
 		ClientState.Spinning = spinStartedAt ~= nil
+		spinBarrels(dt)
 		if firing then
 			tryPrimary()
 		end

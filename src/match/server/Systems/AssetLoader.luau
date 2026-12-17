@@ -159,7 +159,7 @@ local GLOW: { [string]: Color3 } = {
 }
 
 -- Marker parts turned into Attachments with the same name (muzzle flash, optic, turret pivot).
-local POINT_MARKERS = { "Muzzle", "Sight", "Pivot" }
+local POINT_MARKERS = { "Muzzle", "Sight", "Pivot", "Spin" }
 
 local MODEL_NAMES = {
 	"BusterSword",
@@ -795,13 +795,28 @@ function AssetLoader.mountWeapon(character: Model, modelName: string, handName: 
 	local attachment = hand:FindFirstChild(if handName == "LeftHand" then "LeftGripAttachment" else "RightGripAttachment")
 	local gripOffset = if attachment and attachment:IsA("Attachment") then attachment.Position else Vector3.new(0, -0.15, 0)
 	weapon:PivotTo(hand.CFrame * CFrame.new(gripOffset))
+	-- A rotary cannon's barrels hang on a Motor6D around the barrel axis (through the Spin marker,
+	-- along the weapon's forward, hand -Y) so the client can spin them.
+	local spin = weapon:FindFirstChild("Spin", true)
 	for _, part in weapon:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.Anchored = false
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = hand
-			weld.Part1 = part
-			weld.Parent = part
+			if spin and spin:IsA("Attachment") and string.find(baseName(part.Name), "Barrels$") then
+				local axis = hand.CFrame:VectorToWorldSpace(Vector3.new(0, -1, 0))
+				local frame = CFrame.lookAt(spin.WorldPosition, spin.WorldPosition + axis)
+				local motor = Instance.new("Motor6D")
+				motor.Name = "BarrelSpin"
+				motor.Part0 = hand
+				motor.Part1 = part
+				motor.C0 = hand.CFrame:ToObjectSpace(frame)
+				motor.C1 = part.CFrame:ToObjectSpace(frame)
+				motor.Parent = part
+			else
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = hand
+				weld.Part1 = part
+				weld.Parent = part
+			end
 		end
 	end
 	weapon:SetAttribute("Weapon", modelName)
