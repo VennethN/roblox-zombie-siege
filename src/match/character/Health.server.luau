@@ -1,0 +1,2 @@
+-- Replaces Roblox's default "Health" character script so characters don't regenerate on their own:
+-- healing in a run comes only from medical items, abilities and upgrades (HealthService).

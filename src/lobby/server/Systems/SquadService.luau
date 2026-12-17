@@ -1,15 +1,16 @@
 -- Squads: stand on a squad pad to join (up to Config.Game.MaxPlayers). The first player in is the host
--- and picks the stage and difficulty, decides whether empty slots are filled with bots, and can start
--- early. A countdown starts with the first player (shorter when the squad is full); at zero the squad is
+-- and picks the campaign, difficulty and modifiers, decides whether empty slots are filled with bots, and
+-- can start early. A countdown starts with the first player (shorter when the squad is full); at zero the squad is
 -- teleported to a fresh reserved match server with MatchLaunch teleport data.
 --
 -- Quick Deploy puts a player into the first squad that has players and room, or else an empty one (as
--- its host, with their preferred stage and difficulty); a host alone with bots on starts at once.
+-- its host, with their preferred campaign and difficulty); a host alone with bots on starts at once.
 --
 -- Replicated state, for the client UI:
 --   ReplicatedStorage.Squads.Squad<N> attributes: Name, Members ("userId,userId"), Host (userId or 0),
---     FillBots, Stage, Difficulty, CountdownEndsAt (server time, 0 = not counting), Status, MaxPlayers
---   Player attributes: "Squad" (the squad id the player is in, 0 = none), "PreferredStage" and
+--     FillBots, Campaign, Difficulty, Modifiers ("A,B"), CountdownEndsAt (server time, 0 = not counting),
+--     Status, MaxPlayers
+--   Player attributes: "Squad" (the squad id the player is in, 0 = none), "PreferredCampaign" and
 --     "PreferredDifficulty" (what they picked before joining a squad)
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -20,8 +21,8 @@ local TeleportService = game:GetService("TeleportService")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Game)
 local Difficulties = require(Shared.Config.Difficulties)
-local Heroes = require(Shared.Config.Heroes)
-local Stages = require(Shared.Config.Stages)
+local Classes = require(Shared.Config.Classes)
+local Campaigns = require(Shared.Config.Campaigns)
 local MatchLaunch = require(Shared.MatchLaunch)
 local Places = require(Shared.Config.Places)
 local Remotes = require(Shared.Remotes)
@@ -45,8 +46,9 @@ type Squad = {
 	Members: { Player },
 	Host: Player?,
 	FillBots: boolean,
-	Stage: string,
+	Campaign: string,
 	Difficulty: string,
+	Modifiers: { string },
 	CountdownEnds: number,
 	Paused: boolean,
 	Launching: boolean,
@@ -72,21 +74,21 @@ local function notifySquad(squad: Squad, text: string, color: Color3?, duration:
 	end
 end
 
-local function heroOf(player: Player): string
-	local heroName = player:GetAttribute("Hero")
-	if typeof(heroName) == "string" and Heroes[heroName] and table.find(Heroes.Order, heroName) then
-		return heroName
+local function classOf(player: Player): string
+	local classId = player:GetAttribute("Class")
+	if Classes.get(classId) then
+		return classId
 	end
-	return Heroes.Order[1]
+	return Classes.Order[1]
 end
 
 local function isDifficulty(value: any): boolean
 	return typeof(value) == "string" and table.find(Difficulties.Order, value) ~= nil
 end
 
-local function preferredStage(player: Player): string
-	local value = player:GetAttribute("PreferredStage")
-	return if Stages.isChoice(value) then value else Stages.Default
+local function preferredCampaign(player: Player): string
+	local value = player:GetAttribute("PreferredCampaign")
+	return if Campaigns.isChoice(value) then value else Campaigns.Default
 end
 
 local function preferredDifficulty(player: Player): string
@@ -116,8 +118,9 @@ local function refresh(squad: Squad)
 	folder:SetAttribute("Members", table.concat(ids, ","))
 	folder:SetAttribute("Host", if squad.Host then squad.Host.UserId else 0)
 	folder:SetAttribute("FillBots", squad.FillBots)
-	folder:SetAttribute("Stage", squad.Stage)
+	folder:SetAttribute("Campaign", squad.Campaign)
 	folder:SetAttribute("Difficulty", squad.Difficulty)
+	folder:SetAttribute("Modifiers", table.concat(squad.Modifiers, ","))
 	folder:SetAttribute("CountdownEndsAt", squad.CountdownEnds)
 	folder:SetAttribute("Status", status(squad))
 
@@ -138,8 +141,8 @@ local function refresh(squad: Squad)
 	if pad.Info then
 		local difficulty = Difficulties.get(squad.Difficulty)
 		pad.Info.Text = if count == 0
-			then "Host picks stage and difficulty"
-			else string.format("%s · %s", string.upper(Stages.displayName(squad.Stage)), string.upper(difficulty.DisplayName))
+			then "Host picks the campaign and difficulty"
+			else string.format("%s · %s", string.upper(Campaigns.displayName(squad.Campaign)), string.upper(difficulty.DisplayName))
 		pad.Info.TextColor3 = if count == 0 then Color3.fromRGB(170, 180, 190) else difficulty.Color
 	end
 end
@@ -151,8 +154,9 @@ local function resetSquad(squad: Squad)
 	squad.LaunchToken += 1
 	squad.Host = nil
 	squad.FillBots = true
-	squad.Stage = Stages.Default
+	squad.Campaign = Campaigns.Default
 	squad.Difficulty = Difficulties.Default
+	squad.Modifiers = {}
 end
 
 local function moveOffPad(player: Player, squad: Squad)
@@ -198,8 +202,9 @@ local function join(player: Player, squad: Squad)
 	if not squad.Host then
 		squad.Host = player
 		squad.FillBots = true
-		squad.Stage = preferredStage(player)
+		squad.Campaign = preferredCampaign(player)
 		squad.Difficulty = preferredDifficulty(player)
+		squad.Modifiers = {}
 	end
 	if not squad.Paused then
 		if squad.CountdownEnds == 0 then
@@ -209,7 +214,7 @@ local function join(player: Player, squad: Squad)
 			squad.CountdownEnds = math.min(squad.CountdownEnds, now() + FULL_COUNTDOWN)
 		end
 	end
-	local hostText = if squad.Host == player then " You're the host: pick the stage, difficulty and bots, or start now." else ""
+	local hostText = if squad.Host == player then " You're the host: pick the campaign, difficulty, modifiers and bots, or start now." else ""
 	notify(player, "Joined " .. squad.Pad.Name .. "." .. hostText, GLOW_COUNTING, 3)
 	refresh(squad)
 end
@@ -233,12 +238,12 @@ local function launch(squad: Squad)
 
 	local members: { Player } = {}
 	local userIds: { number } = {}
-	local heroes: { [string]: string } = {}
+	local classes: { [string]: string } = {}
 	for _, member in squad.Members do
 		if member.Parent == Players then
 			table.insert(members, member)
 			table.insert(userIds, member.UserId)
-			heroes[tostring(member.UserId)] = heroOf(member)
+			classes[tostring(member.UserId)] = classOf(member)
 		end
 	end
 	if #members == 0 then
@@ -249,16 +254,17 @@ local function launch(squad: Squad)
 	squad.LaunchToken += 1
 	local token = squad.LaunchToken
 	refresh(squad)
-	notifySquad(squad, "Deploying to the base…", GLOW_COUNTING, 4)
+	notifySquad(squad, "Heading out into the dark…", GLOW_COUNTING, 4)
 
 	local launchData = MatchLaunch.encode({
 		SquadId = HttpService:GenerateGUID(false),
 		HostUserId = host.UserId,
 		Members = userIds,
-		Heroes = heroes,
+		Classes = classes,
 		FillBots = squad.FillBots,
-		Stage = squad.Stage,
+		Campaign = squad.Campaign,
 		Difficulty = squad.Difficulty,
+		Modifiers = squad.Modifiers,
 	})
 
 	task.spawn(function()
@@ -405,18 +411,18 @@ local function quickDeploy(player: Player)
 	end
 end
 
--- Stage and difficulty: the host sets the squad's; a player outside a squad sets their preference,
+-- Campaign and difficulty: the host sets the squad's; a player outside a squad sets their preference,
 -- which a squad they start takes on.
 local function setChoice(player: Player, squad: Squad?, key: string, value: any)
-	if key == "Stage" and not Stages.isChoice(value) then
+	if key == "Campaign" and not Campaigns.isChoice(value) then
 		return
 	elseif key == "Difficulty" and not isDifficulty(value) then
 		return
 	end
 	player:SetAttribute("Preferred" .. key, value)
 	if squad and squad.Host == player and not squad.Launching then
-		if key == "Stage" then
-			squad.Stage = value
+		if key == "Campaign" then
+			squad.Campaign = value
 		else
 			squad.Difficulty = value
 		end
@@ -437,8 +443,8 @@ local function onAction(player: Player, action: any, value: any)
 	if action == "QuickDeploy" then
 		quickDeploy(player)
 		return
-	elseif action == "SetStage" then
-		setChoice(player, squad, "Stage", value)
+	elseif action == "SetCampaign" then
+		setChoice(player, squad, "Campaign", value)
 		return
 	elseif action == "SetDifficulty" then
 		setChoice(player, squad, "Difficulty", value)
@@ -460,6 +466,16 @@ local function onAction(player: Player, action: any, value: any)
 		squad.FillBots = if typeof(value) == "boolean" then value else not squad.FillBots
 		notifySquad(squad, if squad.FillBots then "Empty slots will be filled with bots." else "Empty slots stay empty.", GLOW_IDLE, 2.5)
 		refresh(squad)
+	elseif action == "ToggleModifier" then
+		if typeof(value) == "string" and Difficulties.Modifiers[value] and table.find(Difficulties.Modifiers.Order, value) then
+			local index = table.find(squad.Modifiers, value)
+			if index then
+				table.remove(squad.Modifiers, index)
+			else
+				table.insert(squad.Modifiers, value)
+			end
+			refresh(squad)
+		end
 	elseif action == "Start" then
 		squad.Paused = false
 		launch(squad)
@@ -482,8 +498,9 @@ function SquadService.init(map: any)
 			Members = {},
 			Host = nil,
 			FillBots = true,
-			Stage = Stages.Default,
+			Campaign = Campaigns.Default,
 			Difficulty = Difficulties.Default,
+			Modifiers = {},
 			CountdownEnds = 0,
 			Paused = false,
 			Launching = false,
@@ -496,7 +513,7 @@ function SquadService.init(map: any)
 
 	local function onPlayerAdded(player: Player)
 		player:SetAttribute("Squad", 0)
-		player:SetAttribute("PreferredStage", Stages.Default)
+		player:SetAttribute("PreferredCampaign", Campaigns.Default)
 		player:SetAttribute("PreferredDifficulty", Difficulties.Default)
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)

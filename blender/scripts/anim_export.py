@@ -259,14 +259,39 @@ local AnimationData: { [string]: Animation } = {
 """
 
 
+_NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
+
+
+def same_text(a, b, tol=1e-5):
+    """True when two generated texts differ only in numbers, each by at most tol."""
+    if a == b:
+        return True
+    if _NUMBER.sub("#", a) != _NUMBER.sub("#", b):
+        return False
+    na, nb = _NUMBER.findall(a), _NUMBER.findall(b)
+    return len(na) == len(nb) and all(abs(float(x) - float(y)) <= tol for x, y in zip(na, nb))
+
+
 def write_all(arm):
+    """Write every tagged action. A .rbxmx that matches the committed file within 1e-5 is left as it is, so
+    its binary build and upload hash don't change."""
     C.ensure_dirs()
     entries = []
     results = []
     for action in tagged_actions():
         data = export_action(arm, action)
-        with open(os.path.join(C.ANIMS_DIR, action.name + ".rbxmx"), "w", encoding="utf-8") as fh:
-            fh.write(to_rbxmx(data))
+        path = os.path.join(C.ANIMS_DIR, action.name + ".rbxmx")
+        text = to_rbxmx(data)
+        old = None
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                old = fh.read()
+        if old is not None and same_text(text, old):
+            data["file_status"] = "unchanged"
+        else:
+            data["file_status"] = "written" if old is None else "updated"
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
         entries.append(to_luau_entry(data))
         results.append(data)
     with open(os.path.join(C.GENERATED_DIR, "AnimationData.luau"), "w", encoding="utf-8") as fh:

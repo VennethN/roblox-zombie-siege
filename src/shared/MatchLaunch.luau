@@ -1,30 +1,42 @@
--- The hand-off from the lobby to the match place: the squad, their heroes, whether empty slots are
--- filled with bots, and the stage and difficulty the host picked. The lobby server sends it as teleport data; the match server reads it from the
--- first arriving player's join data. It passes through the client, so the match treats it as a
--- request and checks every field.
+-- The hand-off from the lobby to the match place: the squad, their classes, whether empty slots are
+-- filled with bots, and the campaign, difficulty and modifiers the host picked. The lobby server sends it
+-- as teleport data; the match server reads it from the first arriving player's join data. It passes
+-- through the client, so the match treats it as a request and checks every field.
 local Config = require(script.Parent.Config.Game)
 local Difficulties = require(script.Parent.Config.Difficulties)
-local Heroes = require(script.Parent.Config.Heroes)
-local Stages = require(script.Parent.Config.Stages)
+local Classes = require(script.Parent.Config.Classes)
 
 local MatchLaunch = {}
 
-MatchLaunch.KIND = "ZombieSiegeMatch"
-MatchLaunch.VERSION = 1
+MatchLaunch.KIND = "ZombieSiegeRun"
+MatchLaunch.VERSION = 2
 
 export type Launch = {
 	SquadId: string,
 	HostUserId: number,
 	Members: { number },
-	Heroes: { [string]: string },
+	Classes: { [string]: string },
 	FillBots: boolean,
-	-- A stage id from Config.Stages.Order or "Random"; nil means Random.
-	Stage: string?,
-	-- A difficulty from Config.Difficulties.Order; nil means the default.
+	Campaign: string?, -- a campaign id from Config.Campaigns or "Random"; nil means Random
 	Difficulty: string?,
+	Modifiers: { string },
 }
 
--- Lobby side: the table to pass to TeleportOptions:SetTeleportData.
+local function campaigns(): any
+	local ok, module = pcall(function()
+		return require(script.Parent.Config:FindFirstChild("Campaigns") :: any)
+	end)
+	return if ok then module else nil
+end
+
+local function isCampaign(value: any): boolean
+	local list = campaigns()
+	if list and list.isChoice then
+		return list.isChoice(value)
+	end
+	return typeof(value) == "string" and (value == "Random" or value == "LowTide" or value == "ColdIron" or value == "GreenSilence")
+end
+
 function MatchLaunch.encode(launch: Launch): { [string]: any }
 	return {
 		Kind = MatchLaunch.KIND,
@@ -32,14 +44,14 @@ function MatchLaunch.encode(launch: Launch): { [string]: any }
 		SquadId = launch.SquadId,
 		HostUserId = launch.HostUserId,
 		Members = launch.Members,
-		Heroes = launch.Heroes,
+		Classes = launch.Classes,
 		FillBots = launch.FillBots,
-		Stage = launch.Stage,
+		Campaign = launch.Campaign,
 		Difficulty = launch.Difficulty,
+		Modifiers = launch.Modifiers,
 	}
 end
 
--- Match side: returns a checked Launch, or nil if `data` isn't one.
 function MatchLaunch.decode(data: any): Launch?
 	if typeof(data) ~= "table" or data.Kind ~= MatchLaunch.KIND or data.Version ~= MatchLaunch.VERSION then
 		return nil
@@ -55,12 +67,12 @@ function MatchLaunch.decode(data: any): Launch?
 	if #members == 0 then
 		return nil
 	end
-	local heroes: { [string]: string } = {}
-	if typeof(data.Heroes) == "table" then
+	local classes: { [string]: string } = {}
+	if typeof(data.Classes) == "table" then
 		for _, userId in members do
-			local heroName = data.Heroes[tostring(userId)]
-			if typeof(heroName) == "string" and Heroes[heroName] and table.find(Heroes.Order, heroName) then
-				heroes[tostring(userId)] = heroName
+			local classId = data.Classes[tostring(userId)]
+			if Classes.get(classId) then
+				classes[tostring(userId)] = classId
 			end
 		end
 	end
@@ -69,10 +81,11 @@ function MatchLaunch.decode(data: any): Launch?
 		SquadId = if typeof(data.SquadId) == "string" then string.sub(data.SquadId, 1, 64) else "",
 		HostUserId = host,
 		Members = members,
-		Heroes = heroes,
+		Classes = classes,
 		FillBots = data.FillBots == true,
-		Stage = if Stages.isChoice(data.Stage) then data.Stage else nil,
+		Campaign = if isCampaign(data.Campaign) then data.Campaign else nil,
 		Difficulty = if typeof(data.Difficulty) == "string" and table.find(Difficulties.Order, data.Difficulty) then data.Difficulty else nil,
+		Modifiers = Difficulties.cleanModifiers(data.Modifiers),
 	}
 end
 

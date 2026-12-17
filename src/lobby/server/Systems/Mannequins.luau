@@ -1,5 +1,5 @@
--- Hero statues on the pedestals: R15 figures in each hero's colours holding the real weapons, posed with
--- the first frame of the hero's hold animation. Reuses the match place's AssetLoader and NpcFactory,
+-- Class statues on the pedestals: R15 figures in each class's kit holding its primary weapon, posed with
+-- the first frame of the weapon's hold animation. Reuses the match place's AssetLoader and NpcFactory,
 -- which lobby.project.json maps into ServerScriptService.MatchModules.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -7,7 +7,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Shared = ReplicatedStorage.Shared
 local AnimLibrary = require(Shared.AnimLibrary)
-local Heroes = require(Shared.Config.Heroes)
+local Classes = require(Shared.Config.Classes)
+local Weapons = require(Shared.Config.Weapons)
 
 local MatchModules = ServerScriptService:WaitForChild("MatchModules")
 local AssetLoader = require(MatchModules:WaitForChild("AssetLoader") :: ModuleScript)
@@ -15,8 +16,8 @@ local NpcFactory = require(MatchModules:WaitForChild("NpcFactory") :: ModuleScri
 
 local Mannequins = {}
 
-local SKIN = Color3.fromRGB(245, 205, 70)
-local PANTS = Color3.fromRGB(45, 48, 58)
+local SKIN = Color3.fromRGB(196, 160, 128)
+local PANTS = Color3.fromRGB(46, 46, 42)
 
 -- Bakes the hold pose into the joints (C0 replicates; Transform doesn't), so every client sees it.
 local function pose(model: Model, animationName: string)
@@ -63,25 +64,28 @@ end
 function Mannequins.build(map: any)
 	AssetLoader.init()
 	AssetLoader.waitForUploads(15)
-	for index, heroName in Heroes.Order do
-		local hero = Heroes[heroName]
+	for index, classId in Classes.Order do
+		local class = Classes.get(classId)
 		local pedestal = map.Pedestals[index]
-		if not pedestal then
+		if not class or not pedestal then
 			break
 		end
-		local model = NpcFactory.create(heroName, { Skin = SKIN, Shirt = hero.Color, Pants = PANTS }, { CollisionGroup = "Default" })
+		local weapon = Weapons.get(class.Primary)
+		local model = NpcFactory.create(classId, { Skin = SKIN, Shirt = class.Color, Pants = PANTS }, { CollisionGroup = "Default" })
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 		root.Anchored = true
 		model:PivotTo(pedestal + Vector3.new(0, NpcFactory.standingHeight(model), 0))
 		model.Parent = map.Folder
-		pose(model, hero.HoldAnim)
-		-- Let the joints move the hands into the pose before welding the weapons to them.
-		RunService.Heartbeat:Wait()
-		for _, weapon in hero.Weapons do
-			AssetLoader.mountWeapon(model, weapon.Model, weapon.Hand)
+		if weapon then
+			pose(model, weapon.Anims.Hold)
 		end
-		AssetLoader.mountArmor(model, heroName)
-		label(model, string.upper(hero.DisplayName), hero.Role, hero.Color)
+		-- Let the joints move the hands into the pose before welding the weapon to them.
+		RunService.Heartbeat:Wait()
+		if weapon then
+			AssetLoader.mountWeapon(model, weapon.Model, "RightHand")
+		end
+		AssetLoader.mountKit(model, class.Kit)
+		label(model, string.upper(class.Name), class.Role, class.Color)
 	end
 end
 

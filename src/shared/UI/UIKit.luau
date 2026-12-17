@@ -1,29 +1,31 @@
--- Helpers that build the game's UI in code with one consistent sci-fi style: dark glassy panels with a
--- thin teal outline and corner brackets, Michroma headings, teal accents and orange highlights.
+-- Helpers that build the game's UI in code with one grounded style: dark charcoal panels with a thin
+-- bone-white outline and small amber corner marks, condensed headings, a typewriter face for found notes.
 local Players = game:GetService("Players")
 
 local UIKit = {}
 
 UIKit.Colors = {
-	Panel = Color3.fromRGB(8, 13, 19),
-	PanelLight = Color3.fromRGB(20, 30, 40),
-	Text = Color3.fromRGB(228, 240, 248),
-	Muted = Color3.fromRGB(128, 150, 165),
-	Accent = Color3.fromRGB(60, 220, 230),
-	Orange = Color3.fromRGB(255, 150, 50),
-	Good = Color3.fromRGB(96, 224, 112),
-	Shield = Color3.fromRGB(80, 165, 255),
-	Stamina = Color3.fromRGB(255, 196, 64),
-	Bad = Color3.fromRGB(255, 82, 70),
-	Gold = Color3.fromRGB(255, 205, 70),
+	Panel = Color3.fromRGB(14, 15, 14),
+	PanelLight = Color3.fromRGB(30, 31, 29),
+	Text = Color3.fromRGB(232, 226, 210),
+	Muted = Color3.fromRGB(150, 146, 132),
+	Accent = Color3.fromRGB(232, 178, 82),
+	Orange = Color3.fromRGB(226, 128, 60),
+	Good = Color3.fromRGB(132, 196, 120),
+	Shield = Color3.fromRGB(150, 180, 200),
+	Stamina = Color3.fromRGB(214, 196, 120),
+	Bad = Color3.fromRGB(214, 84, 64),
+	Gold = Color3.fromRGB(238, 196, 96),
+	Bone = Color3.fromRGB(214, 206, 186),
 }
 
 UIKit.Fonts = {
-	Title = Enum.Font.Michroma,
-	Heading = Enum.Font.GothamBlack,
-	Body = Enum.Font.GothamBold,
-	Light = Enum.Font.GothamMedium,
+	Title = Enum.Font.Oswald,
+	Heading = Enum.Font.Oswald,
+	Body = Enum.Font.GothamMedium,
+	Light = Enum.Font.Gotham,
 	Mono = Enum.Font.RobotoMono,
+	Note = Enum.Font.SpecialElite,
 }
 
 function UIKit.screen(name: string, displayOrder: number?): ScreenGui
@@ -102,19 +104,20 @@ function UIKit.brackets(inst: GuiObject, color: Color3?, length: number?, thickn
 	end
 end
 
--- The standard sci-fi panel: dark glass with a vertical sheen, a thin outline and corner brackets.
+-- The standard panel: dark charcoal with a faint top-down fade, a thin bone outline and small amber
+-- corner marks.
 function UIKit.panel(parent: Instance, props: { [string]: any }?, accent: Color3?): Frame
 	local frame = UIKit.frame(parent, props)
 	local gradient = Instance.new("UIGradient")
 	gradient.Rotation = 90
 	gradient.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(1, 0.25),
+		NumberSequenceKeypoint.new(1, 0.18),
 	})
-	gradient.Color = ColorSequence.new(Color3.fromRGB(26, 38, 50), Color3.fromRGB(255, 255, 255))
+	gradient.Color = ColorSequence.new(Color3.fromRGB(44, 44, 40), Color3.fromRGB(255, 255, 255))
 	gradient.Parent = frame
-	UIKit.stroke(frame, accent or UIKit.Colors.Accent, 1, 0.6)
-	UIKit.brackets(frame, accent or UIKit.Colors.Accent)
+	UIKit.stroke(frame, UIKit.Colors.Bone, 1, 0.78)
+	UIKit.brackets(frame, accent or UIKit.Colors.Accent, 8, 2)
 	return frame
 end
 
@@ -139,7 +142,7 @@ function UIKit.button(parent: Instance, text: string, props: { [string]: any }?,
 	button.BorderSizePixel = 0
 	button.AutoButtonColor = true
 	button.Font = UIKit.Fonts.Heading
-	button.TextColor3 = Color3.fromRGB(8, 14, 20)
+	button.TextColor3 = Color3.fromRGB(18, 16, 12)
 	button.TextSize = 18
 	button.Text = text
 	for key, value in props or {} do
@@ -205,7 +208,7 @@ function UIKit.bar(parent: Instance, size: UDim2, color: Color3, props: { [strin
 	return bar
 end
 
--- A coloured square with the hero's initial, used when a portrait image isn't uploaded.
+-- A coloured square with the class's initial, used when a portrait image isn't uploaded.
 function UIKit.badge(parent: Instance, text: string, color: Color3, props: { [string]: any }?): TextLabel
 	local badge = UIKit.label(parent, text, {
 		BackgroundTransparency = 0.1,

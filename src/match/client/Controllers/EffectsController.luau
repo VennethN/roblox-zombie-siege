@@ -1,28 +1,51 @@
--- Visual and sound effects the server asks for (Fx remote), plus buff glows driven by attributes.
+-- Sounds and visual effects on this client: your own sounds (2D) and positional ones, other players' and
+-- bots' shots (ShotFx: tracers, muzzle flashes, gunshots that turn into distant thumps far away),
+-- bullet impacts by material, explosions, flashbangs, fire, beacon, supply and evac effects (Fx), and
+-- screen effects (damage flash, low health, concussion blur, the dark outside the light, gas).
 local Debris = game:GetService("Debris")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Heroes = require(Shared.Config.Heroes)
+local Weapons = require(Shared.Config.Weapons)
 local Remotes = require(Shared.Remotes)
 local Sounds = require(Shared.Sounds)
+local Ballistics = require(Shared.Combat.Ballistics)
 local ClientState = require(Shared.UI.ClientState)
 local AnimationController = require(script.Parent.AnimationController)
 
 local LocalPlayer = Players.LocalPlayer
 
 local EffectsController = {}
+local _ = ClientState
 
-local folder = Instance.new("Folder")
+local folder = workspace:FindFirstChild("ClientEffects") or Instance.new("Folder")
 folder.Name = "ClientEffects"
 folder.Parent = workspace
 
-local shake = 0
-local soundRng = Random.new()
-local lastCoreAlarm = 0
+local soundHolder = Instance.new("Folder")
+soundHolder.Name = "ClientSounds"
+soundHolder.Parent = workspace
+
+local notifyCallback: ((string, Color3?) -> ())? = nil
+local shakeCallback: ((number) -> ())? = nil
+
+local correction = Instance.new("ColorCorrectionEffect")
+correction.Name = "SiegeGrade"
+correction.Parent = Lighting
+local blur = Instance.new("BlurEffect")
+blur.Name = "SiegeBlur"
+blur.Size = 0
+blur.Parent = Lighting
+local damageFlash = 0
+
+local function volumeSetting(): number
+	local value = LocalPlayer:GetAttribute("Settings_Volume")
+	return if typeof(value) == "number" then value else 1
+end
 
 local function effectPart(props: { [string]: any }): Part
 	local part = Instance.new("Part")
@@ -48,376 +71,423 @@ local function fadeOut(part: BasePart, duration: number, grow: Vector3?)
 	Debris:AddItem(part, duration + 0.05)
 end
 
--- Plays a sound cue once: at a position in the world (3D), on a part (follows it), or
--- in your ears (nil). Small pitch changes keep repeated sounds from feeling robotic.
-function EffectsController.playSound(name: string, at: (Vector3 | BasePart)?, volumeScale: number?, pitchVariance: number?): Sound?
+-- Plays a cue: 2D (no position) or at a point/part. Returns the Sound.
+function EffectsController.playSound(name: string, at: (Vector3 | BasePart)?, volumeScale: number?): Sound?
 	local sound = Instance.new("Sound")
-	if not Sounds.apply(sound, name, volumeScale) then
+	if not Sounds.apply(sound, name, (volumeScale or 1) * volumeSetting()) then
 		sound:Destroy()
 		return nil
 	end
-	local variance = pitchVariance or 0.06
-	sound.PlaybackSpeed *= 1 + soundRng:NextNumber(-variance, variance)
-	sound.RollOffMode = Enum.RollOffMode.InverseTapered
-	sound.RollOffMinDistance = 8
-	sound.RollOffMaxDistance = 220
-	local length = if sound.PlaybackRegionsEnabled then sound.PlaybackRegion.Max - sound.PlaybackRegion.Min else 3
-	local lifetime = length / sound.PlaybackSpeed + 0.3
 	if typeof(at) == "Vector3" then
-		local holder = effectPart({ Size = Vector3.one * 0.1, Transparency = 1, CFrame = CFrame.new(at) })
+		local holder = Instance.new("Attachment")
+		holder.WorldPosition = at
+		holder.Parent = workspace.Terrain
+		sound.RollOffMode = Enum.RollOffMode.InverseTapered
+		sound.RollOffMinDistance = 12
+		sound.RollOffMaxDistance = 260
 		sound.Parent = holder
-		Debris:AddItem(holder, lifetime)
+		Debris:AddItem(holder, Sounds.duration(name) + 0.3)
 	elseif typeof(at) == "Instance" then
+		sound.RollOffMode = Enum.RollOffMode.InverseTapered
+		sound.RollOffMinDistance = 12
+		sound.RollOffMaxDistance = 260
 		sound.Parent = at
-		Debris:AddItem(sound, lifetime)
+		Debris:AddItem(sound, Sounds.duration(name) + 0.3)
 	else
-		sound.Parent = workspace.CurrentCamera
-		Debris:AddItem(sound, lifetime)
+		sound.Parent = soundHolder
+		Debris:AddItem(sound, Sounds.duration(name) + 0.3)
 	end
 	sound:Play()
 	return sound
 end
 
-function EffectsController.addShake(amount: number)
-	shake = math.min(1.5, shake + amount)
+function EffectsController.onNotify(callback: (string, Color3?) -> ())
+	notifyCallback = callback
+end
+
+function EffectsController.notify(text: string, color: Color3?)
+	if notifyCallback then
+		notifyCallback(text, color)
+	end
+end
+
+function EffectsController.onShake(callback: (number) -> ())
+	shakeCallback = callback
+end
+
+function EffectsController.shake(amount: number)
+	if shakeCallback then
+		shakeCallback(amount)
+	end
 end
 
 local function distanceToMe(position: Vector3): number
-	local character = LocalPlayer.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		return (root.Position - position).Magnitude
-	end
-	return math.huge
+	return (workspace.CurrentCamera.CFrame.Position - position).Magnitude
 end
 
-function EffectsController.tracer(from: Vector3, to: Vector3, color: Color3?)
-	local length = (to - from).Magnitude
-	if length < 0.1 then
-		return
+-- Reload sounds timed to the view model's choreography.
+function EffectsController.reloadSounds(style: string, duration: number, empty: boolean)
+	local function at(share: number, cue: string)
+		task.delay(duration * share, function()
+			EffectsController.playSound(cue, nil, 1)
+		end)
 	end
-	local beam = effectPart({
-		Size = Vector3.new(0.12, 0.12, length),
-		CFrame = CFrame.lookAt((from + to) / 2, to),
-		Color = color or Color3.fromRGB(255, 235, 150),
+	if style == "Box" then
+		at(0.08, "Cover_Open")
+		at(0.25, "Mag_Out")
+		at(0.6, "Mag_In")
+		at(0.68, "Belt_Feed")
+		at(0.85, "Cover_Close")
+	elseif style == "Bolt" then
+		at(0.12, "Bolt_Back")
+		at(0.4, "Shell_Insert")
+		at(0.55, "Shell_Insert")
+		at(0.85, "Bolt_Forward")
+	else
+		at(0.22, "Mag_Out")
+		at(0.62, "Mag_In")
+		if empty then
+			at(0.82, "Bolt_Back")
+			at(0.88, "Bolt_Forward")
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Impacts and world effects
+
+local IMPACT_SOUND: { [string]: string } = {
+	Concrete = "Impact_Concrete",
+	Brick = "Impact_Concrete",
+	Cobblestone = "Impact_Concrete",
+	Slate = "Impact_Concrete",
+	Rock = "Impact_Concrete",
+	Basalt = "Impact_Concrete",
+	Asphalt = "Impact_Concrete",
+	Pavement = "Impact_Concrete",
+	Metal = "Impact_Metal",
+	DiamondPlate = "Impact_Metal",
+	CorrodedMetal = "Impact_Metal",
+	Wood = "Impact_Wood",
+	WoodPlanks = "Impact_Wood",
+	Flesh = "Impact_Flesh",
+}
+
+function EffectsController.impact(position: Vector3, normal: Vector3, materialName: string)
+	local flesh = materialName == "Flesh"
+	local metal = IMPACT_SOUND[materialName] == "Impact_Metal"
+	local color = if flesh then Color3.fromRGB(70, 55, 50) elseif metal then Color3.fromRGB(255, 210, 140) else Color3.fromRGB(150, 140, 125)
+	local puff = effectPart({
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(0.35, 0.35, 0.35),
+		CFrame = CFrame.new(position + normal * 0.1),
+		Color = color,
+		Material = if metal then Enum.Material.Neon else Enum.Material.SmoothPlastic,
 		Transparency = 0.2,
 	})
-	fadeOut(beam, 0.08)
-	local flash = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6, CFrame = CFrame.new(from), Color = Color3.fromRGB(255, 210, 120) })
-	fadeOut(flash, 0.06)
-end
-
-function EffectsController.muzzleFlash(position: Vector3)
-	local flash = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.9, CFrame = CFrame.new(position), Color = Color3.fromRGB(255, 220, 140), Transparency = 0.1 })
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 200, 120)
-	light.Range = 10
-	light.Brightness = 3
-	light.Parent = flash
-	fadeOut(flash, 0.05)
-end
-
-function EffectsController.spark(position: Vector3, color: Color3?)
-	for _ = 1, 4 do
-		local offset = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2
-		local spark = effectPart({ Size = Vector3.one * 0.25, CFrame = CFrame.new(position + offset * 0.3), Color = color or Color3.fromRGB(255, 255, 200) })
-		TweenService:Create(spark, TweenInfo.new(0.25), { CFrame = CFrame.new(position + offset * 1.5), Transparency = 1 }):Play()
-		Debris:AddItem(spark, 0.3)
+	fadeOut(puff, if metal then 0.12 else 0.35, Vector3.new(1.1, 1.1, 1.1))
+	if not flesh and not metal then
+		local mark = effectPart({
+			Size = Vector3.new(0.18, 0.18, 0.02),
+			CFrame = CFrame.lookAt(position + normal * 0.02, position + normal),
+			Color = Color3.fromRGB(25, 25, 25),
+			Material = Enum.Material.SmoothPlastic,
+			Transparency = 0.1,
+		})
+		Debris:AddItem(mark, 8)
 	end
-end
-
-function EffectsController.floatingText(position: Vector3, text: string, color: Color3, size: number?)
-	local anchor = effectPart({ Size = Vector3.one * 0.1, Transparency = 1, CFrame = CFrame.new(position) })
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(120, 40)
-	gui.AlwaysOnTop = true
-	gui.MaxDistance = 150
-	gui.Parent = anchor
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
-	label.TextSize = size or 22
-	label.TextColor3 = color
-	label.TextStrokeTransparency = 0.3
-	label.Text = text
-	label.Parent = gui
-	TweenService:Create(gui, TweenInfo.new(0.8), { StudsOffset = Vector3.new(math.random() - 0.5, 3, 0) }):Play()
-	TweenService:Create(label, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-	Debris:AddItem(anchor, 0.9)
+	if distanceToMe(position) < 140 then
+		EffectsController.playSound(IMPACT_SOUND[materialName] or "Impact_Dirt", position, 0.8)
+	end
 end
 
 local function ring(position: Vector3, radius: number, color: Color3, duration: number)
-	local disc = effectPart({
+	local part = effectPart({
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.3, 1, 1),
+		Size = Vector3.new(0.2, 1, 1),
 		CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = color,
-		Transparency = 0.3,
+		Transparency = 0.35,
 	})
-	fadeOut(disc, duration, Vector3.new(0.3, radius * 2, radius * 2))
+	fadeOut(part, duration, Vector3.new(0.2, radius * 2, radius * 2))
 end
 
-local function burst(position: Vector3, radius: number, color: Color3)
-	local ball = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.one, CFrame = CFrame.new(position), Color = color, Transparency = 0.1 })
-	fadeOut(ball, 0.45, Vector3.one * radius * 2)
+local function explosion(position: Vector3, radius: number)
+	local flash = effectPart({
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(2, 2, 2),
+		CFrame = CFrame.new(position),
+		Color = Color3.fromRGB(255, 180, 90),
+		Transparency = 0.1,
+	})
 	local light = Instance.new("PointLight")
-	light.Color = color
+	light.Color = Color3.fromRGB(255, 170, 90)
 	light.Range = radius * 2.5
-	light.Brightness = 4
-	light.Parent = ball
-end
-
-local HANDLERS: { [string]: (any) -> () } = {
-	Tracer = function(data)
-		EffectsController.tracer(data.From, data.To, data.Color)
-		if distanceToMe(data.From) < 160 then
-			local cue = if typeof(data.Sound) == "string" and Sounds.has(data.Sound) then data.Sound else "Shot"
-			EffectsController.playSound(cue, data.From, 0.8)
-		end
-		if distanceToMe(data.To) < 40 then
-			EffectsController.playSound("BulletImpact", data.To, 0.6, 0.15)
-		end
-	end,
-	Swing = function(data)
-		local cue = if typeof(data.Sound) == "string" and Sounds.has(data.Sound) then data.Sound else "Slash"
-		EffectsController.playSound(cue, data.Position, 0.8)
-	end,
-	Hit = function(data)
-		EffectsController.spark(data.Position, if data.Friendly then Color3.fromRGB(255, 120, 100) else nil)
-		if data.Attacker == LocalPlayer.UserId and data.Amount and data.Amount > 0 then
-			if data.Crit then
-				EffectsController.floatingText(data.Position, tostring(data.Amount) .. "!", Color3.fromRGB(255, 140, 40), 30)
-			else
-				EffectsController.floatingText(data.Position, tostring(data.Amount), Color3.fromRGB(255, 240, 120))
-			end
-		end
-	end,
-	PlayerHit = function(data)
-		EffectsController.spark(data.Position, Color3.fromRGB(255, 90, 90))
-	end,
-	Coins = function(data)
-		EffectsController.floatingText(data.Position + Vector3.new(0, 2, 0), "+" .. tostring(data.Amount) .. " coins", Color3.fromRGB(255, 215, 70), 18)
-	end,
-	Slam = function(data)
-		ring(data.Position, data.Radius, if data.Big then Color3.fromRGB(255, 120, 80) else Color3.fromRGB(150, 210, 255), 0.5)
-		EffectsController.playSound("Explosion", data.Position, if data.Big then 1 else 0.6)
-		local distance = distanceToMe(data.Position)
-		if distance < 60 then
-			EffectsController.addShake((if data.Big then 1 else 0.5) * (1 - distance / 60))
-		end
-	end,
-	Explosion = function(data)
-		burst(data.Position, data.Radius, Color3.fromRGB(255, 150, 60))
-		ring(data.Position - Vector3.new(0, 1, 0), data.Radius * 1.2, Color3.fromRGB(255, 200, 120), 0.5)
-		EffectsController.playSound("Explosion", data.Position, 1)
-		local distance = distanceToMe(data.Position)
-		if distance < 70 then
-			EffectsController.addShake(0.8 * (1 - distance / 70))
-		end
-	end,
-	Splash = function(data)
-		burst(data.Position, data.Radius, Color3.fromRGB(150, 255, 80))
-	end,
-	Heal = function(data)
-		EffectsController.floatingText(data.Position + Vector3.new(0, 2.5, 0), "+", Color3.fromRGB(110, 255, 140), 30)
-	end,
-	HitMarker = function(data)
-		ClientState.HitMarker:Fire({ Kill = data.Kill == true, Headshot = data.Headshot == true })
-		EffectsController.playSound("HitMarker", nil, if data.Kill or data.Headshot then 1.3 else 0.8, 0.03)
-		-- Melee hits freeze your swing for a moment so they land with weight.
-		local character = LocalPlayer.Character
-		local heroName = character and character:GetAttribute("Hero")
-		local hero = heroName and Heroes[heroName]
-		if character and hero and hero.Primary.Type == "Melee" then
-			AnimationController.hitStop(character, if data.Kill then 0.09 else 0.06)
-			EffectsController.addShake(0.12)
-			EffectsController.playSound("MeleeHit", nil, 0.9)
-		end
-	end,
-	Alarm = function(_data)
-		EffectsController.playSound("Siren", nil, 1, 0)
-		EffectsController.addShake(0.2)
-	end,
-	ShieldHit = function(data)
-		EffectsController.playSound("ShieldHit", data.Position, 0.9)
-		EffectsController.spark(data.Position, Color3.fromRGB(110, 200, 255))
-		ring(data.Position - Vector3.new(0, 2.5, 0), 2.5, Color3.fromRGB(110, 200, 255), 0.25)
-	end,
-	-- Revive Pulse, Recon Pulse, a new Med Station, a barrier breaking: a coloured ring sweeping out.
-	Pulse = function(data)
-		local color = if typeof(data.Color) == "Color3" then data.Color else Color3.fromRGB(120, 220, 255)
-		ring(data.Position - Vector3.new(0, 2.5, 0), data.Radius, color, 0.7)
-		if distanceToMe(data.Position) < 120 then
-			EffectsController.playSound("CardReveal", data.Position, 0.6, 0.05)
-		end
-	end,
-	HealBurst = function(data)
-		burst(data.Position, data.Radius * 0.6, Color3.fromRGB(90, 230, 140))
-		ring(data.Position - Vector3.new(0, 1, 0), data.Radius, Color3.fromRGB(90, 230, 140), 0.5)
-		EffectsController.playSound("ShieldHit", data.Position, 1, 0.1)
-	end,
-	CoreHit = function(data)
-		EffectsController.spark(data.Position, Color3.fromRGB(120, 220, 255))
-		-- The reactor's alarm chirps at most every few seconds so you notice it is under attack.
-		if os.clock() - lastCoreAlarm > 4 then
-			lastCoreAlarm = os.clock()
-			EffectsController.playSound("CoreAlarm", nil, 0.8, 0)
-		end
-	end,
-}
-
--- Coloured glow while a buff is active, and a flashing red glow on Boomers about to blow.
-local function watchGlow(model: Model)
-	local highlight: Highlight? = nil
-	local function update()
-		local t = workspace:GetServerTimeNow()
-		local color: Color3? = nil
-		if model:GetAttribute("Fuse") then
-			color = Color3.fromRGB(255, 60, 40)
-		elseif (model:GetAttribute("RageUntil") or 0) > t then
-			color = Color3.fromRGB(255, 70, 50)
-		elseif model:GetAttribute("Downed") then
-			color = Color3.fromRGB(255, 200, 80)
-		end
-		if color then
-			if not highlight then
-				highlight = Instance.new("Highlight")
-				highlight.FillTransparency = 0.6
-				highlight.OutlineTransparency = 0.2
-				highlight.Parent = model
-			end
-			local h = highlight :: Highlight
-			h.FillColor = color
-			h.OutlineColor = color
-			if model:GetAttribute("Fuse") then
-				h.FillTransparency = 0.2 + 0.5 * (math.sin(os.clock() * 20) * 0.5 + 0.5)
-			end
-		elseif highlight then
-			highlight:Destroy()
-			highlight = nil
-		end
-		return model.Parent ~= nil
-	end
-	task.spawn(function()
-		while update() do
-			task.wait(0.05)
-		end
-	end)
-end
-
--- Zombies marked by a Recon Pulse get a violet outline everyone can see through walls.
-local function watchMark(model: Model)
-	local function update()
-		local untilTime = model:GetAttribute("MarkedUntil")
-		if typeof(untilTime) ~= "number" or untilTime <= workspace:GetServerTimeNow() then
-			return
-		end
-		local highlight = model:FindFirstChild("ReconMark") :: Highlight?
-		if not highlight then
-			local new = Instance.new("Highlight")
-			new.Name = "ReconMark"
-			new.FillColor = Color3.fromRGB(170, 120, 255)
-			new.FillTransparency = 0.75
-			new.OutlineColor = Color3.fromRGB(200, 160, 255)
-			new.OutlineTransparency = 0
-			new.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-			new.Parent = model
-			highlight = new
-		end
-		local mark = highlight :: Highlight
-		task.delay(untilTime - workspace:GetServerTimeNow(), function()
-			if model:GetAttribute("MarkedUntil") == untilTime and mark.Parent then
-				mark:Destroy()
-			end
-		end)
-	end
-	model:GetAttributeChangedSignal("MarkedUntil"):Connect(update)
-	update()
-end
-
--- A faint ring on the ground shows how far a Med Station reaches.
-local function watchDeployable(model: Instance)
-	if not model:IsA("Model") or model:GetAttribute("Deployable") ~= "MedStation" then
-		return
-	end
-	local radius = model:GetAttribute("Radius")
-	if typeof(radius) ~= "number" then
-		return
-	end
-	local disc = effectPart({
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.12, radius * 2, radius * 2),
-		CFrame = CFrame.new(model:GetPivot().Position + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(90, 230, 140),
-		Transparency = 0.82,
+	light.Brightness = 6
+	light.Parent = flash
+	fadeOut(flash, 0.35, Vector3.new(radius, radius, radius))
+	local smoke = effectPart({
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(radius * 0.6, radius * 0.6, radius * 0.6),
+		CFrame = CFrame.new(position + Vector3.new(0, 1, 0)),
+		Color = Color3.fromRGB(55, 52, 50),
+		Material = Enum.Material.SmoothPlastic,
+		Transparency = 0.35,
 	})
-	model.AncestryChanged:Connect(function()
-		if not model:IsDescendantOf(workspace) then
-			disc:Destroy()
+	fadeOut(smoke, 2.2, Vector3.new(radius * 1.4, radius * 1.1, radius * 1.4))
+	EffectsController.playSound("Explosion", position, 1)
+	local d = distanceToMe(position)
+	if d < radius * 3 then
+		EffectsController.shake(math.clamp(1 - d / (radius * 3), 0.1, 1) * 0.08)
+	end
+end
+
+local function flashbang(position: Vector3, radius: number)
+	effectPart({
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(1, 1, 1),
+		CFrame = CFrame.new(position),
+		Color = Color3.new(1, 1, 1),
+	})
+	EffectsController.playSound("Flashbang", position, 1)
+	local camera = workspace.CurrentCamera
+	local d = distanceToMe(position)
+	local facing = (position - camera.CFrame.Position).Unit:Dot(camera.CFrame.LookVector)
+	if d < radius * 1.3 and facing > 0.2 then
+		local whiteout = Instance.new("ColorCorrectionEffect")
+		whiteout.Brightness = 0.8
+		whiteout.Contrast = -0.6
+		whiteout.Parent = Lighting
+		TweenService:Create(whiteout, TweenInfo.new(2.2), { Brightness = 0, Contrast = 0 }):Play()
+		Debris:AddItem(whiteout, 2.4)
+		EffectsController.playSound("Tinnitus", nil, 0.7)
+	end
+end
+
+local function fire(position: Vector3, radius: number, duration: number)
+	local base = effectPart({
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.6, radius * 2, radius * 2),
+		CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(255, 120, 40),
+		Transparency = 0.55,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 140, 60)
+	light.Range = radius * 2
+	light.Brightness = 3
+	light.Parent = base
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(Color3.fromRGB(255, 170, 70), Color3.fromRGB(200, 60, 20))
+	emitter.Size = NumberSequence.new(1.6, 0.2)
+	emitter.Lifetime = NumberRange.new(0.5, 0.9)
+	emitter.Rate = 60
+	emitter.Speed = NumberRange.new(4, 8)
+	emitter.SpreadAngle = Vector2.new(25, 25)
+	emitter.LightEmission = 1
+	emitter.Transparency = NumberSequence.new(0.2, 1)
+	emitter.EmissionDirection = Enum.NormalId.Right
+	emitter.Parent = base
+	local sound = EffectsController.playSound("Fire_Loop", base, 0.8)
+	task.delay(duration, function()
+		emitter.Enabled = false
+		if sound then
+			sound:Stop()
 		end
+		fadeOut(base, 0.8)
 	end)
 end
+
+-- Gun effects for someone else's shot (or a bot's).
+local function shotFx(shooter: Instance?, weaponId: string, origin: Vector3, direction: Vector3, seed: number)
+	if shooter == LocalPlayer.Character then
+		return
+	end
+	local weapon = Weapons.get(weaponId)
+	if not weapon then
+		return
+	end
+	local muzzlePosition = origin
+	if shooter and shooter:IsA("Model") then
+		for _, child in shooter:GetChildren() do
+			if child:IsA("Model") and child:GetAttribute("Weapon") then
+				local muzzle = child:FindFirstChild("Muzzle", true)
+				if muzzle and muzzle:IsA("Attachment") then
+					muzzlePosition = muzzle.WorldPosition
+				end
+			end
+		end
+	end
+	local d = distanceToMe(muzzlePosition)
+	if d < 400 then
+		local flash = effectPart({
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(0.5, 0.5, 0.5),
+			CFrame = CFrame.new(muzzlePosition),
+			Color = Color3.fromRGB(255, 200, 120),
+			Transparency = 0.15,
+		})
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 190, 120)
+		light.Range = 16
+		light.Brightness = 3
+		light.Parent = flash
+		Debris:AddItem(flash, 0.05)
+		local pellets = Ballistics.pellets(direction, 0, weapon.Pellets or 1, weapon.PelletSpread or 0, seed)
+		for i = 1, math.min(3, #pellets) do
+			local endPoint = muzzlePosition + pellets[i] * 160
+			local length = 160
+			local tracer = effectPart({
+				Size = Vector3.new(0.05, 0.05, length),
+				CFrame = CFrame.lookAt((muzzlePosition + endPoint) / 2, endPoint),
+				Color = Color3.fromRGB(255, 214, 150),
+				Transparency = 0.55,
+			})
+			fadeOut(tracer, 0.06)
+		end
+	end
+	if d < 220 then
+		EffectsController.playSound(weapon.Sound or "Shot_Rifle", muzzlePosition, 0.8)
+	else
+		EffectsController.playSound("Shot_Distant", muzzlePosition, 1)
+	end
+	-- A bullet passing close cracks by your head.
+	local camera = workspace.CurrentCamera.CFrame.Position
+	local along, off = Ballistics.offLine(origin, direction, camera)
+	if along > 4 and off < 4 and d > 8 then
+		EffectsController.playSound("Whiz", camera + direction * 2, 0.8)
+	end
+	if shooter and shooter:IsA("Model") then
+		local anims = weapon.Anims
+		if anims and anims.Fire then
+			AnimationController.play(shooter, anims.Fire, { FadeTime = 0.02 })
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Screen effects
+
+local function updateScreen(dt: number)
+	local character = LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local health = if humanoid and humanoid.MaxHealth > 0 then humanoid.Health / humanoid.MaxHealth else 1
+	local downed = character and character:GetAttribute("Downed")
+	local dark = character and character:GetAttribute("InDark")
+	local concussed = character and character:GetAttribute("Concussed")
+	local gas = character and character:GetAttribute("Gas")
+	local low = math.clamp((0.45 - health) / 0.45, 0, 1)
+	if downed then
+		low = 1
+	end
+	damageFlash = math.max(0, damageFlash - dt * 2.5)
+	local wantSat = -0.15 - low * 0.65 - (if dark then 0.4 else 0)
+	local wantContrast = 0.08 + low * 0.1
+	local wantTint = Color3.new(1, 1, 1)
+	if damageFlash > 0 then
+		wantTint = Color3.new(1, 1 - damageFlash * 0.45, 1 - damageFlash * 0.45)
+	elseif gas then
+		wantTint = Color3.fromRGB(225, 245, 200)
+	elseif dark then
+		wantTint = Color3.fromRGB(200, 205, 225)
+	end
+	local k = math.clamp(dt * 6, 0, 1)
+	correction.Saturation += (wantSat - correction.Saturation) * k
+	correction.Contrast += (wantContrast - correction.Contrast) * k
+	correction.Brightness += ((if dark then -0.08 else 0) - correction.Brightness) * k
+	correction.TintColor = correction.TintColor:Lerp(wantTint, k)
+	local wantBlur = (if concussed then 6 else 0) + (if downed then 4 else 0) + low * 2
+	blur.Size += (wantBlur - blur.Size) * k
+end
+
+function EffectsController.damageFlash(strength: number)
+	damageFlash = math.clamp(damageFlash + strength, 0, 1)
+end
+
+---------------------------------------------------------------------------------------------------
+
+local alarmSound: Sound? = nil
 
 function EffectsController.init()
-	(Remotes.get("Fx") :: any).OnClientEvent:Connect(function(kind, data)
-		local handler = HANDLERS[kind]
-		if handler and typeof(data) == "table" then
-			handler(data)
+	Remotes.get("ShotFx").OnClientEvent:Connect(function(shooter, weaponId, origin, direction, seed)
+		if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" and typeof(seed) == "number" and typeof(weaponId) == "string" then
+			shotFx(shooter, weaponId, origin, direction, seed)
 		end
 	end)
-
-	task.spawn(function()
-		local zombies = workspace:WaitForChild("Zombies")
-		zombies.ChildAdded:Connect(function(child)
-			if child:IsA("Model") and child:GetAttribute("Zombie") == "Boomer" then
-				watchGlow(child)
+	Remotes.get("Fx").OnClientEvent:Connect(function(kind, data)
+		data = if typeof(data) == "table" then data else {}
+		if kind == "Explosion" and typeof(data.Position) == "Vector3" then
+			explosion(data.Position, data.Radius or 15)
+		elseif kind == "Flashbang" and typeof(data.Position) == "Vector3" then
+			flashbang(data.Position, data.Radius or 20)
+		elseif kind == "Fire" and typeof(data.Position) == "Vector3" then
+			fire(data.Position, data.Radius or 10, data.Duration or 6)
+		elseif kind == "HealBurst" and typeof(data.Position) == "Vector3" then
+			ring(data.Position, data.Radius or 12, Color3.fromRGB(120, 230, 150), 0.8)
+			EffectsController.playSound("Syringe", data.Position, 0.8)
+		elseif kind == "Rally" and typeof(data.Position) == "Vector3" then
+			ring(data.Position, data.Radius or 25, Color3.fromRGB(240, 200, 90), 0.9)
+		elseif kind == "Shove" and typeof(data.Position) == "Vector3" then
+			ring(data.Position, 6, Color3.fromRGB(230, 230, 220), 0.3)
+			EffectsController.playSound("Melee_Hit", data.Position, 1)
+		elseif kind == "Flare" and typeof(data.Position) == "Vector3" then
+			local spark = effectPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.4, 0.4, 0.4), CFrame = CFrame.new(data.Position), Color = Color3.fromRGB(255, 80, 60) })
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(255, 90, 70)
+			light.Range = (data.Radius or 25) * 1.2
+			light.Brightness = 2.5
+			light.Shadows = true
+			light.Parent = spark
+			Debris:AddItem(spark, data.Duration or 10)
+		elseif kind == "MeleeHit" and typeof(data.Position) == "Vector3" then
+			EffectsController.playSound("Melee_Hit", data.Position, if data.Heavy then 1.2 else 0.9)
+		elseif kind == "Parry" then
+			EffectsController.playSound("Parry", nil, 1)
+			EffectsController.shake(0.03)
+		elseif kind == "MineClick" and typeof(data.Position) == "Vector3" then
+			EffectsController.playSound("Mine_Click", data.Position, 1)
+		elseif kind == "BeaconOn" and typeof(data.Position) == "Vector3" then
+			EffectsController.playSound("Beacon_On", data.Position, 1)
+			ring(data.Position, data.Radius or 50, Color3.fromRGB(255, 226, 178), 1.6)
+		elseif kind == "BeaconOff" and typeof(data.Position) == "Vector3" then
+			EffectsController.playSound("Beacon_Off", data.Position, 1)
+		elseif kind == "PowerFail" then
+			EffectsController.playSound("Power_Fail", nil, 1)
+		elseif kind == "SupplyArrive" and typeof(data.Position) == "Vector3" then
+			EffectsController.playSound("Supply_Arrive", data.Position, 1)
+		elseif kind == "Alarm" then
+			if data.On and not alarmSound then
+				alarmSound = EffectsController.playSound("Alarm", nil, 0.6)
+			elseif not data.On and alarmSound then
+				alarmSound:Stop()
+				alarmSound = nil
 			end
-			if child:IsA("Model") then
-				watchMark(child)
+		elseif kind == "Fracture" and data.Character == LocalPlayer.Character then
+			EffectsController.playSound("Splint", nil, 0.6)
+			EffectsController.shake(0.05)
+		elseif kind == "Scrip" and typeof(data.Amount) == "number" then
+			EffectsController.playSound("Scrip", nil, 1)
+		elseif kind == "Deny" then
+			EffectsController.playSound("UI_Error", nil, 1)
+		elseif kind == "Bought" then
+			EffectsController.playSound("Supply_Buy", nil, 1)
+		elseif kind == "PerkTaken" then
+			EffectsController.playSound("Perk_Pick", nil, 1)
+		elseif kind == "DarkWarning" then
+			EffectsController.playSound("Dark_Warning", nil, 1)
+		elseif kind == "Phoenix" and data.Character == LocalPlayer.Character then
+			EffectsController.playSound("Revived", nil, 1)
+		end
+	end)
+	Remotes.get("Damaged").OnClientEvent:Connect(function(amount, _from, _limb, kind)
+		if typeof(amount) == "number" then
+			EffectsController.damageFlash(math.clamp(amount / 30, 0.15, 0.8))
+			if kind ~= "Gas" then
+				EffectsController.playSound("Hurt", nil, math.clamp(amount / 25, 0.4, 1))
 			end
-		end)
-	end)
-	task.spawn(function()
-		local deployables = workspace:WaitForChild("Deployables")
-		deployables.ChildAdded:Connect(watchDeployable)
-		for _, child in deployables:GetChildren() do
-			watchDeployable(child)
 		end
 	end)
-	local function watchCharacter(player: Player)
-		player.CharacterAdded:Connect(function(character)
-			watchGlow(character)
-		end)
-		if player.Character then
-			watchGlow(player.Character)
-		end
-	end
-	Players.PlayerAdded:Connect(watchCharacter)
-	for _, player in Players:GetPlayers() do
-		watchCharacter(player)
-	end
-
-	Remotes.get("Knockback").OnClientEvent:Connect(function(velocity)
-		local character = LocalPlayer.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if typeof(velocity) == "Vector3" and root and root:IsA("BasePart") then
-			root.AssemblyLinearVelocity += velocity
-			EffectsController.addShake(0.4)
-		end
-	end)
-
-	-- Camera shake.
-	RunService:BindToRenderStep("ZombieSiegeShake", Enum.RenderPriority.Camera.Value + 1, function(dt)
-		if shake <= 0.001 then
-			shake = 0
-			return
-		end
-		local camera = workspace.CurrentCamera
-		local offset = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * shake * 0.6
-		camera.CFrame *= CFrame.new(offset)
-		shake = math.max(0, shake - dt * 2.5)
-	end)
+	RunService.RenderStepped:Connect(updateScreen)
 end
 
 return EffectsController

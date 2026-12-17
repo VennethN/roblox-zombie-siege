@@ -18,17 +18,25 @@
       "$className": "StarterPlayer",
       "$properties": {
         "GameSettingsAvatar": "R15",
-        "CameraMaxZoomDistance": 40,
-        "CameraMinZoomDistance": 6,
-        "CharacterWalkSpeed": 16,
-        "CharacterJumpPower": 50,
+        "CameraMaxZoomDistance": 0.5,
+        "CameraMinZoomDistance": 0.5,
+        "CharacterWalkSpeed": 14,
+        "CharacterJumpPower": 38,
         "LoadCharacterAppearance": true,
-        "EnableMouseLockOption": false
+        "EnableMouseLockOption": false,
+        "CameraMode": "LockFirstPerson",
+        "CharacterUseJumpPower": true
       },
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
         "Client": {
           "$path": "src/match/client"
+        }
+      },
+      "StarterCharacterScripts": {
+        "$className": "StarterCharacterScripts",
+        "Health": {
+          "$path": "src/match/character/Health.server.luau"
         }
       }
     },
@@ -48,7 +56,7 @@
     "Lighting": {
       "$className": "Lighting",
       "$properties": {
-        "ClockTime": 17.6,
+        "ClockTime": 19.2,
         "Brightness": 2.2,
         "GlobalShadows": true,
         "OutdoorAmbient": [

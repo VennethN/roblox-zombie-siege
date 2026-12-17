@@ -11,9 +11,9 @@ if not ok then
 	warn("[Lobby] UI failed to start: " .. tostring(err))
 end
 
--- Night ambience and the calm prep track, quieter than in a match.
+-- The safehouse at night: camp ambience and the lobby theme.
 local Sounds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sounds"))
-for _, entry in { { Cue = "Ambience", Scale = 0.7 }, { Cue = "MusicPrep", Scale = 0.6 } } do
+for _, entry in { { Cue = "Amb_Camp", Scale = 0.8 }, { Cue = "Lobby", Scale = 0.8 } } do
 	local sound = Instance.new("Sound")
 	sound.Name = entry.Cue
 	if Sounds.apply(sound, entry.Cue, entry.Scale) then

@@ -1,8 +1,7 @@
---!strict
--- Sound catalogue. Each cue plays a region of one of the uploaded audio files
--- (assets/audio, regions in Generated/AudioRegions), picking a random variant
--- when there are several. Before the audio is uploaded, cues with a built-in
--- Roblox sound (rbxasset://) play that instead; the rest stay silent.
+-- Sound catalogue (docs/AUDIO.md). Every region of the uploaded sprite files (Generated/AudioRegions) is a
+-- cue: numbered regions ("Shot_Rifle1", "Shot_Rifle2", ...) are variants of one cue ("Shot_Rifle") and
+-- one is picked at random. Levels and pitches per cue are below; loops come from the regions file.
+-- Before the audio is uploaded, a few cues fall back to Roblox's built-in sounds; the rest are silent.
 local Generated = script.Parent:WaitForChild("Generated")
 local AssetIds = require(Generated:WaitForChild("AssetIds")) :: any
 local AudioRegions = require(Generated:WaitForChild("AudioRegions")) :: any
@@ -15,63 +14,120 @@ export type Cue = {
 	Pitch: number,
 }
 
-type Spec = {
-	File: string?,
-	Variants: { string }?,
-	Volume: number,
-	Fallback: string?,
-	Looped: boolean?,
-	Pitch: number?, -- playback speed: below 1 is deeper and longer
+type Entry = { File: string, Variants: { string }, Looped: boolean }
+
+-- Volume (and optional pitch) per cue; anything not listed plays at 0.6.
+local LEVELS: { [string]: { number } } = {
+	-- music and ambience
+	Lobby = { 0.32 },
+	Calm = { 0.3 },
+	Combat1 = { 0.36 },
+	Combat2 = { 0.38 },
+	Combat3 = { 0.4 },
+	Boss = { 0.45 },
+	Evac = { 0.45 },
+	Supply = { 0.3 },
+	Stalker = { 0.5 },
+	ActStart = { 0.55 },
+	ActClear = { 0.5 },
+	Victory = { 0.55 },
+	Defeat = { 0.55 },
+	Amb_Harbor = { 0.5 },
+	Amb_Mountain = { 0.5 },
+	Amb_Jungle = { 0.5 },
+	Amb_Camp = { 0.45 },
+	Amb_Dark = { 0.6 },
+	-- weapons
+	Shot_Pistol = { 0.7 },
+	Shot_SMG = { 0.6 },
+	Shot_Rifle = { 0.75 },
+	Shot_Carbine = { 0.7 },
+	Shot_Shotgun = { 0.85 },
+	Shot_Bolt = { 0.95 },
+	Shot_DMR = { 0.85 },
+	Shot_LMG = { 0.7 },
+	Shot_Distant = { 0.5 },
+	Casing = { 0.25 },
+	Dry_Fire = { 0.5 },
+	Fire_Select = { 0.4 },
+	ADS_In = { 0.25 },
+	Whiz = { 0.55 },
+	Impact_Concrete = { 0.4 },
+	Impact_Metal = { 0.4 },
+	Impact_Dirt = { 0.35 },
+	Impact_Wood = { 0.4 },
+	Impact_Flesh = { 0.45 },
+	Explosion = { 1 },
+	Flashbang = { 1 },
+	Tinnitus = { 0.5 },
+	-- world
+	Step_Concrete = { 0.22 },
+	Step_Dirt = { 0.2 },
+	Step_Metal = { 0.24 },
+	Step_Wood = { 0.22 },
+	Step_Snow = { 0.2 },
+	Step_Water = { 0.24 },
+	Heartbeat = { 0.6 },
+	UI_Click = { 0.4 },
+	UI_Hover = { 0.2 },
+	Scrip = { 0.25 },
+	Radio_Static = { 0.18 },
+	Light_Hum = { 0.3 },
+	Beacon_Charge = { 0.5 },
+	Shambler_Groan = { 0.55 },
+	Infected_Hit = { 0.4 },
+	Evac_Rotor = { 1 },
+	Evac_Engine = { 0.9 },
+	Alarm = { 0.5 },
 }
 
-local CUES: { [string]: Spec } = {
-	-- Weapons
-	Shot = { File = "SFX", Variants = { "RifleShot1", "RifleShot2", "RifleShot3" }, Volume = 0.55, Fallback = "rbxasset://sounds/paintball.wav" },
-	Reload = { File = "SFX", Variants = { "RifleReload" }, Volume = 1.6 },
-	EmptyClick = { File = "SFX", Variants = { "EmptyClick" }, Volume = 0.7 },
-	Slash = { File = "SFX", Variants = { "SwordSwing1", "SwordSwing2" }, Volume = 0.65, Fallback = "rbxasset://sounds/swordslash.wav" },
-	AxeSwing = { File = "SFX", Variants = { "AxeSwing" }, Volume = 0.7, Fallback = "rbxasset://sounds/swordslash.wav" },
-	MeleeHit = { File = "SFX", Variants = { "MeleeHit1", "MeleeHit2" }, Volume = 0.6 },
-	BulletImpact = { File = "SFX", Variants = { "BulletImpact" }, Volume = 0.35 },
-	HitMarker = { File = "SFX", Variants = { "HitMarker" }, Volume = 0.45 },
-	TurretShot = { File = "SFX", Variants = { "TurretShot" }, Volume = 0.45, Fallback = "rbxasset://sounds/paintball.wav" },
-	SmgShot = { File = "SFX", Variants = { "RifleShot1", "RifleShot2", "RifleShot3" }, Volume = 0.4, Pitch = 1.25, Fallback = "rbxasset://sounds/paintball.wav" },
-	SniperShot = { File = "SFX", Variants = { "RifleShot1", "RifleShot2", "RifleShot3" }, Volume = 1, Pitch = 0.7, Fallback = "rbxasset://sounds/paintball.wav" },
-	CannonShot = { File = "SFX", Variants = { "TurretShot" }, Volume = 0.4, Pitch = 0.85, Fallback = "rbxasset://sounds/paintball.wav" },
-	Explosion = { File = "SFX", Variants = { "Explosion1", "Explosion2" }, Volume = 1, Fallback = "rbxasset://sounds/collide.wav" },
-	Lunge = { Volume = 0.6, Fallback = "rbxasset://sounds/swordlunge.wav" },
-	Equip = { Volume = 0.5, Fallback = "rbxasset://sounds/unsheath.wav" },
-
-	-- Player
-	Dodge = { File = "SFX", Variants = { "Dodge" }, Volume = 0.55 },
-	Footstep = { File = "SFX", Variants = { "Footstep1", "Footstep2" }, Volume = 0.25 },
-	ShieldHit = { File = "SFX", Variants = { "ShieldHit" }, Volume = 0.55 },
-	ShieldBreak = { File = "SFX", Variants = { "ShieldBreak" }, Volume = 0.8 },
-	Hurt = { Volume = 0.5, Fallback = "rbxasset://sounds/uuhhh.mp3" },
-
-	-- Zombies
-	ZombieGroan = {
-		File = "SFX",
-		Variants = { "ZombieGroan1", "ZombieGroan2", "ZombieGroan3", "ZombieGroan4", "ZombieGroan5", "ZombieGroan6" },
-		Volume = 0.6,
-	},
-	ZombieAttack = { File = "SFX", Variants = { "ZombieAttack1", "ZombieAttack2" }, Volume = 0.65 },
-	BossRoar = { File = "SFX", Variants = { "BossRoar" }, Volume = 1 },
-
-	-- World and UI
-	Thunder = { File = "SFX", Variants = { "Thunder1", "Thunder2" }, Volume = 0.8 },
-	Siren = { File = "SFX", Variants = { "Siren" }, Volume = 0.55 },
-	CoreAlarm = { File = "SFX", Variants = { "CoreAlarm" }, Volume = 0.6 },
-	ChopperLoop = { File = "SFX", Variants = { "ChopperLoop" }, Volume = 1.2, Looped = true },
-	Ping = { File = "SFX", Variants = { "UIClick" }, Volume = 0.5, Fallback = "rbxasset://sounds/electronicpingshort.wav" },
-	CardReveal = { File = "SFX", Variants = { "CardReveal" }, Volume = 0.7 },
-
-	-- Music and ambience
-	Ambience = { File = "Ambience_Night", Variants = { "Loop" }, Volume = 0.5, Looped = true },
-	MusicPrep = { File = "Music", Variants = { "Prep" }, Volume = 0.35, Looped = true },
-	MusicWave = { File = "Music", Variants = { "Wave" }, Volume = 0.4, Looped = true },
-	MusicBoss = { File = "Music", Variants = { "Boss" }, Volume = 0.45, Looped = true },
+local FALLBACK: { [string]: string } = {
+	Shot_Pistol = "rbxasset://sounds/paintball.wav",
+	Shot_SMG = "rbxasset://sounds/paintball.wav",
+	Shot_Rifle = "rbxasset://sounds/paintball.wav",
+	Shot_Carbine = "rbxasset://sounds/paintball.wav",
+	Shot_Shotgun = "rbxasset://sounds/paintball.wav",
+	Shot_Bolt = "rbxasset://sounds/paintball.wav",
+	Shot_DMR = "rbxasset://sounds/paintball.wav",
+	Shot_LMG = "rbxasset://sounds/paintball.wav",
+	Swing_Light = "rbxasset://sounds/swordslash.wav",
+	Swing_Heavy = "rbxasset://sounds/swordlunge.wav",
+	Explosion = "rbxasset://sounds/collide.wav",
+	UI_Click = "rbxasset://sounds/electronicpingshort.wav",
+	Equip_Gun = "rbxasset://sounds/unsheath.wav",
+	Hurt = "rbxasset://sounds/uuhhh.mp3",
 }
+
+local PITCH_VARIATION = 0.06
+
+local entries: { [string]: Entry } = {}
+for file, data in AudioRegions do
+	if typeof(data) ~= "table" or typeof(data.Regions) ~= "table" then
+		continue
+	end
+	local loops: { [string]: boolean } = {}
+	for _, name in data.Loops or {} do
+		loops[name] = true
+	end
+	for region in data.Regions do
+		local cue = string.match(region, "^(.-)%d+$") or region
+		if cue == "" then
+			cue = region
+		end
+		local entry = entries[cue]
+		if not entry then
+			entry = { File = file, Variants = {}, Looped = false }
+			entries[cue] = entry
+		end
+		table.insert(entry.Variants, region)
+		if loops[region] then
+			entry.Looped = true
+		end
+	end
+end
+for _, entry in entries do
+	table.sort(entry.Variants)
+end
 
 local rng = Random.new()
 
@@ -87,33 +143,35 @@ local function uploadedId(file: string): string?
 end
 
 function Sounds.has(name: string): boolean
-	return CUES[name] ~= nil
+	return entries[name] ~= nil or FALLBACK[name] ~= nil
 end
 
--- Resolves a cue name to what a Sound should play, or nil when nothing can play it yet.
+-- Resolves a cue to what a Sound should play, or nil when nothing can play it yet.
 function Sounds.cue(name: string): Cue?
-	local spec = CUES[name]
-	if not spec then
-		return nil
-	end
-	local file = spec.File
-	local variants = spec.Variants
-	local id = if file then uploadedId(file) else nil
-	local regions = if file then AudioRegions[file] else nil
-	if id and regions and variants and #variants > 0 then
-		local region = regions.Regions[variants[rng:NextInteger(1, #variants)]]
-		if region then
-			return {
-				Id = id,
-				Region = NumberRange.new(region[1], region[2]),
-				Volume = spec.Volume,
-				Looped = spec.Looped == true,
-				Pitch = spec.Pitch or 1,
-			}
+	local level = LEVELS[name]
+	local volume = if level then level[1] else 0.6
+	local pitch = if level and level[2] then level[2] else 1
+	local entry = entries[name]
+	if entry then
+		local id = uploadedId(entry.File)
+		local regions = AudioRegions[entry.File] and AudioRegions[entry.File].Regions
+		if id and regions and #entry.Variants > 0 then
+			local region = regions[entry.Variants[rng:NextInteger(1, #entry.Variants)]]
+			if region then
+				local variation = if entry.Looped then 0 else rng:NextNumber(-PITCH_VARIATION, PITCH_VARIATION)
+				return {
+					Id = id,
+					Region = NumberRange.new(region[1], region[2]),
+					Volume = volume,
+					Looped = entry.Looped,
+					Pitch = pitch * (1 + variation),
+				}
+			end
 		end
 	end
-	if spec.Fallback then
-		return { Id = spec.Fallback, Region = nil, Volume = spec.Volume, Looped = spec.Looped == true, Pitch = spec.Pitch or 1 }
+	local fallback = FALLBACK[name]
+	if fallback then
+		return { Id = fallback, Region = nil, Volume = volume * 0.8, Looped = false, Pitch = pitch }
 	end
 	return nil
 end

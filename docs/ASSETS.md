@@ -1,0 +1,191 @@
+# Asset contract for the grounded rebuild (Blender → game)
+
+The rebuild turns Zombie Siege into a grounded first-person co-op survival shooter (see `docs/DESIGN.md`).
+This file lists every new Blender-made model, animation and UI image, with the names, sizes, markers and
+part names the game code relies on. The conventions of `docs/ASSET_CONTRACT.md` still hold (1 Blender
+unit = 1 stud; Roblox (x, y, z) = Blender (x, z, -y); weapon frame with `Grip` at the origin, forward
++Y, up +Z; markers are 0.12-stud cubes the game hides). Old models and animations stay uploaded; the
+game simply stops using the sci-fi ones.
+
+Style: grounded, worn, believable. Gunmetal, black polymer, oiled wood, olive and tan canvas, rust,
+chipped paint. No sci-fi glow on weapons. No real brand names, logos, insignia, flags or text. No gore
+(no blood, open wounds or bones). Medical items use green or white plus signs, never a red cross.
+
+## Generated styles
+
+The FBX files carry no textures, so the game colours each part. Every model's parts get a material key
+from this table; the Blender exporter writes `src/shared/Generated/ModelStyles.luau`:
+
+```lua
+return { ["R7"] = { Receiver = { 46, 48, 50, "Metal" }, Stock = { 92, 58, 32, "Wood" }, ... }, ... }
+```
+
+(part name → sRGB 0-255 and a Roblox `Enum.Material` name). Material keys and their Roblox material:
+
+| Key | Use | Roblox material |
+| --- | --- | --- |
+| gunmetal, steel, blued | receivers, barrels, slides | Metal |
+| polymer, rubber | grips, stocks, mags | SmoothPlastic |
+| wood | furniture, handles, crates | Wood |
+| canvas, cloth, webbing | slings, pouches, bags, kits | Fabric |
+| leather | grips, straps | Leather (fall back to Fabric) |
+| paint, plate | painted metal, armour plates | SmoothPlastic |
+| concrete, sandbag | props | Concrete / Fabric |
+| glass, lens | optics, lamps | Glass |
+| glow | lamp lenses, LEDs, indicator lights only | Neon |
+| organic | infected growths | Slate |
+
+## Weapons (`assets/models/<Name>.fbx`, weapon frame)
+
+Markers on every weapon: `Grip` (where the right hand holds), `Fwd` and `Up` (1 stud from Grip), plus
+point markers:
+
+- `Muzzle`: the tip of the barrel.
+- `Sight`: the eye point for aiming down sights. It must sit on the sight line: s = 0 (centred over
+  the bore), and the line from `Sight` along +Y (Fwd) must pass through the front sight post tip or the
+  optic's reticle. For optics it is the centre of the rear lens; for iron sights the rear aperture.
+- `Support`: where the left hand's palm centre goes (under the handguard, or wrapped round the
+  pistol grip for pistols). For long guns keep it close to (0, 1.15, 0.08) (s, f, u) so the existing
+  third-person `Commando_*` holds fit; anywhere within 0.3 studs of that is fine.
+- `Eject`: the ejection port on the right side (where casings fly out).
+
+Moving parts are separate objects with these exact names, so the first-person view model can animate
+them: `Magazine` (detachable magazine or ammo box), `Slide` (pistol slide), `Bolt` (bolt handle /
+charging handle), `Pump` (shotgun fore-end), `Cover` (LMG feed cover). Each moving part's origin should
+be at its own centre.
+
+| Model | Real-world type (no real names in game) | Length | Parts | Notes |
+| --- | --- | --- | --- | --- |
+| `P9` | 9 mm service pistol | 0.9 | Frame, Slide, Barrel, Magazine, Sights | Polymer frame, steel slide. `Support` under/left of the grip where the left hand wraps. |
+| `Vesper` | compact 9 mm SMG, folding stock | 2.2 | Receiver, Barrel, Stock, Grip, Handguard, Magazine, Bolt, Sights | Straight or slightly curved 30-round mag. Iron sights (hooded front post, ring rear). |
+| `R7` | 7.62 mm rifle with wooden furniture | 3.4 | Receiver, Barrel, Stock, Grip, Handguard, Magazine, Bolt, Sights | Classic curved magazine, wooden stock and handguard, gas tube. Iron sights. |
+| `C5` | 5.56 mm carbine | 3.1 | Receiver, Barrel, Stock, Grip, Handguard, Magazine, Bolt, Optic, Lens | Collapsible stock, railed handguard, small closed red-dot optic (`Lens` part is the glass, the dot is a tiny `Glow` part at the reticle). |
+| `Warden12` | pump-action 12 gauge | 3.6 | Receiver, Barrel, Tube, Stock, Pump, Sights | Wooden stock and pump, tube magazine under the barrel. No `Magazine`. Bead front sight. |
+| `L308` | bolt-action .308 hunting rifle | 4.0 | Receiver, Barrel, Stock, Bolt, Scope, Lens, Magazine | Wooden stock, 4x scope (`Sight` at the scope's rear lens), bolt handle on the right. |
+| `D10` | semi-auto .308 marksman rifle | 3.8 | Receiver, Barrel, Stock, Grip, Handguard, Magazine, Bolt, Scope, Lens | Polymer furniture, 20-round box magazine, 4x scope. |
+| `Anvil` | belt-fed light machine gun | 3.9 | Receiver, Barrel, Stock, Grip, Handguard, Magazine, Cover, Bipod, Handle, Sights | `Magazine` is the ammo box under the receiver; `Cover` the feed cover on top; folded bipod; carry handle. |
+| `FireAxe` | fire axe (two-handed melee) | 3.0 | Handle, Head, Edge | Red-painted head is fine (paint, not blood). `Grip` near the end of the handle; `Support` 1.2 up the handle. No Muzzle/Sight/Eject. |
+| `Machete` | machete (one-handed) | 2.0 | Handle, Blade | `Grip` at the handle centre. |
+| `Knife` | combat knife | 1.0 | Handle, Blade, Guard | |
+| `Frag` | fragmentation grenade | 0.45 tall | Body, Lever, Pin | Thrown; origin at its centre, no markers. |
+| `PipeBomb` | pipe bomb with end caps and tape | 0.7 | Pipe, Caps, Tape, Fuse | Thrown, origin at the centre. |
+| `Flashbang` | stun grenade (cylinder) | 0.5 | Body, Lever | Thrown. |
+| `Molotov` | bottle with a rag | 0.8 | Bottle, Rag | Thrown; `Bottle` is glass. |
+
+## Class gear (worn kits, `assets/models/Kit_<Class>.fbx`)
+
+One kit per class, built like the existing `Armor_<Hero>` sets (one part per R15 body part, named after
+it: Head, UpperTorso, LowerTorso, LeftUpperArm, ..., plus optional extra parts named
+`<BodyPart>_<Anything>` that belong on that body part, for example `UpperTorso_Pack`). Modelled round the
+blocky R15 rest pose with markers `Grip` at the origin, `Fwd` 1 stud forward and `Up` 1 stud up. The
+`Head` piece must cover the whole head (balaclava, helmet, goggles or mask), because the game hides the
+avatar's face and hats under it. Hands and feet stay bare (the avatar's own show).
+
+| Kit | Class | Look |
+| --- | --- | --- |
+| `Kit_Rifleman` | Rifleman | Olive drab: combat helmet with goggles over a balaclava, plate carrier with magazine pouches, knee pads. |
+| `Kit_Medic` | Field Medic | Light grey and white: soft cap over a balaclava with a clear face shield, vest with green plus patches, big medical backpack (`UpperTorso_Pack`). |
+| `Kit_Scout` | Scout | Dark green and brown: hood over a scarf mask and goggles, light chest rig, ghillie-like cloth strips on the shoulders, rangefinder on the hood. |
+| `Kit_Breacher` | Breacher | Black and dark grey: heavy helmet with a full face guard, thick plate carrier, shoulder pads, shotgun shell bandolier. |
+| `Kit_Gunner` | Gunner | Tan and brown: bump helmet with ear defenders over a balaclava, bulky vest with ammo box pouches, large pack. |
+| `Kit_Vanguard` | Vanguard | Worn firefighter style in charcoal and hi-vis yellow stripes: fire helmet with visor over a respirator mask, heavy coat torso, gauntlet-style gloves are NOT modelled (hands bare). |
+
+## Class gadgets and run props (anchored props, origin at the bottom centre, front = the contract's forward)
+
+| Model | Size (studs) | Parts | Notes |
+| --- | --- | --- | --- |
+| `TraumaStation` | 2.4 wide × 3.2 tall | Case, Legs, Lamp, Glow, Plus | Open field medical case on folding legs with a small green lamp (`Glow`) and white plus signs. |
+| `MedPack` | 1.0 × 0.6 × 0.5 | Bag, Plus | Thrown medical bag (the Medic's heal canister): origin at its centre. |
+| `Tripwire` | 1.2 × 1.0 tall | Body, Legs, Spool, Glow | Directional mine box on scissor legs with a wire spool and a tiny red `Glow` LED. No lettering. |
+| `Flare` | 0.8 long | Stick, Cap, Glow | Road flare; `Glow` is the burning tip. Origin at the centre. |
+| `AmmoCrate` | 2.6 × 1.6 × 1.4 | Crate, Lid, Latches, Rounds | Olive crate with the lid open showing ammo boxes. |
+| `SandbagWall` | 10 wide × 4 tall × 2 deep | Bags, Post_L, Post_R | Curved stack of sandbags (about 3 rows) between two posts. |
+| `Beacon` | 3 × 3 base, 11 tall | Base, Battery, Mast, Lamp, Glow, Antenna, Cable | Portable light-and-signal tower: tripod mast, big lamp head with `Glow` lens, battery box at the foot, whip antenna. The game lights the `Glow` when the beacon is powered. |
+| `SupplyCache` | 4 × 3 × 2.6 | Crate, Lid, Straps, Lamp, Glow, Goods | Military supply crate with the lid propped open, straps, goods inside, a small camp lamp clipped to it. |
+| `RadioSet` | 1.8 × 1.2 × 1.4 | Body, Handset, Antenna, Dial, Glow | Field radio on a small crate; `Glow` is the dial light. |
+| `JournalNote` | 0.9 × 0.1 × 1.2 | Board, Paper, Clip | Clipboard with papers (blank, no text). Origin at the bottom centre lying flat; the game props it up. |
+| `Pustule` | 2.2 wide × 3 tall | Stalk, Sac, Glow | Organic growth on a stalk with a sickly glowing sac (`Glow`, pale yellow-green). Boss shroud node. |
+| `EvacBoat` | 30 long | Hull, Cabin, Glass, Mast, Rail, Lamp, Glow | Small fishing trawler / harbour tug for the Low Tide campaign's evac. Nose towards +Y. |
+
+## Animations (`assets/animations/<Name>.rbxmx`, keys as in docs/ASSET_CONTRACT.md)
+
+Third-person animations for other players, bots and the infected. Long guns keep using
+`Commando_Hold/ADS/Fire/Reload/Sprint`; the fire axe uses `Vanguard_Hold/Swing1/Swing2/Swing3`;
+throws use `Gunslinger_Throw`; deployables use `Deploy_Crouch`; downed and revive keep `Downed`/`Revive`.
+
+| Name | Length | Loop | Priority | Keys | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Pistol_Hold | 1.0 | yes | Action | Upper | Two-handed isosceles grip at chest height, pistol level and pointing ahead; left hand wraps the right. |
+| Pistol_Fire | 0.15 | no | Action3 | Arms | Small upward kick of both forearms. |
+| Pistol_Reload | 1.4 | no | Action3 | Upper | Mag out (left hand drops it), new mag from the left hip, slap in, rack the slide. |
+| Pistol_Sprint | 0.8 | yes | Action | Upper | Pistol low and close to the chest, muzzle down. |
+| Melee1H_Hold | 1.0 | yes | Action | Arms | One-handed blade held ready at the right side, left hand loose forward. |
+| Melee1H_Swing1 | 0.45 | no | Action2 | Upper | Forehand diagonal slash right→left. Impact 0.18. |
+| Melee1H_Swing2 | 0.45 | no | Action2 | Upper | Backhand slash left→right. Impact 0.18. |
+| Melee1H_Heavy | 0.8 | no | Action2 | Upper | Big overhead chop. Impact 0.45. |
+| Crouch_Idle | 1.0 | yes | Movement | Legs + LowerTorso | LowerTorso down about 1.1 studs, knees bent, feet flat. Upper body untouched. |
+| Crouch_Walk | 0.9 | yes | Movement | Legs + LowerTorso | Crouched walk cycle. |
+| Slide | 0.7 | no | Action4 | Full | Feet-first slide: lean back, leading leg out, trailing leg tucked, LowerTorso about 1.6 studs down. |
+| Use_Bandage | 1.8 | no | Action3 | Upper | Wrap a bandage round the left forearm. |
+| Use_Syringe | 0.8 | no | Action3 | Upper | Jab into the thigh. |
+| Use_Medkit | 2.0 | yes | Action3 | Full | Kneeling, working on the left arm and torso. |
+| Shove_Kick | 0.6 | no | Action3 | Full | Front kick. Impact 0.25. |
+| Rally_Shout | 1.0 | no | Action3 | Upper | Fist raised, chest out, head back. |
+| Infected_Run | 0.6 | yes | Movement | Full | Frantic sprint, arms flailing behind. |
+| Infected_Scream | 1.2 | no | Action2 | Upper | Head thrown back, arms out, chest forward (the Howler). Release 0.45. |
+| Infected_Lunge | 0.6 | no | Action2 | Full | Low pounce with both claws forward. Impact 0.3. |
+| Infected_Stagger | 0.5 | no | Action3 | Upper | Rocked back by a hit. |
+| Brute_Windup | 1.0 | no | Action2 | Full | Both fists raised high, leaning back (an interruptible slam). Impact 0.85. |
+| Brute_Charge | 0.7 | yes | Movement | Full | Head-down charge. |
+| Shellback_Curl | 1.0 | yes | Action2 | Full | Curled up in a ball, back up. |
+| Boss_Roar | 1.6 | no | Action2 | Full | Huge roar, arms wide. |
+| Boss_Spew | 1.4 | no | Action2 | Full | Leans forward and spews from the mouth in a cone (fire/bile/spores). Impact 0.5–1.2. |
+| Boss_Stomp | 1.2 | no | Action2 | Full | Lifts one leg and stamps, sending a ground shockwave. Impact 0.7. |
+| Binder_Tether | 1.0 | yes | Action2 | Upper | Rooted stance, both arms forward pulling an invisible line hand over hand. |
+| Leech_Link | 1.2 | yes | Action2 | Upper | Arms spread, head tilted back, swaying (channelling a link to nearby infected). |
+| Stalker_Walk | 1.4 | yes | Movement | Full | Slow, long-legged, unhurried stalk with the head tilted. |
+
+## UI images (`assets/ui/<Name>.png`, 256 × 256, transparent background)
+
+Grounded style: desaturated render, soft rim light, thin dark outline (the existing `ui_post.py` look,
+without coloured glow).
+
+- Class portraits: `Portrait_Rifleman`, `Portrait_Medic`, `Portrait_Scout`, `Portrait_Breacher`,
+  `Portrait_Gunner`, `Portrait_Vanguard` (helmeted head-and-shoulders busts in each kit).
+- Item icons `Item_<Model>` for every weapon, melee and throwable above, plus `Item_Bandage`,
+  `Item_TraumaPad`, `Item_Splint`, `Item_Medkit`, `Item_Adrenaline`, `Item_Lifeline`, `Item_LightVest`,
+  `Item_HeavyVest`, `Item_Helmet`, `Item_GasMask`, `Item_AmmoBox` (small models made just for the icons
+  are fine; they don't need FBX exports).
+- Ability icons `Ability_<Name>`: FragGrenade, AdrenalShot, MedPack, TraumaStation, Tripwire, Flare,
+  PipeBomb, Flashbang, AmmoCrate, SandbagWall, Shove, Rally.
+- Codex portraits `Codex_<Enemy>`: Shambler, Runner, Bloater, Howler, Spitter, Binder, Ripper, Brute,
+  Leech, Stalker, and the three bosses `Codex_Matriarch`, `Codex_Warden`, `Codex_Bloom` (silhouette-heavy,
+  menacing, no gore). Render them from the infected rigs below.
+
+## Infected look (R15 rigs built by the game, plus Blender accessories)
+
+The game builds every infected as an R15 rig with body colours and a face (`NpcFactory`). Blender adds
+accessories, one FBX per enemy, built like the kits (parts named after the R15 part they sit on, rest
+pose, `Grip`/`Fwd`/`Up` markers at the feet). Organic shapes (lumpy spheres, sinew tubes, plates) in
+the `organic` key with dull greys, bruise purples and sickly yellows; small `Glow` spots allowed for
+weak points. No blood or open wounds.
+
+| Model | Enemy | Look |
+| --- | --- | --- |
+| `Inf_Bloater` | Bloater | Huge swollen belly sac on the torso (`UpperTorso_Sac`, `LowerTorso_Sac`) with glowing acid veins. |
+| `Inf_Howler` | Howler | Elongated jaw and a throat sac (`Head_Jaw`, `UpperTorso_Throat`), thin arms. |
+| `Inf_Spitter` | Spitter | Gas sacs on the neck and shoulders, cracked lips. |
+| `Inf_Binder` | Binder | Sinew tendrils coiled round both forearms (`LeftLowerArm_Coil`, `RightLowerArm_Coil`), a hunched back ridge. |
+| `Inf_Ripper` | Ripper | Long bony claws on both hands (`LeftHand_Claw`, `RightHand_Claw`), spine spikes. |
+| `Inf_Brute` | Brute | Bone and callus plates on shoulders, forearms and back; the game scales the rig 1.5x. |
+| `Inf_Leech` | Leech | Translucent tendrils from the back (`UpperTorso_Tendrils`) with glowing tips (`Glow`). |
+| `Inf_Stalker` | Stalker | Tall, thin, a tattered shroud over head and shoulders, long fingers. The game scales it 1.3x. |
+| `Boss_Matriarch` | Low Tide boss | Barnacle crust, kelp and a rusted anchor chain wrapped round the torso; bloated. Scaled 2.8x. |
+| `Boss_Warden` | Cold Iron boss | Ice-crusted plates and two glowing heat cores (`Glow`) in the chest. Scaled 2.8x. |
+| `Boss_Bloom` | Green Silence boss | Fungal shelves, roots and a flowering crown of spore pods (`Glow`). Scaled 2.8x. |
+
+## Priorities
+
+Tier 1 (the game needs these first): all weapons, melee and throwables; the six kits; the class gadgets
+and run props; the animations; item, ability and portrait icons. Tier 2: the infected accessories,
+codex portraits and `EvacBoat`.

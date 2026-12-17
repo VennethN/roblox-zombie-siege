@@ -17,6 +17,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AnimLibrary = require(Shared.AnimLibrary)
 local Remotes = require(Shared.Remotes)
+local Weapons = require(Shared.Config.Weapons)
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -47,8 +48,10 @@ type ModelState = {
 	Touched: { [Motor6D]: boolean },
 	Hold: string?,
 	State: string?,
+	Stance: string?,
 	Locomotion: string?,
 	Connections: { RBXScriptConnection },
+	WaistBase: CFrame?,
 }
 
 local states: { [Model]: ModelState } = {}
@@ -84,9 +87,10 @@ local function getState(model: Model): ModelState
 		return state
 	end
 	local zombiesFolder = workspace:FindFirstChild("Zombies")
+	local infectedFolder = workspace:FindFirstChild("Infected")
 	local defendersFolder = workspace:FindFirstChild("Defenders")
 	local botsFolder = workspace:FindFirstChild("Bots")
-	local isZombie = zombiesFolder ~= nil and model.Parent == zombiesFolder
+	local isZombie = (zombiesFolder ~= nil and model.Parent == zombiesFolder) or (infectedFolder ~= nil and model.Parent == infectedFolder)
 	local isBot = botsFolder ~= nil and model.Parent == botsFolder
 	state = {
 		Model = model,
@@ -99,8 +103,10 @@ local function getState(model: Model): ModelState
 		Touched = {},
 		Hold = nil,
 		State = nil,
+		Stance = nil,
 		Locomotion = nil,
 		Connections = {},
+		WaistBase = nil,
 	}
 	states[model] = state
 	table.insert(
@@ -321,7 +327,7 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Attribute-driven loops
 
-local function setLoop(state: ModelState, slot: "Hold" | "State" | "Locomotion", name: string?)
+local function setLoop(state: ModelState, slot: "Hold" | "State" | "Stance" | "Locomotion", name: string?)
 	local current = state[slot]
 	if current == name then
 		return
@@ -341,6 +347,17 @@ local function refreshAttributes(model: Model)
 	local animState = model:GetAttribute("AnimState")
 	setLoop(state, "Hold", if typeof(hold) == "string" then hold else nil)
 	setLoop(state, "State", if typeof(animState) == "string" then animState else nil)
+	-- Aiming or sprinting with the weapon in hand (others see your stance).
+	local weapon = Weapons.get(model:GetAttribute("WeaponId"))
+	local stance: string? = nil
+	if weapon and weapon.Anims and not animState then
+		if model:GetAttribute("Sprinting") and weapon.Anims.Sprint then
+			stance = weapon.Anims.Sprint
+		elseif model:GetAttribute("Aiming") and weapon.Anims.Ads and weapon.Anims.Ads ~= weapon.Anims.Hold then
+			stance = weapon.Anims.Ads
+		end
+	end
+	setLoop(state, "Stance", stance)
 end
 
 local function watch(model: Model)
@@ -351,7 +368,7 @@ local function watch(model: Model)
 	table.insert(
 		state.Connections,
 		model.AttributeChanged:Connect(function(attribute)
-			if attribute == "HoldAnim" or attribute == "AnimState" then
+			if attribute == "HoldAnim" or attribute == "AnimState" or attribute == "WeaponId" or attribute == "Aiming" or attribute == "Sprinting" then
 				refreshAttributes(model)
 			end
 		end)
@@ -460,6 +477,26 @@ end
 
 local function stepLocomotion(state: ModelState)
 	if not (state.IsZombie or state.IsBot) then
+		-- Players: crouching legs (the default Animate script walks them otherwise).
+		local model = state.Model
+		local root = model:FindFirstChild("HumanoidRootPart")
+		if model:GetAttribute("Crouching") and root and root:IsA("BasePart") and not model:GetAttribute("Downed") then
+			local v = root.AssemblyLinearVelocity
+			setLoop(state, "Locomotion", if Vector3.new(v.X, 0, v.Z).Magnitude > 1 then "Crouch_Walk" else "Crouch_Idle")
+		else
+			setLoop(state, "Locomotion", nil)
+		end
+		-- Upper body follows the aim pitch of other players.
+		if isOtherPlayersCharacter(model) then
+			local upper = model:FindFirstChild("UpperTorso")
+			local waist = upper and upper:FindFirstChild("Waist")
+			if waist and waist:IsA("Motor6D") then
+				state.WaistBase = state.WaistBase or waist.C0
+				local pitch = model:GetAttribute("AimPitch")
+				local angle = if typeof(pitch) == "number" then pitch * 0.55 else 0
+				waist.C0 = (state.WaistBase :: CFrame) * CFrame.Angles(angle, 0, 0)
+			end
+		end
 		return
 	end
 	local root = state.Model:FindFirstChild("HumanoidRootPart")
@@ -470,14 +507,16 @@ local function stepLocomotion(state: ModelState)
 	end
 	local velocity = root.AssemblyLinearVelocity
 	local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
-	local walk = if state.IsBot then "Bot_Run" else "Zombie_Walk"
+	local walkAttr = state.Model:GetAttribute("WalkAnim")
+	local walk = if state.IsBot then "Bot_Run" elseif typeof(walkAttr) == "string" then walkAttr else "Zombie_Walk"
 	if speed > 1.2 then
 		setLoop(state, "Locomotion", walk)
 		local scale = state.Model:GetScale()
 		local baseSpeed = if state.IsBot then 16 else 7 * scale
 		AnimationController.adjustSpeed(state.Model, walk, math.clamp(speed / baseSpeed, 0.6, 2.2))
 	else
-		setLoop(state, "Locomotion", if state.IsBot then "Bot_Idle" else "Zombie_Idle")
+		local idleAttr = state.Model:GetAttribute("IdleAnim")
+		setLoop(state, "Locomotion", if state.IsBot then "Bot_Idle" elseif typeof(idleAttr) == "string" then idleAttr else "Zombie_Idle")
 	end
 end
 
@@ -503,8 +542,7 @@ function AnimationController.init()
 		end)
 	end)
 
-	watchFolder("Zombies")
-	watchFolder("Defenders")
+	watchFolder("Infected")
 	watchFolder("Bots")
 	Players.PlayerAdded:Connect(watchPlayer)
 	for _, player in Players:GetPlayers() do

@@ -4,43 +4,48 @@ local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local MatchLaunch = require(ReplicatedStorage.Shared.MatchLaunch)
+local Shared = ReplicatedStorage.Shared
+local Config = require(Shared.Config.Game)
+local Run = require(Shared.Config.Run)
+local Difficulties = require(Shared.Config.Difficulties)
+local MatchLaunch = require(Shared.MatchLaunch)
+local Remotes = require(Shared.Remotes)
 
 local Systems = script.Parent
+local AbilityService = require(Systems.AbilityService)
 local AssetLoader = require(Systems.AssetLoader)
+local BeaconService = require(Systems.BeaconService)
 local BotService = require(Systems.BotService)
-local CardService = require(Systems.CardService)
-local CombatService = require(Systems.CombatService)
-local CoreService = require(Systems.CoreService)
-local DefenderService = require(Systems.DefenderService)
-local Deployables = require(Systems.Deployables)
-local DeployService = require(Systems.DeployService)
-local GameLoop = require(Systems.GameLoop)
+local DataService = require(Systems.DataService)
+local EvacService = require(Systems.EvacService)
 local GameState = require(Systems.GameState)
+local HealthService = require(Systems.HealthService)
+local Inventory = require(Systems.Inventory)
 local MapBuilder = require(Systems.MapBuilder)
+local PerkService = require(Systems.PerkService)
 local PlayerService = require(Systems.PlayerService)
-local Resupply = require(Systems.Resupply)
-local StatsService = require(Systems.StatsService)
-local ZombieService = require(Systems.ZombieService)
+local PlayerStats = require(Systems.PlayerStats)
+local RunDirector = require(Systems.RunDirector)
+local ScripService = require(Systems.ScripService)
+local Squad = require(Systems.Squad)
+local StoryService = require(Systems.StoryService)
+local SupplyService = require(Systems.SupplyService)
+local WeaponService = require(Systems.WeaponService)
+local InfectedService = require(Systems.InfectedService)
+local BossService = require(Systems.BossService)
+local Enemies = require(Shared.Config.Enemies)
 
 local Bootstrap = {}
 
 local started: any = nil
 
--- Stage: build this stage (an id from Config.Stages, or "Random") without waiting for launch data.
--- StartLoop = false: set everything up but don't run the match (tests).
-export type Options = { StartLoop: boolean?, Stage: string? }
+-- Campaign: build this campaign (an id or "Random") without waiting for launch data.
+-- StartLoop = false: set everything up but don't run (tests).
+export type Options = { StartLoop: boolean?, Campaign: string?, Difficulty: string? }
 
--- How long a fresh match server waits for the squad's first player, whose join data says which stage
--- the host picked, before building a random stage.
 local LAUNCH_WAIT = 20
 
--- The stage to build and the launch data it came from. Tests (StartLoop = false) and explicit stages
--- don't wait; the production path waits up to LAUNCH_WAIT seconds for the first player.
-local function chooseStage(options: Options?): (string?, MatchLaunch.Launch?)
-	if options and options.Stage then
-		return options.Stage, nil
-	end
+local function readLaunch(options: Options?): MatchLaunch.Launch?
 	local wait = not options or options.StartLoop ~= false
 	local deadline = os.clock() + (if wait then LAUNCH_WAIT else 0)
 	while #Players:GetPlayers() == 0 and os.clock() < deadline do
@@ -52,79 +57,183 @@ local function chooseStage(options: Options?): (string?, MatchLaunch.Launch?)
 		end)
 		local launch = if ok and typeof(joinData) == "table" then MatchLaunch.decode(joinData.TeleportData) else nil
 		if launch then
-			return launch.Stage, launch
+			return launch
 		end
 	end
-	return nil, nil
+	return nil
+end
+
+local function collisionGroups()
+	local groups = { "Characters", "Infected", "Zombies", "Barriers", "Deployables" }
+	for _, group in groups do
+		if not PhysicsService:IsCollisionGroupRegistered(group) then
+			PhysicsService:RegisterCollisionGroup(group)
+		end
+	end
+	-- Squad and infected pass through each other (no shoving or flinging); the map stops everyone.
+	for _, a in { "Characters", "Infected", "Zombies" } do
+		for _, b in { "Characters", "Infected", "Zombies" } do
+			PhysicsService:CollisionGroupSetCollidable(a, b, a ~= "Characters" and b ~= "Characters" and a == b)
+		end
+	end
+	-- Sandbag walls stop only the infected.
+	PhysicsService:CollisionGroupSetCollidable("Barriers", "Characters", false)
+	PhysicsService:CollisionGroupSetCollidable("Barriers", "Infected", true)
+	PhysicsService:CollisionGroupSetCollidable("Barriers", "Zombies", true)
+	for _, group in groups do
+		PhysicsService:CollisionGroupSetCollidable("Deployables", group, false)
+	end
+end
+
+-- Waits for the squad (everyone in the launch data, or a ready player when started directly).
+local function waitForSquad(launch: MatchLaunch.Launch?)
+	GameState.setPhase("Waiting", Config.WaitingTimeout)
+	local deadline = os.clock() + Config.WaitingTimeout
+	local ready: { [Player]: boolean } = {}
+	local connection = Remotes.get("Ready").OnServerEvent:Connect(function(player, value)
+		ready[player] = value == true
+	end)
+	while true do
+		local present = #Players:GetPlayers()
+		if launch then
+			local all = true
+			for _, userId in launch.Members do
+				if not Players:GetPlayerByUserId(userId) then
+					all = false
+				end
+			end
+			if (all and present > 0) or (os.clock() >= deadline and present > 0) then
+				break
+			end
+		else
+			local anyReady = false
+			for player, value in ready do
+				if value and player.Parent then
+					anyReady = true
+				end
+			end
+			GameState.set("WaitingHost", true)
+			if anyReady then
+				break
+			end
+		end
+		task.wait(0.25)
+	end
+	connection:Disconnect()
+	GameState.set("WaitingHost", false)
 end
 
 function Bootstrap.start(options: Options?): any
 	if started then
 		return started
 	end
-	-- Players, zombies, bots and defenders pass through each other; all of them collide with the map.
-	local groups = { "Characters", "Zombies", "Defenders" }
-	for _, group in groups do
-		if not PhysicsService:IsCollisionGroupRegistered(group) then
-			PhysicsService:RegisterCollisionGroup(group)
-		end
-	end
-	for _, a in groups do
-		for _, b in groups do
-			PhysicsService:CollisionGroupSetCollidable(a, b, false)
-		end
-	end
-	-- Barrier walls stop zombies only: heroes, bots and defenders walk through them.
-	if not PhysicsService:IsCollisionGroupRegistered("Barriers") then
-		PhysicsService:RegisterCollisionGroup("Barriers")
-	end
-	for _, group in { "Characters", "Defenders", "Barriers" } do
-		PhysicsService:CollisionGroupSetCollidable("Barriers", group, false)
-	end
-	PhysicsService:CollisionGroupSetCollidable("Barriers", "Zombies", true)
-
+	collisionGroups()
 	GameState.setPhase("Loading")
-	local stage, launch = chooseStage(options)
+	local launch = if options and options.Campaign then nil else readLaunch(options)
+	local campaign = (options and options.Campaign) or (launch and launch.Campaign) or "Random"
+	local map = MapBuilder.build(campaign)
 	local ctx = {
-		Map = MapBuilder.build(stage),
+		Map = map,
 		Launch = launch,
-		Assets = AssetLoader,
-		Core = CoreService,
+		Squad = Squad,
+		Stats = PlayerStats,
+		Health = HealthService,
+		Inventory = Inventory,
+		Weapons = WeaponService,
+		Abilities = AbilityService,
+		Infected = InfectedService,
+		Boss = BossService,
+		Enemies = Enemies,
+		Scrip = ScripService,
+		Perks = PerkService,
+		Beacons = BeaconService,
+		Supply = SupplyService,
+		Story = StoryService,
+		Evac = EvacService,
+		Run = RunDirector,
+		RunConfig = Run,
 		Players = PlayerService,
-		Combat = CombatService,
-		Zombies = ZombieService,
-		Defenders = DefenderService,
-		Deployables = Deployables,
-		Deploy = DeployService,
 		Bots = BotService,
-		Stats = StatsService,
-		Cards = CardService,
-		Loop = GameLoop,
+		Data = DataService,
+		Assets = AssetLoader,
+		Fx = function(kind: string, data: { [string]: any })
+			GameState.fx(kind, data)
+		end,
 	}
 	started = ctx
 
 	AssetLoader.init()
-	CoreService.init(ctx)
-	StatsService.init(ctx)
-	CardService.init(ctx)
-	CombatService.init(ctx)
-	BotService.init(ctx)
+	DataService.init()
+	Inventory.init(ctx)
+	HealthService.init(ctx)
+	WeaponService.init(ctx)
+	AbilityService.init(ctx)
+	InfectedService.init(ctx)
+	BossService.init(ctx)
+	ScripService.init(ctx)
+	PerkService.init(ctx)
+	BeaconService.init(ctx)
+	SupplyService.init(ctx)
+	StoryService.init(ctx)
+	EvacService.init(ctx)
 	PlayerService.init(ctx)
-	DeployService.init(ctx)
-	ZombieService.init(ctx)
-	DefenderService.init(ctx)
-	Deployables.init(ctx)
-	GameLoop.init(ctx)
+	BotService.init(ctx)
+	RunDirector.init(ctx)
 
 	AssetLoader.waitForUploads(15)
-	CoreService.placeModel()
-	Resupply.build(ctx)
-	DefenderService.buildTemplates()
-	BotService.buildTemplates()
-	ZombieService.buildTemplates()
+	BeaconService.setup(map)
+	StoryService.load(map.CampaignId)
+	local difficulty = (options and options.Difficulty) or (launch and launch.Difficulty) or Difficulties.Default
+	RunDirector.configure(map.CampaignId, difficulty, if launch then launch.Modifiers else {})
+	GameState.set("CampaignName", map.DisplayName)
+
+	if launch then
+		for _, userId in launch.Members do
+			local classId = launch.Classes[tostring(userId)]
+			local player = Players:GetPlayerByUserId(userId)
+			if player and classId then
+				PlayerService.setClass(player, classId)
+			end
+		end
+		Players.PlayerAdded:Connect(function(player)
+			local classId = launch.Classes[tostring(player.UserId)]
+			if classId then
+				PlayerService.setClass(player, classId)
+			end
+		end)
+	end
 
 	if not options or options.StartLoop ~= false then
-		GameLoop.start()
+		task.spawn(function()
+			waitForSquad(launch)
+			local humans = 0
+			for _, player in Players:GetPlayers() do
+				player:SetAttribute("InRun", true)
+				humans += 1
+			end
+			BotService.setDesired(MatchLaunch.botCount(if launch then launch.FillBots else (GameState.get("FillBots") ~= false), humans))
+			RunDirector.start(map)
+		end)
+		-- Late joiners join the run (spawning at the next act) and take a bot's slot; a leaver's slot
+		-- goes to a bot if the squad fills with bots.
+		local fillBots = if launch then launch.FillBots else true
+		Players.PlayerAdded:Connect(function(player)
+			if RunDirector.inProgress() then
+				player:SetAttribute("InRun", true)
+				if #Squad.bots() > 0 then
+					BotService.removeOne()
+				end
+			end
+		end)
+		Players.PlayerRemoving:Connect(function(player)
+			local character = player.Character
+			if RunDirector.inProgress() and fillBots and character then
+				local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if root then
+					BotService.replacePlayer(root.Position)
+				end
+			end
+		end)
 	end
 	return ctx
 end

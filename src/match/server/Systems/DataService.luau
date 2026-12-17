@@ -1,0 +1,413 @@
+-- Saved progress per player (docs/DESIGN.md "Progression"): class XP and levels, journal notes found,
+-- codex entries, campaigns cleared per difficulty, settings and totals. Used by the match and the lobby.
+-- Without DataStore access (Studio without API access, test servers) it keeps profiles in memory.
+--
+-- Player attributes for the UI: ClassLevel_<Class>, ClassXP_<Class>, NotesFound_<Campaign>,
+-- Settings_Fov, Settings_Sens, Settings_AdsSens, Settings_Volume.
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local DataService = {}
+
+local STORE_NAME = "ZombieSiegeProfile_v2"
+local VERSION = 2
+local CLASSES = { "Rifleman", "Medic", "Scout", "Breacher", "Gunner", "Vanguard" }
+local CAMPAIGNS = { "LowTide", "ColdIron", "GreenSilence" }
+local MAX_LEVEL = 20
+
+export type Profile = {
+	Version: number,
+	Classes: { [string]: { XP: number } },
+	Notes: { [string]: { [string]: boolean } },
+	Codex: { [string]: boolean },
+	Clears: { [string]: { [string]: number } },
+	Settings: { Fov: number, Sens: number, AdsSens: number, Volume: number },
+	Stats: { Runs: number, Extractions: number, Kills: number },
+	Loadout: { [string]: string }, -- class → chosen primary
+}
+
+local profiles: { [Player]: Profile } = {}
+local dirty: { [Player]: boolean } = {}
+local loading: { [Player]: boolean } = {}
+local store: DataStore? = nil
+DataService.Loaded = Instance.new("BindableEvent")
+
+local function newProfile(): Profile
+	local classes = {}
+	for _, id in CLASSES do
+		classes[id] = { XP = 0 }
+	end
+	return {
+		Version = VERSION,
+		Classes = classes,
+		Notes = {},
+		Codex = {},
+		Clears = {},
+		Settings = { Fov = 75, Sens = 1, AdsSens = 0.85, Volume = 1 },
+		Stats = { Runs = 0, Extractions = 0, Kills = 0 },
+		Loadout = {},
+	}
+end
+
+-- Fills anything missing so old or partial profiles still work.
+local function reconcile(data: any): Profile
+	local profile = newProfile()
+	if typeof(data) ~= "table" then
+		return profile
+	end
+	if typeof(data.Classes) == "table" then
+		for _, id in CLASSES do
+			local c = data.Classes[id]
+			if typeof(c) == "table" and typeof(c.XP) == "number" then
+				profile.Classes[id].XP = math.max(0, c.XP)
+			end
+		end
+	end
+	for _, key in { "Notes", "Clears" } do
+		if typeof(data[key]) == "table" then
+			for campaign, entries in data[key] do
+				if typeof(campaign) == "string" and typeof(entries) == "table" then
+					local copy = {}
+					for k, v in entries do
+						if typeof(k) == "string" then
+							copy[k] = v
+						end
+					end
+					(profile :: any)[key][campaign] = copy
+				end
+			end
+		end
+	end
+	if typeof(data.Codex) == "table" then
+		for kind, value in data.Codex do
+			if typeof(kind) == "string" and value == true then
+				profile.Codex[kind] = true
+			end
+		end
+	end
+	if typeof(data.Settings) == "table" then
+		for key, default in profile.Settings do
+			local value = data.Settings[key]
+			if typeof(value) == "number" and value == value then
+				(profile.Settings :: any)[key] = value
+			end
+		end
+	end
+	if typeof(data.Stats) == "table" then
+		for key in profile.Stats do
+			local value = data.Stats[key]
+			if typeof(value) == "number" then
+				(profile.Stats :: any)[key] = value
+			end
+		end
+	end
+	if typeof(data.Loadout) == "table" then
+		for class, weapon in data.Loadout do
+			if typeof(class) == "string" and typeof(weapon) == "string" then
+				profile.Loadout[class] = weapon
+			end
+		end
+	end
+	return profile
+end
+
+-- XP needed to go from level n to n + 1.
+function DataService.xpForLevel(level: number): number
+	return 1000 + 250 * (level - 1)
+end
+
+function DataService.levelFromXP(xp: number): (number, number, number)
+	local level = 1
+	local left = xp
+	while level < MAX_LEVEL and left >= DataService.xpForLevel(level) do
+		left -= DataService.xpForLevel(level)
+		level += 1
+	end
+	return level, left, DataService.xpForLevel(level)
+end
+
+local function publish(player: Player)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	for _, id in CLASSES do
+		local xp = profile.Classes[id].XP
+		local level, into, need = DataService.levelFromXP(xp)
+		player:SetAttribute("ClassLevel_" .. id, level)
+		player:SetAttribute("ClassXP_" .. id, into)
+		player:SetAttribute("ClassXPNeed_" .. id, need)
+	end
+	for _, campaign in CAMPAIGNS do
+		local count = 0
+		for _ in profile.Notes[campaign] or {} do
+			count += 1
+		end
+		player:SetAttribute("NotesFound_" .. campaign, count)
+		local clears = profile.Clears[campaign] or {}
+		local best = nil
+		for _, difficulty in { "Recruit", "Survivor", "Veteran", "Nightmare" } do
+			if (clears[difficulty] or 0) > 0 then
+				best = difficulty
+			end
+		end
+		player:SetAttribute("BestClear_" .. campaign, best)
+	end
+	local codexCount = 0
+	for _ in profile.Codex do
+		codexCount += 1
+	end
+	player:SetAttribute("CodexCount", codexCount)
+	for key, value in profile.Settings do
+		player:SetAttribute("Settings_" .. key, value)
+	end
+	player:SetAttribute("ProfileLoaded", true)
+end
+
+local function getStore(): DataStore?
+	if store then
+		return store
+	end
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(STORE_NAME)
+	end)
+	if ok then
+		store = result
+	end
+	return store
+end
+
+local function key(player: Player): string
+	return "u" .. tostring(player.UserId)
+end
+
+function DataService.load(player: Player): Profile
+	if profiles[player] then
+		return profiles[player]
+	end
+	if loading[player] then
+		while loading[player] and player.Parent do
+			task.wait(0.1)
+		end
+		return profiles[player] or newProfile()
+	end
+	loading[player] = true
+	local data = nil
+	local ds = getStore()
+	if ds and player.UserId > 0 then
+		for attempt = 1, 3 do
+			local ok, result = pcall(function()
+				return (ds :: DataStore):GetAsync(key(player))
+			end)
+			if ok then
+				data = result
+				break
+			end
+			task.wait(attempt)
+		end
+	end
+	local profile = reconcile(data)
+	profiles[player] = profile
+	loading[player] = nil
+	publish(player)
+	DataService.Loaded:Fire(player)
+	return profile
+end
+
+function DataService.get(player: Player): Profile?
+	return profiles[player]
+end
+
+function DataService.save(player: Player)
+	local profile = profiles[player]
+	local ds = getStore()
+	if not profile or not ds or player.UserId <= 0 or not dirty[player] then
+		return
+	end
+	dirty[player] = nil
+	local payload = HttpService:JSONDecode(HttpService:JSONEncode(profile))
+	for attempt = 1, 3 do
+		local ok, err = pcall(function()
+			(ds :: DataStore):UpdateAsync(key(player), function(old)
+				-- Merge: never lose notes, codex or clears another server saved meanwhile.
+				local merged = reconcile(old)
+				for id, c in payload.Classes do
+					merged.Classes[id] = { XP = math.max(merged.Classes[id] and merged.Classes[id].XP or 0, c.XP) }
+				end
+				for campaign, notes in payload.Notes do
+					merged.Notes[campaign] = merged.Notes[campaign] or {}
+					for id in notes do
+						merged.Notes[campaign][id] = true
+					end
+				end
+				for kind in payload.Codex do
+					merged.Codex[kind] = true
+				end
+				for campaign, clears in payload.Clears do
+					merged.Clears[campaign] = merged.Clears[campaign] or {}
+					for difficulty, count in clears do
+						merged.Clears[campaign][difficulty] = math.max(merged.Clears[campaign][difficulty] or 0, count)
+					end
+				end
+				merged.Settings = payload.Settings
+				merged.Loadout = payload.Loadout
+				for k, v in payload.Stats do
+					(merged.Stats :: any)[k] = math.max((merged.Stats :: any)[k] or 0, v)
+				end
+				merged.Version = VERSION
+				return merged
+			end)
+		end)
+		if ok then
+			return
+		end
+		warn("[DataService] save failed: " .. tostring(err))
+		task.wait(attempt * 2)
+	end
+	dirty[player] = true
+end
+
+local function touch(player: Player)
+	dirty[player] = true
+	publish(player)
+end
+
+-- Adds class XP; returns the new level and whether it went up.
+function DataService.addXP(player: Player, classId: string, amount: number): (number, boolean)
+	local profile = profiles[player]
+	if not profile or not profile.Classes[classId] then
+		return 1, false
+	end
+	local before = DataService.levelFromXP(profile.Classes[classId].XP)
+	profile.Classes[classId].XP += math.max(0, math.floor(amount))
+	local after = DataService.levelFromXP(profile.Classes[classId].XP)
+	touch(player)
+	return after, after > before
+end
+
+function DataService.classLevel(player: Player, classId: string): number
+	local profile = profiles[player]
+	if not profile or not profile.Classes[classId] then
+		return 1
+	end
+	return (DataService.levelFromXP(profile.Classes[classId].XP))
+end
+
+-- Returns true the first time this player finds the note.
+function DataService.markNote(player: Player, campaign: string, noteId: string): boolean
+	local profile = profiles[player]
+	if not profile then
+		return false
+	end
+	profile.Notes[campaign] = profile.Notes[campaign] or {}
+	if profile.Notes[campaign][noteId] then
+		return false
+	end
+	profile.Notes[campaign][noteId] = true
+	touch(player)
+	return true
+end
+
+function DataService.hasNote(player: Player, campaign: string, noteId: string): boolean
+	local profile = profiles[player]
+	return profile ~= nil and profile.Notes[campaign] ~= nil and profile.Notes[campaign][noteId] == true
+end
+
+function DataService.unlockCodex(player: Player, kind: string): boolean
+	local profile = profiles[player]
+	if not profile or profile.Codex[kind] then
+		return false
+	end
+	profile.Codex[kind] = true
+	touch(player)
+	return true
+end
+
+function DataService.recordClear(player: Player, campaign: string, difficulty: string)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	profile.Clears[campaign] = profile.Clears[campaign] or {}
+	profile.Clears[campaign][difficulty] = (profile.Clears[campaign][difficulty] or 0) + 1
+	profile.Stats.Extractions += 1
+	touch(player)
+end
+
+function DataService.recordRun(player: Player, kills: number)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	profile.Stats.Runs += 1
+	profile.Stats.Kills += kills
+	touch(player)
+end
+
+function DataService.setSettings(player: Player, settings: any)
+	local profile = profiles[player]
+	if not profile or typeof(settings) ~= "table" then
+		return
+	end
+	local limits = { Fov = { 60, 100 }, Sens = { 0.1, 4 }, AdsSens = { 0.1, 2 }, Volume = { 0, 1 } }
+	for k, range in limits do
+		local value = settings[k]
+		if typeof(value) == "number" and value == value then
+			(profile.Settings :: any)[k] = math.clamp(value, range[1], range[2])
+		end
+	end
+	touch(player)
+end
+
+function DataService.setLoadout(player: Player, classId: string, weaponId: string)
+	local profile = profiles[player]
+	if profile then
+		profile.Loadout[classId] = weaponId
+		touch(player)
+	end
+end
+
+function DataService.chosenPrimary(player: Player, classId: string): string?
+	local profile = profiles[player]
+	return profile and profile.Loadout[classId]
+end
+
+local started = false
+function DataService.init()
+	if started then
+		return
+	end
+	started = true
+	Players.PlayerAdded:Connect(function(player)
+		DataService.load(player)
+	end)
+	for _, player in Players:GetPlayers() do
+		task.spawn(DataService.load, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		DataService.save(player)
+		profiles[player] = nil
+		dirty[player] = nil
+	end)
+	game:BindToClose(function()
+		if RunService:IsStudio() then
+			return
+		end
+		for _, player in Players:GetPlayers() do
+			task.spawn(DataService.save, player)
+		end
+		task.wait(3)
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(60)
+			for _, player in Players:GetPlayers() do
+				task.spawn(DataService.save, player)
+			end
+		end
+	end)
+end
+
+return DataService

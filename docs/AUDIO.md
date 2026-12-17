@@ -1,0 +1,157 @@
+# Audio contract for the grounded rebuild (LMMS → game)
+
+Every sound is made in LMMS: Python writes LMMS project files (`.mmp`), `lmms render` renders them
+headless, and a Python step trims, normalises, packs and checks them. Use LMMS's own synths and effects
+(TripleOscillator, Kicker, LB302, Monstro, Organic, BitInvader, Watsyn, Mallets, Vibed, SFXR,
+ZynAddSubFX, the built-in effects and the bundled LADSPA plugins). Don't use LMMS's bundled sample
+files (their licences vary) or any recorded or downloaded audio; noise, oscillators and plugins only.
+No voices or words: the radio narrator is shown as subtitles, with radio sounds under them.
+
+Mood: grim, tense, grounded. Think distant artillery, rain on corrugated metal, failing power, a radio
+in the dark. Music is dark ambient and industrial-orchestral hybrid (low strings and brass made from
+synths, taiko-like low drums, metallic hits, detuned pads); it should not sound chiptune or retro.
+Weapons should sound punchy and heavy: a sharp crack, a low-mid body and a short room or outdoor tail.
+
+## Files
+
+Roblox limits audio uploads, so sounds are packed into a few sprite files in `assets/audio/` (OGG
+Vorbis, 44.1 kHz, stereo for music and ambience, at most 6.5 minutes and 19 MB each), with a
+`assets/audio/regions.json` listing every cue as `[start, end]` seconds per file plus which ones loop,
+and `src/shared/Generated/AudioRegions.luau` generated from it (keep the format of the existing file:
+`File → { Region → { start, finish, loop } }`).
+
+| File | Holds | Level |
+| --- | --- | --- |
+| `Music.ogg` | the music loops and stingers | -16 LUFS per loop |
+| `Ambience.ogg` | the ambience loops | -22 LUFS per loop |
+| `SFX_Weapons.ogg` | gunshots, gun mechanics, melee, impacts, explosions | peaks ≤ -1 dBFS |
+| `SFX_World.ogg` | body, infected, run, story and UI sounds | peaks ≤ -1 dBFS |
+
+Loops: give each loop 0.3 s of its own end before it and 0.3 s of its own start after it in the file
+(as the existing pipeline does), loop region exact to the sample, and check the join (no click) the way
+`audio/build_audio.py` does. Variants are numbered `Name1`, `Name2`, ...
+
+## Music (`Music.ogg`)
+
+| Cue | Length | Loop | Notes |
+| --- | --- | --- | --- |
+| `Lobby` | 60-90 s | yes | 70 BPM. Sparse and melancholic: soft mallet or piano-like notes, cold pads, distant metal. |
+| `Calm` | 40-60 s | yes | Between acts, travelling to the next beacon: low drone, slow ticking pulse, unease. |
+| `Combat1` | 32 bars | yes | 100 BPM. Acts I-II waves: low drums, bass ostinato, restrained. |
+| `Combat2` | 32 bars | yes | 110 BPM. Acts III-IV: denser drums, distorted bass, staccato low strings. |
+| `Combat3` | 32 bars | yes | 120 BPM. Act V: relentless, brass-like stabs. |
+| `Boss` | 32 bars | yes | 128 BPM. Heavy, choir-like pads, big hits. |
+| `Evac` | 32 bars | yes | 140 BPM. Urgent, rising, a hint of hope. |
+| `Supply` | 30-45 s | yes | Supply round: tense but calmer, muted pulse. |
+| `Stalker` | 20-30 s | yes | Dissonant low cluster and a slow heartbeat pulse. |
+| `ActStart` | about 6 s | no | Impact plus riser into a hit. |
+| `ActClear` | about 4 s | no | Release: a low swell resolving. |
+| `Victory` | about 10 s | no | Weary triumph. |
+| `Defeat` | about 8 s | no | Falling, dark. |
+
+## Ambience (`Ambience.ogg`, all loops of 45-60 s)
+
+| Cue | Notes |
+| --- | --- |
+| `Amb_Harbor` | Rain on metal and water, waves lapping, rope creaks, a distant foghorn-like low tone. |
+| `Amb_Mountain` | Cold wind in gusts, snow hiss, wind whistling in cables, distant metal knocks. |
+| `Amb_Jungle` | Night insects, frog-like croaks and chirps (synthesised), dripping, leaves. |
+| `Amb_Camp` | Lobby: generator hum, fire crackle, wind, faint radio hiss. |
+| `Amb_Dark` | Overlay outside the light: low rumble, breathy filtered noise, faint distant knocks. |
+
+## Weapon sounds (`SFX_Weapons.ogg`)
+
+| Cue | Variants | Notes |
+| --- | --- | --- |
+| `Shot_Pistol` | 3 | Sharp 9 mm crack. |
+| `Shot_SMG` | 3 | Lighter, fast. |
+| `Shot_Rifle` | 3 | 7.62: heavy, chesty. |
+| `Shot_Carbine` | 3 | 5.56: snappier, higher crack. |
+| `Shot_Shotgun` | 2 | Big boom, long tail. |
+| `Shot_Bolt` | 2 | Huge crack, long echo. |
+| `Shot_DMR` | 2 | Heavy and sharp. |
+| `Shot_LMG` | 3 | Heavy, short, made to repeat fast. |
+| `Shot_Distant` | 3 | Far-off gunfire for shots more than 200 studs away: low thump and echo, no crack. |
+| `Mag_Out`, `Mag_In`, `Bolt_Back`, `Bolt_Forward`, `Slide_Rack`, `Bolt_Cycle`, `Pump_Back`, `Pump_Forward`, `Cover_Open`, `Cover_Close`, `Belt_Feed` | 1 each | Gun mechanics, clicky and metallic. |
+| `Shell_Insert` | 2 | Shotgun shell pushed into the tube. |
+| `Dry_Fire`, `Fire_Select`, `ADS_In`, `Equip_Gun`, `Equip_Pistol`, `Equip_Melee` | 1 each | Small and quiet. |
+| `Casing` | 3 | Brass on hard ground. |
+| `Swing_Light` | 2 | Whoosh. |
+| `Swing_Heavy` | 1 | Big whoosh. |
+| `Melee_Hit` | 3 | Dull meaty thud (no gore). |
+| `Melee_Hit_Hard` | 1 | Blade on metal/wood. |
+| `Parry` | 1 | Sharp clang with a whoosh. |
+| `Impact_Concrete`, `Impact_Metal`, `Impact_Dirt` | 2 each | Bullet impacts. |
+| `Impact_Wood` | 1 | |
+| `Impact_Flesh` | 2 | Dull thump. |
+| `Whiz` | 3 | A bullet passing close. |
+| `Ricochet` | 2 | |
+| `Explosion` | 2 | Frag grenade and pipe bomb. |
+| `Flashbang` | 1 | Bang. |
+| `Tinnitus` | 1 | 3 s ringing that fades. |
+| `Molotov` | 1 | Glass break and whoomp. |
+| `Fire_Loop` | loop | Burning. |
+| `Mine_Click` | 1 | Tripwire triggered. |
+
+## World sounds (`SFX_World.ogg`)
+
+| Cue | Variants | Notes |
+| --- | --- | --- |
+| `Step_Concrete`, `Step_Dirt`, `Step_Metal`, `Step_Wood`, `Step_Snow`, `Step_Water` | 4 each | Boot footsteps, quiet. |
+| `Jump`, `Land_Soft`, `Land_Hard`, `Slide`, `Crouch` | 1 each | |
+| `Heartbeat` | loop | Low health. |
+| `Hurt` | 3 | A hit on you: body thump plus a sharp exhale of noise (no voice). |
+| `Bandage`, `Syringe`, `Splint`, `Medkit` | 1 each | Rip and wrap; click and hiss; velcro and snap; zip and rummage. |
+| `Downed` | 1 | Heavy thud and muffled ringing. |
+| `Revive_Loop` | loop | Fabric and gear rustle. |
+| `Revived` | 1 | Airy swell. |
+| `GasMask_Loop` | loop | Filtered breathing through a mask. |
+| `Gas_Loop` | loop | Gas hiss. |
+| `Shambler_Groan` | 6 | |
+| `Shambler_Attack` | 3 | |
+| `Runner_Shriek` | 3 | |
+| `Howler_Scream` | 2 | Long, piercing, 1.5-2 s. |
+| `Bloater_Gurgle` | 2 | |
+| `Bloater_Burst` | 1 | Wet pop and splash (no gore). |
+| `Acid_Loop` | loop | Sizzle. |
+| `Spitter_Spit` | 2 | |
+| `Binder_Tether`, `Binder_Snap` | 1 each | Sinew stretching; it snapping. |
+| `Ripper_Screech`, `Ripper_Lunge` | 1 each | |
+| `Brute_Roar` | 2 | |
+| `Brute_Windup` | 1 | Rising hum, 3.5 s. |
+| `Brute_Slam` | 1 | Ground slam. |
+| `Leech_Loop` | loop | Wet hum. |
+| `Stalker_Loop` | loop | Low drone with breath. |
+| `Stalker_Sting` | 1 | Scare chord. |
+| `Infected_Death` | 4 | |
+| `Infected_Hit` | 3 | |
+| `Matriarch_Roar`, `Warden_Roar`, `Bloom_Roar` | 1 each | One per boss: wet and huge; icy and grinding; creaking wood and rustle. |
+| `Boss_Spew` | 1 | 1.5 s cone. |
+| `Boss_Stomp` | 1 | |
+| `Geyser` | 1 | Burst from the ground. |
+| `Trap_Arm`, `Trap_Burst` | 1 each | |
+| `Homing` | 1 | Whooshing projectile. |
+| `Shroud_Up`, `Shroud_Break` | 1 each | Boss turns invulnerable; it breaks. |
+| `Beacon_Charge` | loop | Electric hum. |
+| `Beacon_On` | 1 | Power surge and a lamp clunk. |
+| `Beacon_Off` | 1 | Power down. |
+| `Dark_Warning` | 1 | Low pulsing warning tone, 2-3 s. |
+| `Light_Hum` | loop | Quiet lamp buzz. |
+| `Supply_Arrive`, `Supply_Buy`, `Supply_Deny` | 1 each | |
+| `Radio_Open`, `Radio_Close`, `Radio_Beep` | 1 each | Squelch; click; beep. |
+| `Radio_Static` | loop | |
+| `Note_Pickup` | 1 | Paper rustle. |
+| `Codex_Unlock` | 1 | Soft chime. |
+| `Perk_Reveal` | 1 | Card flip. |
+| `Perk_Pick`, `Perk_Burn` | 1 each | |
+| `Scrip` | 1 | Soft tick. |
+| `UI_Click`, `UI_Hover`, `UI_Error`, `Countdown` | 1 each | |
+| `Act_Banner` | 1 | Deep boom. |
+| `Evac_Rotor` | loop | Helicopter rotor. |
+| `Evac_Engine` | loop | Boat diesel. |
+| `Evac_Horn` | 1 | |
+| `Alarm` | loop | Siren for the final surge. |
+| `Thunder` | 2 | |
+| `Wind_Gust` | 2 | |
+| `Tremor` | 1 | Earth rumble. |
+| `Power_Fail` | 1 | Lights clunk off, hum stops. |

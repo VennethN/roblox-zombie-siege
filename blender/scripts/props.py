@@ -449,3 +449,10 @@ def export_fbx(prop, filepath):
 # The sci-fi models (docs/SCIFI_CONTRACT.md) register themselves into BUILDERS, PROP_PARTS,
 # HAS_MARKERS and MARKER_NAMES.
 import props_scifi  # noqa: E402,F401
+# Models uploaded before the grounded rebuild. export_assets.py keeps their committed FBX files (a rebuild
+# with another Blender version reorders some polygons, which would upload them again for nothing).
+LEGACY_MODELS = list(BUILDERS)
+# The grounded rebuild (docs/ASSETS.md): weapons and throwables, class kits, gadgets and run props.
+import props_grounded  # noqa: E402,F401
+import kits_grounded  # noqa: E402,F401
+import gadgets_grounded  # noqa: E402,F401

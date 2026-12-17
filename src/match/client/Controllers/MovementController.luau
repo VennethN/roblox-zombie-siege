@@ -1,241 +1,308 @@
--- Heavy, Dark Souls-like movement for your hero: you build up speed instead of starting at full speed,
--- the body turns at a limited rate, attacks and aiming slow you down, hits make you stagger, and the
--- dodge key rolls (tap) or sprints (hold). Stamina comes from the server ("Stamina" attribute); the
--- server also checks every roll and sprint.
+-- Your movement (docs/DESIGN.md "Movement"): walk, sprint (Shift), crouch (C), slide (C while
+-- sprinting), jump (Space) with one stamina bar, speed limits from aiming, reloading, medical items,
+-- injuries and armour (the server's SpeedMult/CanSprint/CanJump/Rooted attributes), fall damage with a
+-- landing roll (C just before you land), footsteps and landing dips.
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config.Game)
-local Heroes = require(Shared.Config.Heroes)
+local Weapons = require(Shared.Config.Weapons)
 local Remotes = require(Shared.Remotes)
 local ClientState = require(Shared.UI.ClientState)
-local AnimationController = require(script.Parent.AnimationController)
-local CameraController = require(script.Parent.CameraController)
+local FPSCamera = require(script.Parent.FPSCamera)
 local EffectsController = require(script.Parent.EffectsController)
 
 local LocalPlayer = Players.LocalPlayer
-local Movement = Config.Movement
+local MOVE = Config.Movement
+local STAMINA = Config.Stamina
 
 local MovementController = {}
 
-local speedFactor = 0
-local sprintRequested = false
-local sprintAnimPlaying: string? = nil
-local dodgeUntil = 0
-local committedUntil = 0
-local dodgeDirection = Vector3.new(0, 0, -1)
-local flinchUntil = 0
+local sprintHeld = false
+local stamina = STAMINA.Max
+local lastDrain = 0
+local jumpCooldownUntil = 0
+local jumpStack = 0
+local slideUntil = 0
+local slideDir = Vector3.zero
+local slideCooldownUntil = 0
 local slowUntil = 0
-local slowMultiplier = 1
+local fallStartY: number? = nil
+local crouchPressedAt = -10
+local stepTimer = 0
+local currentSpeed = 0
 
-local function now(): number
-	return os.clock()
+local function stat(name: string): number
+	local value = LocalPlayer:GetAttribute("Stat_" .. name)
+	return if typeof(value) == "number" then value else (if name == "MaxStamina" then 0 else 1)
 end
 
-local function heroState(): (Model?, Humanoid?, BasePart?, any)
+local function maxStamina(): number
+	return STAMINA.Max + stat("MaxStamina")
+end
+
+local function humanoidAndRoot(): (Model?, Humanoid?, BasePart?)
 	local character = LocalPlayer.Character
-	local heroName = character and character:GetAttribute("Hero")
-	if not character or not heroName then
-		return nil, nil, nil, nil
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not character or not humanoid or not root or humanoid.Health <= 0 then
+		return nil, nil, nil
 	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if not humanoid or humanoid.Health <= 0 or not (root and root:IsA("BasePart")) then
-		return nil, nil, nil, nil
-	end
-	return character, humanoid, root, Heroes[heroName]
+	return character, humanoid, root
 end
 
-local function flat(v: Vector3): Vector3
-	return Vector3.new(v.X, 0, v.Z)
-end
-
--- Slows you to `multiplier` of your speed for `seconds` (used while swinging a weapon).
-function MovementController.slowFor(seconds: number, multiplier: number?)
-	slowUntil = math.max(slowUntil, now() + seconds)
-	slowMultiplier = multiplier or Movement.AttackSlow
-end
-
-function MovementController.isDodging(): boolean
-	return now() < dodgeUntil
-end
-
-function MovementController.setSprintRequested(requested: boolean)
-	sprintRequested = requested
-end
-
--- An attack or ability is about to land; like the server, refuse to roll until it does.
-function MovementController.commit(duration: number)
-	committedUntil = math.max(committedUntil, now() + duration)
-end
-
--- Dodge roll in the direction you're moving (or forward). Returns true if it started.
-function MovementController.dodge(): boolean
-	local character, humanoid, root = heroState()
-	if not (character and humanoid and root) or character:GetAttribute("Downed") or ClientState.MenuOpen then
+function MovementController.spendStamina(amount: number): boolean
+	if stamina < amount * 0.5 then
 		return false
 	end
-	local t = now()
-	if t < dodgeUntil or t < committedUntil or (LocalPlayer:GetAttribute("Stamina") or 0) <= 0 then
-		return false
-	end
-	local direction = flat(humanoid.MoveDirection)
-	if direction.Magnitude < 0.1 then
-		direction = flat(root.CFrame.LookVector)
-	end
-	if direction.Magnitude < 0.01 then
-		return false
-	end
-	dodgeDirection = direction.Unit
-	dodgeUntil = t + Movement.DodgeDuration
-	ClientState.ADS = false
-	sprintRequested = false
-	root.CFrame = CFrame.lookAt(root.Position, root.Position + dodgeDirection)
-	local attachment = Instance.new("Attachment")
-	attachment.Parent = root
-	local velocity = Instance.new("LinearVelocity")
-	velocity.Attachment0 = attachment
-	velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
-	velocity.PrimaryTangentAxis = Vector3.xAxis
-	velocity.SecondaryTangentAxis = Vector3.zAxis
-	velocity.RelativeTo = Enum.ActuatorRelativeTo.World
-	velocity.PlaneVelocity = Vector2.new(dodgeDirection.X, dodgeDirection.Z) * (Movement.DodgeDistance / Movement.DodgeDuration)
-	velocity.MaxForce = 1e6
-	velocity.Parent = root
-	task.delay(Movement.DodgeDuration * 0.85, function()
-		velocity:Destroy()
-		attachment:Destroy()
-	end)
-	AnimationController.playOwn("Dodge_Roll", { FadeTime = 0.05 })
-	EffectsController.playSound("Dodge", nil, 1)
-	Remotes.get("Dodge"):FireServer()
+	stamina = math.max(0, stamina - amount)
+	lastDrain = os.clock()
 	return true
 end
 
--- A hard hit: stagger briefly.
-function MovementController.flinch()
-	local character = heroState()
-	if not character or now() < dodgeUntil then
-		return
-	end
-	flinchUntil = now() + Movement.FlinchDuration
-	AnimationController.playOwn("Hit_Flinch", { FadeTime = 0.05 })
+function MovementController.restoreStamina(amount: number)
+	stamina = math.min(maxStamina(), stamina + amount)
 end
 
-local function turnTowards(root: BasePart, direction: Vector3, degreesPerSecond: number, dt: number)
-	local target = flat(direction)
-	if target.Magnitude < 0.01 then
-		return
-	end
-	local look = flat(root.CFrame.LookVector)
-	local current = math.atan2(-look.X, -look.Z)
-	local desired = math.atan2(-target.X, -target.Z)
-	local delta = (desired - current + math.pi) % (2 * math.pi) - math.pi
-	local step = math.rad(degreesPerSecond) * dt
-	local yaw = current + math.clamp(delta, -step, step)
-	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0)
+function MovementController.stopSprint()
+	sprintHeld = false
+	ClientState.Sprinting = false
 end
 
-local function setSprintAnim(hero: any, sprinting: boolean)
-	local anim = hero and hero.Primary.SprintAnim
-	local wanted = if sprinting then anim else nil
-	if sprintAnimPlaying == wanted then
+function MovementController.slowFor(seconds: number)
+	slowUntil = math.max(slowUntil, os.clock() + seconds)
+end
+
+function MovementController.onFired()
+	if ClientState.Sprinting then
+		MovementController.stopSprint()
+	end
+end
+
+local function currentWeapon(): any
+	local id = LocalPlayer:GetAttribute("Weapon_" .. ClientState.Slot)
+	return if typeof(id) == "string" then Weapons.get(id) else nil
+end
+
+local function startSlide(humanoid: Humanoid, root: BasePart)
+	if os.clock() < slideCooldownUntil then
+		return false
+	end
+	local direction = Vector3.new(humanoid.MoveDirection.X, 0, humanoid.MoveDirection.Z)
+	if direction.Magnitude < 0.2 then
+		return false
+	end
+	if not MovementController.spendStamina(STAMINA.SlideCost * stat("SlideCost")) then
+		return false
+	end
+	slideDir = direction.Unit
+	slideUntil = os.clock() + MOVE.SlideDuration
+	slideCooldownUntil = slideUntil + MOVE.SlideCooldown
+	ClientState.Sliding = true
+	ClientState.Crouching = true
+	MovementController.stopSprint()
+	EffectsController.playSound("Slide", nil, 1)
+	return true
+end
+
+local function material(humanoid: Humanoid): string
+	local floor = humanoid.FloorMaterial
+	if floor == Enum.Material.Snow or floor == Enum.Material.Glacier or floor == Enum.Material.Ice then
+		return "Step_Snow"
+	elseif floor == Enum.Material.Water then
+		return "Step_Water"
+	elseif floor == Enum.Material.Metal or floor == Enum.Material.DiamondPlate or floor == Enum.Material.CorrodedMetal then
+		return "Step_Metal"
+	elseif floor == Enum.Material.Wood or floor == Enum.Material.WoodPlanks then
+		return "Step_Wood"
+	elseif floor == Enum.Material.Grass or floor == Enum.Material.Ground or floor == Enum.Material.Mud or floor == Enum.Material.Sand or floor == Enum.Material.LeafyGrass then
+		return "Step_Dirt"
+	end
+	return "Step_Concrete"
+end
+
+local function step(dt: number)
+	local character, humanoid, root = humanoidAndRoot()
+	ClientState.MaxStamina = maxStamina()
+	if not character or not humanoid or not root then
+		ClientState.Sprinting = false
+		ClientState.Sliding = false
+		stamina = maxStamina()
+		ClientState.Stamina = stamina
 		return
 	end
-	if sprintAnimPlaying then
-		AnimationController.stopOwn(sprintAnimPlaying, 0.15)
+	local t = os.clock()
+	local downed = character:GetAttribute("Downed") == true
+	local rooted = character:GetAttribute("Rooted") == true
+	local canSprint = character:GetAttribute("CanSprint") ~= false
+	local canJump = character:GetAttribute("CanJump") ~= false
+	local using = character:GetAttribute("Using") ~= nil
+	local moveDir = humanoid.MoveDirection
+	local moving = moveDir.Magnitude > 0.1
+	-- Sprint: forward-ish movement only, not while aiming, crouched, using items or blocking.
+	local forward = moving and moveDir:Dot(root.CFrame.LookVector) > 0.3
+	local sprinting = sprintHeld and forward and canSprint and not downed and not rooted and not ClientState.ADS and not using
+		and not ClientState.Blocking and stamina > 1 and not ClientState.Sliding
+	if sprinting and ClientState.Crouching then
+		ClientState.Crouching = false
 	end
-	sprintAnimPlaying = wanted
-	if wanted then
-		AnimationController.playOwn(wanted, { Looped = true, FadeTime = 0.15 })
+	ClientState.Sprinting = sprinting
+	-- Stamina
+	if sprinting then
+		stamina = math.max(0, stamina - STAMINA.SprintPerSecond * stat("SprintCost") * dt)
+		lastDrain = t
+	elseif ClientState.Blocking then
+		stamina = math.max(0, stamina - STAMINA.BlockPerSecond * dt)
+		lastDrain = t
+	elseif t - lastDrain > STAMINA.RegenDelay then
+		stamina = math.min(maxStamina(), stamina + STAMINA.RegenPerSecond * dt)
+	end
+	ClientState.Stamina = stamina
+	-- Speed
+	local weapon = currentWeapon()
+	local speed = MOVE.WalkSpeed
+	if downed then
+		speed = MOVE.DownedSpeed
+	elseif ClientState.Sliding then
+		local a = math.clamp((slideUntil - t) / MOVE.SlideDuration, 0, 1)
+		speed = MOVE.CrouchSpeed + (MOVE.SlideSpeed - MOVE.CrouchSpeed) * a
+		humanoid:Move(slideDir, false)
+		if t >= slideUntil then
+			ClientState.Sliding = false
+		end
+	elseif sprinting then
+		speed = MOVE.SprintSpeed
+	elseif ClientState.Crouching then
+		speed = MOVE.CrouchSpeed
+	end
+	if not downed then
+		if ClientState.AdsAlpha > 0.05 and weapon and weapon.AdsWalk and stat("FireWalk") < 1 then
+			speed *= 1 + (weapon.AdsWalk - 1) * ClientState.AdsAlpha
+		end
+		if ClientState.Reloading and weapon and weapon.ReloadWalk then
+			speed *= weapon.ReloadWalk
+		end
+		if using then
+			speed *= 0.5
+		end
+		if t < slowUntil then
+			speed *= 0.6
+		end
+		if ClientState.Blocking then
+			speed *= 0.6
+		end
+	end
+	speed *= character:GetAttribute("SpeedMult") or 1
+	if rooted then
+		speed = 0
+	end
+	-- Ease into speed changes so movement has weight.
+	local rate = math.clamp(dt / MOVE.AccelTime, 0, 1)
+	currentSpeed += (speed - currentSpeed) * rate
+	humanoid.WalkSpeed = currentSpeed
+	-- Jumping
+	local jumpReady = canJump and not downed and not rooted and t >= jumpCooldownUntil and stamina >= STAMINA.JumpCost and not ClientState.Crouching
+	humanoid.UseJumpPower = true
+	humanoid.JumpPower = if jumpReady then MOVE.JumpPower else 0
+	-- Footsteps
+	local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
+	if grounded and moving and currentSpeed > 4 and not ClientState.Sliding and not downed then
+		local interval = if sprinting then 0.3 elseif ClientState.Crouching then 0.62 else 0.44
+		stepTimer += dt
+		if stepTimer >= interval then
+			stepTimer = 0
+			EffectsController.playSound(material(humanoid), nil, if ClientState.Crouching then 0.45 elseif sprinting then 1.2 else 0.8)
+		end
+	else
+		stepTimer = 0.3
+	end
+	-- Falling
+	if not grounded then
+		fallStartY = math.max(fallStartY or root.Position.Y, root.Position.Y)
+	elseif fallStartY then
+		local height = fallStartY - root.Position.Y
+		fallStartY = nil
+		if height > 3 then
+			FPSCamera.land(math.clamp(height / 30, 0.05, 0.6))
+			EffectsController.playSound(if height > 10 then "Land_Hard" else "Land_Soft", nil, 1)
+		end
+		if height > MOVE.FallDamageHeight then
+			local rolled = t - crouchPressedAt <= MOVE.RollWindow + 0.1
+			Remotes.get("Stance"):FireServer({ Fall = height, Roll = rolled, Ads = ClientState.ADS, Sprint = false, Crouch = ClientState.Crouching })
+			if rolled then
+				EffectsController.notify("Rolled the landing", Color3.fromRGB(200, 220, 170))
+			end
+		end
 	end
 end
 
 function MovementController.init()
-	RunService:BindToRenderStep("ZombieSiegeMovement", Enum.RenderPriority.Input.Value + 1, function(dt)
-		local character, humanoid, root, hero = heroState()
-		if not (character and humanoid and root and hero) then
-			local anyHumanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-			if anyHumanoid then
-				anyHumanoid.AutoRotate = true
-			end
-			if ClientState.Sprinting then
-				ClientState.Sprinting = false
-			end
-			return
+	ContextActionService:BindAction("SiegeSprint", function(_, state)
+		if state == Enum.UserInputState.Begin then
+			sprintHeld = true
+		elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+			sprintHeld = false
 		end
-		local t = now()
-		local downed = character:GetAttribute("Downed") == true
-		local base = humanoid:GetAttribute("BaseWalkSpeed")
-		if typeof(base) ~= "number" then
-			base = hero.WalkSpeed
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift)
+	ContextActionService:BindAction("SiegeSprintPad", function(_, state)
+		if state == Enum.UserInputState.Begin then
+			sprintHeld = not sprintHeld
 		end
-		local move = flat(humanoid.MoveDirection)
-		local moving = move.Magnitude > 0.1
-		local dodging = t < dodgeUntil
-
-		-- Speed: build up from StartSpeed to full over Acceleration seconds.
-		if moving then
-			speedFactor = math.min(1, speedFactor + dt / Movement.Acceleration)
-		else
-			speedFactor = 0
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.KeyCode.ButtonL3)
+	ContextActionService:BindAction("SiegeCrouch", function(_, state)
+		if state ~= Enum.UserInputState.Begin then
+			return Enum.ContextActionResult.Sink
 		end
-		local multiplier = Movement.StartSpeed + (1 - Movement.StartSpeed) * speedFactor
-		local stamina = LocalPlayer:GetAttribute("Stamina") or 0
-		local sprinting = sprintRequested and moving and stamina > 0 and not ClientState.ADS and not dodging and not downed and not ClientState.Attacking
-		if sprinting ~= ClientState.Sprinting then
-			ClientState.Sprinting = sprinting
-			Remotes.get("Sprint"):FireServer(sprinting)
+		crouchPressedAt = os.clock()
+		local character, humanoid, root = humanoidAndRoot()
+		if not character or not humanoid or not root or character:GetAttribute("Downed") then
+			return Enum.ContextActionResult.Sink
 		end
-		setSprintAnim(hero, sprinting)
-		if sprinting then
-			multiplier *= Movement.SprintMultiplier
+		if ClientState.Sprinting and startSlide(humanoid, root) then
+			return Enum.ContextActionResult.Sink
 		end
-		if ClientState.ADS then
-			multiplier *= hero.Primary.AdsSpeedMultiplier or Movement.AdsSlow
-		end
-		local attacking = t < slowUntil
-		if attacking then
-			multiplier *= slowMultiplier
-		end
-		if t < flinchUntil then
-			multiplier *= Movement.FlinchSlow
-		end
-		if dodging then
-			multiplier = 0 -- the roll's own velocity moves you
-		end
-		humanoid.WalkSpeed = base * multiplier
-
-		-- Turning: limited rate, faster when the camera is locked so aiming stays responsive.
-		humanoid.AutoRotate = false
-		if dodging then
-			turnTowards(root, dodgeDirection, 2000, dt)
-		elseif CameraController.isLocked() then
-			turnTowards(root, workspace.CurrentCamera.CFrame.LookVector, if attacking then 300 else 900, dt)
-		elseif ClientState.Attacking or ClientState.ADS then
-			turnTowards(root, CameraController.aimPoint() - root.Position, if attacking then 300 else Movement.TurnRate, dt)
-		elseif moving then
-			turnTowards(root, move, if attacking then 200 else Movement.TurnRate, dt)
-		end
-	end)
-
-	Remotes.get("Flinch").OnClientEvent:Connect(function()
-		MovementController.flinch()
-		EffectsController.addShake(0.35)
-	end)
-
-	LocalPlayer.CharacterAdded:Connect(function()
-		speedFactor = 0
-		sprintRequested = false
-		sprintAnimPlaying = nil
-		dodgeUntil = 0
-		flinchUntil = 0
-		slowUntil = 0
+		ClientState.Crouching = not ClientState.Crouching
+		EffectsController.playSound("Crouch", nil, 1)
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.KeyCode.C, Enum.KeyCode.ButtonB)
+	LocalPlayer.CharacterAdded:Connect(function(character)
+		stamina = maxStamina()
+		ClientState.Crouching = false
+		ClientState.Sliding = false
 		ClientState.Sprinting = false
-		ClientState.ADS = false
+		currentSpeed = 0
+		fallStartY = nil
+		local humanoid = character:WaitForChild("Humanoid", 5) :: Humanoid?
+		if humanoid then
+			humanoid.StateChanged:Connect(function(_, new)
+				if new == Enum.HumanoidStateType.Jumping then
+					local t = os.clock()
+					stamina = math.max(0, stamina - STAMINA.JumpCost)
+					lastDrain = t
+					jumpStack = if t - jumpCooldownUntil < 1.2 then jumpStack + 1 else 0
+					jumpCooldownUntil = t + MOVE.JumpCooldown + MOVE.JumpCooldownStack * jumpStack
+					EffectsController.playSound("Jump", nil, 1)
+				end
+			end)
+		end
 	end)
+	Remotes.get("Fx").OnClientEvent:Connect(function(kind, data)
+		if kind == "Stamina" and typeof(data) == "table" and typeof(data.Amount) == "number" then
+			MovementController.restoreStamina(data.Amount)
+		end
+	end)
+	Remotes.get("Knockback").OnClientEvent:Connect(function(velocity)
+		local _, _, root = humanoidAndRoot()
+		if root and typeof(velocity) == "Vector3" then
+			root.AssemblyLinearVelocity += velocity
+		end
+	end)
+	RunService:BindToRenderStep("SiegeMovement", Enum.RenderPriority.Input.Value + 1, step)
 end
 
 return MovementController

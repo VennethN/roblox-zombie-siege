@@ -20,6 +20,9 @@
         },
         "NpcFactory": {
           "$path": "src/match/server/Systems/NpcFactory.luau"
+        },
+        "DataService": {
+          "$path": "src/match/server/Systems/DataService.luau"
         }
       }
     },
@@ -34,6 +37,9 @@
         "Client": {
           "$path": "src/lobby/client"
         }
+      },
+      "StarterCharacterScripts": {
+        "$className": "StarterCharacterScripts"
       }
     },
     "Lighting": {

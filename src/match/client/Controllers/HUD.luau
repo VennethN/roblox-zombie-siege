@@ -1,954 +1,842 @@
--- In-match HUD, laid out like the concept art:
---   top left     squad list (every player and bot: portrait, name, health, shield, downed)
---   top centre   ZOMBIE SIEGE title, wave line, core health, boss bar
---   bottom left  your portrait, HP, shield and stamina, coins and cards
---   bottom right abilities (icons, names, cooldowns), ammo and fire mode for the Commando
---   centre       crosshair (red dot while aiming down sights), hit markers, banners, downed overlay
--- plus the end-of-match results. Attributes it reads are listed in docs/SCIFI_CONTRACT.md; any that
--- aren't set yet just hide their element.
+-- The in-run HUD: act, site, objective and wave progress; a compass with the beacon, supply, evac and
+-- teammates; the body diagram (limbs, fractures), health, stamina and status effects; scrip; the weapon,
+-- ammo, fire mode and slots; abilities; the squad; crosshair, hit markers and damage direction; the
+-- downed and dead overlays; the scope; notifications and banners.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Cards = require(Shared.Config.Cards)
-local Heroes = require(Shared.Config.Heroes)
+local Weapons = require(Shared.Config.Weapons)
+local Items = require(Shared.Config.Items)
+local Classes = require(Shared.Config.Classes)
 local Remotes = require(Shared.Remotes)
-local Util = require(Shared.Util)
-local ClientState = require(Shared.UI.ClientState)
-local Images = require(Shared.UI.Images)
 local UIKit = require(Shared.UI.UIKit)
+local Images = require(Shared.UI.Images)
+local ClientState = require(Shared.UI.ClientState)
+local EffectsController = require(script.Parent.EffectsController)
+local WeaponController = require(script.Parent.WeaponController)
 
 local LocalPlayer = Players.LocalPlayer
 local GameState = ReplicatedStorage:WaitForChild("GameState")
 local C = UIKit.Colors
+local F = UIKit.Fonts
 
 local HUD = {}
 
-type SquadRow = {
-	Frame: Frame,
-	Portrait: ImageLabel,
-	Badge: TextLabel,
-	Name: TextLabel,
-	Health: UIKit.Bar,
-	Shield: UIKit.Bar,
-	Down: TextLabel,
-}
-type Slot = { Frame: Frame, Icon: ImageLabel, Key: TextLabel, Glyph: TextLabel, Name: TextLabel, Shade: Frame, Time: TextLabel, Stroke: UIStroke }
-
 local gui: ScreenGui
-local waveLabel: TextLabel
-local subLabel: TextLabel
-local coreBar: UIKit.Bar
-local bossFrame: Frame
-local bossBar: UIKit.Bar
-local bossName: TextLabel
-local squadList: Frame
-local squadRows: { SquadRow } = {}
-local selfPortrait: ImageLabel
-local selfBadge: TextLabel
-local heroLabel: TextLabel
-local hpLabel: TextLabel
-local healthBar: UIKit.Bar
-local shieldBar: UIKit.Bar
-local shieldLabel: TextLabel
-local staminaBar: UIKit.Bar
-local staminaLabel: TextLabel
-local coinsLabel: TextLabel
-local cardsLabel: TextLabel
-local slots: { [string]: Slot } = {}
-local abilityRow: Frame
-local ammoPanel: Frame
-local ammoLabel: TextLabel
-local reserveLabel: TextLabel
-local fireModeLabel: TextLabel
-local crosshair: Frame
-local redDot: Frame
-local scope: Frame
-local hitMarker: Frame
-local banner: TextLabel
-local downedLabel: TextLabel
-local resultsFrame: Frame?
-local helpLabel: TextLabel
+local refs: { [string]: any } = {}
+local hitAlpha = 0
+local hitKill = false
+local damageMarks: { { Frame: Frame, From: Vector3, Ends: number } } = {}
 
-local SLOT_KEYS = { "Primary", "Heavy", "Q", "E", "F" }
-local SLOT_INPUT = { Primary = "LMB", Heavy = "RMB", Q = "Q", E = "E", F = "F" }
-local MAX_SQUAD_ROWS = 6
-local bannerToken: {}? = nil
-local hitToken: {}? = nil
-
-local function heroOf(name: any): any
-	return if typeof(name) == "string" and name ~= "" then Heroes[name] else nil
+local function now(): number
+	return workspace:GetServerTimeNow()
 end
 
-local function slotName(hero: any, key: string): string
-	if key == "Primary" then
-		return hero.Primary.Label
-	elseif key == "Heavy" then
-		return if hero.Primary.Type == "Gun" then "Aim Down Sights" else "Heavy Attack"
-	end
-	return hero.Abilities[key].Name
+local function fmtTime(seconds: number): string
+	seconds = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
-local function iconName(heroName: string, key: string): string
-	return string.format("Icon_%s_%s", heroName, key)
+local function label(parent: Instance, text: string, props: { [string]: any }?): TextLabel
+	local l = UIKit.label(parent, text, props)
+	l.TextStrokeTransparency = 0.6
+	l.TextStrokeColor3 = Color3.new(0, 0, 0)
+	return l
 end
 
 ---------------------------------------------------------------------------------------------------
 -- Building
 
 local function buildTop()
-	local top = UIKit.panel(gui, {
+	local top = UIKit.frame(gui, {
+		Name = "Top",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.fromOffset(470, 104),
-	})
-	-- Title plate.
-	local plate = UIKit.frame(top, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0, 0),
-		Size = UDim2.fromOffset(260, 30),
-		BackgroundColor3 = Color3.fromRGB(12, 26, 32),
-		BackgroundTransparency = 0.05,
-		ZIndex = 3,
-	})
-	UIKit.stroke(plate, C.Accent, 1.5, 0.2)
-	UIKit.label(plate, "ZOMBIE SIEGE", {
-		Size = UDim2.fromScale(1, 1),
-		Font = UIKit.Fonts.Title,
-		TextSize = 18,
-		TextColor3 = C.Text,
-		ZIndex = 4,
-	})
-	waveLabel = UIKit.label(top, "", {
-		Position = UDim2.fromOffset(10, 22),
-		Size = UDim2.new(1, -20, 0, 28),
-		Font = UIKit.Fonts.Title,
-		TextSize = 17,
-		TextColor3 = C.Text,
-	})
-	coreBar = UIKit.bar(top, UDim2.new(1, -32, 0, 14), C.Good, { Position = UDim2.fromOffset(16, 54) }, 20)
-	coreBar.Label.Text = ""
-	subLabel = UIKit.label(top, "", {
-		Position = UDim2.fromOffset(10, 72),
-		Size = UDim2.new(1, -20, 0, 26),
-		TextSize = 13,
-		Font = UIKit.Fonts.Body,
-		TextColor3 = C.Muted,
-	})
-
-	bossFrame = UIKit.panel(gui, {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 124),
-		Size = UDim2.fromOffset(560, 46),
-		Visible = false,
-	}, C.Bad)
-	bossName = UIKit.label(bossFrame, "", {
-		Position = UDim2.fromOffset(12, 3),
-		Size = UDim2.new(1, -24, 0, 18),
-		Font = UIKit.Fonts.Title,
-		TextSize = 13,
-		TextColor3 = C.Bad,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	bossBar = UIKit.bar(bossFrame, UDim2.new(1, -24, 0, 14), C.Bad, { Position = UDim2.fromOffset(12, 24) }, 10)
-end
-
-local function buildSquadList()
-	squadList = UIKit.frame(gui, {
-		Position = UDim2.fromOffset(14, 14),
-		Size = UDim2.fromOffset(250, 60 * MAX_SQUAD_ROWS),
+		Size = UDim2.fromOffset(520, 92),
 		BackgroundTransparency = 1,
 	})
-	UIKit.list(squadList, Enum.FillDirection.Vertical, 6)
-	for index = 1, MAX_SQUAD_ROWS do
-		local row = UIKit.panel(squadList, { Size = UDim2.fromOffset(250, 54), LayoutOrder = index, Visible = false })
-		local portrait = Instance.new("ImageLabel")
-		portrait.Size = UDim2.fromOffset(44, 44)
-		portrait.Position = UDim2.fromOffset(5, 5)
-		portrait.BackgroundColor3 = Color3.fromRGB(16, 24, 32)
-		portrait.BorderSizePixel = 0
-		portrait.ScaleType = Enum.ScaleType.Crop
-		portrait.Parent = row
-		UIKit.corner(portrait, 3)
-		UIKit.stroke(portrait, C.Accent, 1, 0.5)
-		local badge = UIKit.badge(row, "?", C.Accent, { Size = UDim2.fromOffset(44, 44), Position = UDim2.fromOffset(5, 5), Visible = false })
-		local name = UIKit.label(row, "", {
-			Position = UDim2.fromOffset(56, 4),
-			Size = UDim2.new(1, -62, 0, 18),
-			Font = UIKit.Fonts.Title,
-			TextSize = 11,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
+	refs.Act = label(top, "", { Size = UDim2.new(1, 0, 0, 26), Font = F.Heading, TextSize = 24, TextColor3 = C.Accent })
+	refs.Objective = label(top, "", { Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 20), Font = F.Body, TextSize = 15, TextColor3 = C.Text })
+	local bar = UIKit.bar(top, UDim2.new(0.7, 0, 0, 10), C.Accent, { Position = UDim2.new(0.15, 0, 0, 52) })
+	refs.WaveBar = bar
+	refs.Timer = label(top, "", { Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 22), Font = F.Mono, TextSize = 17, TextColor3 = C.Bone })
+	-- Compass
+	local compass = UIKit.frame(gui, {
+		Name = "Compass",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 106),
+		Size = UDim2.fromOffset(420, 22),
+		BackgroundTransparency = 0.6,
+		ClipsDescendants = true,
+	})
+	UIKit.stroke(compass, C.Bone, 1, 0.8)
+	refs.Compass = compass
+	refs.CompassMarks = {}
+	for i, letter in { "N", "NE", "E", "SE", "S", "SW", "W", "NW" } do
+		local mark = label(compass, letter, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(26, 18),
+			Font = F.Mono,
+			TextSize = if #letter == 1 then 14 else 11,
+			TextColor3 = if letter == "N" then C.Accent else C.Muted,
 		})
-		local health = UIKit.bar(row, UDim2.new(1, -64, 0, 10), C.Good, { Position = UDim2.fromOffset(56, 25) }, 5)
-		local shield = UIKit.bar(row, UDim2.new(1, -64, 0, 6), C.Shield, { Position = UDim2.fromOffset(56, 39) })
-		local down = UIKit.label(row, "DOWN", {
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -6, 0, 4),
-			Size = UDim2.fromOffset(60, 16),
-			Font = UIKit.Fonts.Heading,
-			TextSize = 12,
-			TextColor3 = C.Bad,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			Visible = false,
-		})
-		squadRows[index] = { Frame = row, Portrait = portrait, Badge = badge, Name = name, Health = health, Shield = shield, Down = down }
+		refs.CompassMarks[i] = { Label = mark, Angle = (i - 1) * 45 }
 	end
+	refs.CompassPins = {}
+	refs.Banner = label(gui, "", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.3),
+		Size = UDim2.fromOffset(900, 64),
+		Font = F.Title,
+		TextSize = 52,
+		TextColor3 = C.Text,
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	})
+	refs.BannerSub = label(gui, "", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.3, 46),
+		Size = UDim2.fromOffset(900, 28),
+		Font = F.Body,
+		TextSize = 20,
+		TextColor3 = C.Bone,
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	})
+	refs.Notify = label(gui, "", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -230),
+		Size = UDim2.fromOffset(700, 26),
+		Font = F.Body,
+		TextSize = 18,
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	})
+	refs.Hint = label(gui, "", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -200),
+		Size = UDim2.fromOffset(700, 22),
+		Font = F.Body,
+		TextSize = 15,
+		TextColor3 = C.Accent,
+	})
 end
 
-local playerPanel: Frame
+local LIMB_BOXES = {
+	{ "Head", UDim2.fromOffset(19, 0), UDim2.fromOffset(18, 18) },
+	{ "Torso", UDim2.fromOffset(15, 20), UDim2.fromOffset(26, 32) },
+	{ "LeftArm", UDim2.fromOffset(4, 20), UDim2.fromOffset(9, 30) },
+	{ "RightArm", UDim2.fromOffset(43, 20), UDim2.fromOffset(9, 30) },
+	{ "LeftLeg", UDim2.fromOffset(15, 54), UDim2.fromOffset(12, 34) },
+	{ "RightLeg", UDim2.fromOffset(29, 54), UDim2.fromOffset(12, 34) },
+}
 
-local function buildPlayerPanel()
+local function buildVitals()
 	local panel = UIKit.panel(gui, {
+		Name = "Vitals",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 14, 1, -14),
-		Size = UDim2.fromOffset(360, 120),
+		Position = UDim2.new(0, 18, 1, -18),
+		Size = UDim2.fromOffset(330, 112),
+		BackgroundTransparency = 0.35,
 	})
-	playerPanel = panel
-	selfPortrait = Instance.new("ImageLabel")
-	selfPortrait.Size = UDim2.fromOffset(92, 92)
-	selfPortrait.Position = UDim2.fromOffset(12, 14)
-	selfPortrait.BackgroundColor3 = Color3.fromRGB(16, 24, 32)
-	selfPortrait.BorderSizePixel = 0
-	selfPortrait.ScaleType = Enum.ScaleType.Crop
-	selfPortrait.Parent = panel
-	UIKit.corner(selfPortrait, 4)
-	UIKit.stroke(selfPortrait, C.Accent, 1.5, 0.3)
-	selfBadge = UIKit.badge(panel, "?", C.Accent, { Size = UDim2.fromOffset(92, 92), Position = UDim2.fromOffset(12, 14), Visible = false })
-	heroLabel = UIKit.label(panel, "", {
-		Position = UDim2.fromOffset(116, 8),
-		Size = UDim2.new(1, -128, 0, 16),
-		Font = UIKit.Fonts.Title,
-		TextSize = 11,
-		TextColor3 = C.Muted,
+	local body = UIKit.frame(panel, { Position = UDim2.fromOffset(10, 12), Size = UDim2.fromOffset(56, 90), BackgroundTransparency = 1 })
+	refs.Limbs = {}
+	for _, spec in LIMB_BOXES do
+		local box = UIKit.frame(body, { Position = spec[2], Size = spec[3], BackgroundColor3 = C.Good, BackgroundTransparency = 0.15 })
+		UIKit.corner(box, 2)
+		refs.Limbs[spec[1]] = box
+	end
+	refs.Health = UIKit.bar(panel, UDim2.fromOffset(236, 18), C.Good, { Position = UDim2.fromOffset(80, 12) })
+	refs.Stamina = UIKit.bar(panel, UDim2.fromOffset(236, 6), C.Stamina, { Position = UDim2.fromOffset(80, 36) })
+	refs.Status = label(panel, "", {
+		Position = UDim2.fromOffset(80, 46),
+		Size = UDim2.fromOffset(240, 34),
 		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	hpLabel = UIKit.label(panel, "", {
-		Position = UDim2.fromOffset(116, 22),
-		Size = UDim2.new(1, -128, 0, 30),
-		Font = UIKit.Fonts.Title,
-		TextSize = 24,
-		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Font = F.Body,
+		TextSize = 13,
+		TextColor3 = C.Bone,
 		RichText = true,
 	})
-	healthBar = UIKit.bar(panel, UDim2.new(1, -128, 0, 14), C.Good, { Position = UDim2.fromOffset(116, 54) }, 8)
-	healthBar.Label.Text = ""
-	shieldBar = UIKit.bar(panel, UDim2.new(1, -128, 0, 8), C.Shield, { Position = UDim2.fromOffset(116, 74) })
-	shieldLabel = UIKit.label(panel, "", {
-		Position = UDim2.fromOffset(116, 82),
-		Size = UDim2.new(0.5, -64, 0, 14),
-		Font = UIKit.Fonts.Body,
-		TextSize = 11,
-		TextColor3 = C.Shield,
+	refs.Scrip = label(panel, "", {
+		Position = UDim2.fromOffset(80, 84),
+		Size = UDim2.fromOffset(240, 20),
 		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	staminaBar = UIKit.bar(panel, UDim2.new(1, -128, 0, 6), C.Stamina, { Position = UDim2.fromOffset(116, 98) })
-	staminaLabel = UIKit.label(panel, "STAMINA", {
-		Position = UDim2.fromOffset(116, 104),
-		Size = UDim2.new(1, -128, 0, 14),
-		Font = UIKit.Fonts.Body,
-		TextSize = 10,
-		TextColor3 = C.Stamina,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	coinsLabel = UIKit.label(panel, "", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 82),
-		Size = UDim2.fromOffset(120, 14),
-		Font = UIKit.Fonts.Heading,
-		TextSize = 13,
+		Font = F.Mono,
+		TextSize = 16,
 		TextColor3 = C.Gold,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	})
-	cardsLabel = UIKit.label(gui, "", {
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 16, 1, -142),
-		Size = UDim2.fromOffset(420, 40),
-		TextSize = 12,
-		Font = UIKit.Fonts.Light,
-		TextColor3 = Color3.fromRGB(215, 180, 255),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Bottom,
-		TextStrokeTransparency = 0.5,
-		Visible = false,
 	})
 end
 
-local function buildAbilities()
-	abilityRow = UIKit.frame(gui, {
+local function buildWeapon()
+	local panel = UIKit.panel(gui, {
+		Name = "Weapon",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -14, 1, -14),
-		Size = UDim2.fromOffset(#SLOT_KEYS * 82 + (#SLOT_KEYS - 1) * 8, 104),
+		Position = UDim2.new(1, -18, 1, -18),
+		Size = UDim2.fromOffset(330, 112),
+		BackgroundTransparency = 0.35,
+	})
+	refs.WeaponName = label(panel, "", {
+		Position = UDim2.fromOffset(12, 8),
+		Size = UDim2.fromOffset(200, 20),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Font = F.Heading,
+		TextSize = 18,
+	})
+	refs.FireMode = label(panel, "", {
+		Position = UDim2.fromOffset(12, 28),
+		Size = UDim2.fromOffset(200, 16),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Font = F.Mono,
+		TextSize = 13,
+		TextColor3 = C.Muted,
+	})
+	refs.Mag = label(panel, "", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -78, 0, 4),
+		Size = UDim2.fromOffset(110, 46),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Font = F.Mono,
+		TextSize = 40,
+	})
+	refs.Reserve = label(panel, "", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 22),
+		Size = UDim2.fromOffset(64, 24),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Font = F.Mono,
+		TextSize = 18,
+		TextColor3 = C.Muted,
+	})
+	local slots = UIKit.frame(panel, { Position = UDim2.fromOffset(10, 56), Size = UDim2.new(1, -20, 0, 48), BackgroundTransparency = 1 })
+	UIKit.list(slots, Enum.FillDirection.Horizontal, 4)
+	refs.Slots = {}
+	for slot = 1, 5 do
+		local box = UIKit.frame(slots, { Size = UDim2.fromOffset(58, 48), BackgroundColor3 = C.PanelLight, BackgroundTransparency = 0.3, LayoutOrder = slot })
+		UIKit.corner(box, 3)
+		local stroke = UIKit.stroke(box, C.Accent, 1, 0.9)
+		local key = label(box, tostring(slot), { Position = UDim2.fromOffset(3, 1), Size = UDim2.fromOffset(12, 12), Font = F.Mono, TextSize = 11, TextColor3 = C.Muted, TextXAlignment = Enum.TextXAlignment.Left })
+		local icon = Instance.new("ImageLabel")
+		icon.BackgroundTransparency = 1
+		icon.Position = UDim2.fromOffset(9, 6)
+		icon.Size = UDim2.fromOffset(40, 30)
+		icon.ScaleType = Enum.ScaleType.Fit
+		icon.Parent = box
+		local text = label(box, "", { Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 14), Font = F.Body, TextSize = 11, TextColor3 = C.Bone })
+		refs.Slots[slot] = { Box = box, Stroke = stroke, Icon = icon, Text = text, Key = key }
+	end
+	-- Abilities
+	local abilities = UIKit.frame(gui, {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -358, 1, -18),
+		Size = UDim2.fromOffset(124, 60),
 		BackgroundTransparency = 1,
 	})
-	UIKit.list(abilityRow, Enum.FillDirection.Horizontal, 8, Enum.HorizontalAlignment.Right)
-	for index, key in SLOT_KEYS do
-		local holder = UIKit.frame(abilityRow, { Size = UDim2.fromOffset(82, 104), BackgroundTransparency = 1, LayoutOrder = index })
-		local frame = UIKit.panel(holder, { Size = UDim2.fromOffset(82, 74) })
-		local stroke = frame:FindFirstChildOfClass("UIStroke") :: UIStroke
+	UIKit.list(abilities, Enum.FillDirection.Horizontal, 6)
+	refs.Abilities = {}
+	for i, slot in { "Q", "F" } do
+		local box = UIKit.panel(abilities, { Size = UDim2.fromOffset(58, 58), BackgroundTransparency = 0.35, LayoutOrder = i })
 		local icon = Instance.new("ImageLabel")
-		icon.AnchorPoint = Vector2.new(0.5, 0.5)
-		icon.Position = UDim2.fromScale(0.5, 0.5)
-		icon.Size = UDim2.fromOffset(56, 56)
 		icon.BackgroundTransparency = 1
-		icon.Parent = frame
-		local glyph = UIKit.label(frame, "", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(60, 34),
-			Font = UIKit.Fonts.Title,
-			TextSize = 22,
-			TextColor3 = C.Accent,
-		})
-		local shade = UIKit.frame(frame, { Size = UDim2.fromScale(1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, ZIndex = 4 })
-		local time = UIKit.label(frame, "", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(1, 0.5),
-			Font = UIKit.Fonts.Title,
-			TextSize = 20,
-			ZIndex = 5,
-			TextStrokeTransparency = 0.3,
-		})
-		local keyLabel = UIKit.label(frame, SLOT_INPUT[key], {
-			Position = UDim2.fromOffset(5, 3),
-			Size = UDim2.fromOffset(40, 14),
-			Font = UIKit.Fonts.Heading,
-			TextSize = 11,
-			TextColor3 = C.Orange,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ZIndex = 5,
-		})
-		local name = UIKit.label(holder, "", {
-			Position = UDim2.fromOffset(-6, 76),
-			Size = UDim2.new(1, 12, 0, 28),
-			Font = UIKit.Fonts.Body,
-			TextSize = 11,
-			TextColor3 = C.Text,
-			TextStrokeTransparency = 0.5,
-			TextYAlignment = Enum.TextYAlignment.Top,
-		})
-		slots[key] = { Frame = frame, Icon = icon, Key = keyLabel, Glyph = glyph, Name = name, Shade = shade, Time = time, Stroke = stroke }
+		icon.Position = UDim2.fromOffset(9, 6)
+		icon.Size = UDim2.fromOffset(40, 40)
+		icon.Parent = box
+		local key = label(box, slot, { Position = UDim2.fromOffset(3, 2), Size = UDim2.fromOffset(14, 14), Font = F.Mono, TextSize = 12, TextColor3 = C.Accent })
+		local name = label(box, "", { Position = UDim2.fromOffset(2, 40), Size = UDim2.new(1, -4, 0, 16), Font = F.Body, TextSize = 9, TextColor3 = C.Bone, TextScaled = true })
+		local shade = UIKit.frame(box, { Size = UDim2.fromScale(1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, ZIndex = 5 })
+		local count = label(box, "", { Size = UDim2.fromScale(1, 1), Font = F.Mono, TextSize = 20, ZIndex = 6 })
+		refs.Abilities[slot] = { Icon = icon, Name = name, Shade = shade, Count = count, Key = key }
 	end
+end
 
-	ammoPanel = UIKit.panel(gui, {
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -14, 1, -126),
-		Size = UDim2.fromOffset(190, 58),
-		Visible = false,
-	}, C.Orange)
-	ammoLabel = UIKit.label(ammoPanel, "", {
-		Position = UDim2.fromOffset(10, 4),
-		Size = UDim2.new(0.55, -10, 1, -8),
-		Font = UIKit.Fonts.Title,
-		TextSize = 30,
-		TextXAlignment = Enum.TextXAlignment.Right,
+local function buildSquad()
+	local list = UIKit.frame(gui, {
+		Name = "Squad",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -18, 0, 150),
+		Size = UDim2.fromOffset(200, 220),
+		BackgroundTransparency = 1,
 	})
-	reserveLabel = UIKit.label(ammoPanel, "", {
-		Position = UDim2.new(0.55, 4, 0, 8),
-		Size = UDim2.new(0.45, -14, 0, 22),
-		Font = UIKit.Fonts.Title,
-		TextSize = 15,
-		TextColor3 = C.Muted,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	fireModeLabel = UIKit.label(ammoPanel, "", {
-		Position = UDim2.new(0.55, 4, 0, 32),
-		Size = UDim2.new(0.45, -14, 0, 16),
-		Font = UIKit.Fonts.Heading,
-		TextSize = 12,
-		TextColor3 = C.Orange,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
+	UIKit.list(list, Enum.FillDirection.Vertical, 6)
+	refs.SquadList = list
+	refs.SquadRows = {}
 end
 
 local function buildCenter()
-	crosshair = UIKit.frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34), BackgroundTransparency = 1 })
-	local ring = UIKit.frame(crosshair, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 1 })
-	UIKit.corner(ring, 13)
-	UIKit.stroke(ring, Color3.new(1, 1, 1), 1.5, 0.35)
-	for _, spec in { { 0, -15, 2, 8 }, { 0, 15, 2, 8 }, { -15, 0, 8, 2 }, { 15, 0, 8, 2 } } do
-		UIKit.frame(crosshair, {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, spec[1], 0.5, spec[2]),
-			Size = UDim2.fromOffset(spec[3], spec[4]),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0.1,
-		})
-	end
-	local dot = UIKit.frame(crosshair, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(3, 3), BackgroundColor3 = C.Accent, BackgroundTransparency = 0 })
-	UIKit.corner(dot, 2)
-
-	redDot = UIKit.frame(gui, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(6, 6),
-		BackgroundColor3 = Color3.fromRGB(255, 50, 40),
-		BackgroundTransparency = 0,
-		Visible = false,
-	})
-	UIKit.corner(redDot, 3)
-	UIKit.stroke(redDot, Color3.fromRGB(255, 120, 100), 2, 0.6)
-
-	-- The Marksman's scope: a round window whose very thick black outline covers the rest of the
-	-- screen, with fine cross hairs and a violet centre dot.
-	scope = UIKit.frame(gui, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.86, 0.86),
-		SizeConstraint = Enum.SizeConstraint.RelativeYY,
-		BackgroundTransparency = 1,
-		Visible = false,
-		ZIndex = 0,
-	})
-	local window = Instance.new("UICorner")
-	window.CornerRadius = UDim.new(0.5, 0)
-	window.Parent = scope
-	local blackout = Instance.new("UIStroke")
-	blackout.Color = Color3.new(0, 0, 0)
-	blackout.Thickness = 2500
-	blackout.Transparency = 0.02
-	blackout.Parent = scope
-	for _, spec in { { UDim2.new(1, 0, 0, 1) }, { UDim2.new(0, 1, 1, 0) } } do
-		UIKit.frame(scope, {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = spec[1],
-			BackgroundColor3 = Color3.new(0, 0, 0),
-			BackgroundTransparency = 0.2,
-			ZIndex = 0,
-		})
-	end
-	local scopeDot = UIKit.frame(scope, {
+	local dot = UIKit.frame(gui, {
+		Name = "Crosshair",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(4, 4),
-		BackgroundColor3 = Color3.fromRGB(190, 140, 255),
-		BackgroundTransparency = 0,
-		ZIndex = 0,
+		BackgroundColor3 = C.Text,
+		BackgroundTransparency = 0.25,
 	})
-	UIKit.corner(scopeDot, 2)
-
-	hitMarker = UIKit.frame(gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 1, Visible = false })
-	for _, spec in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-		UIKit.frame(hitMarker, {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, spec[1] * 9, 0.5, spec[2] * 9),
-			Size = UDim2.fromOffset(9, 2),
-			Rotation = if spec[1] * spec[2] > 0 then 45 else -45,
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BackgroundTransparency = 0,
-		})
-	end
-
-	banner = UIKit.label(gui, "", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.3),
-		Size = UDim2.fromOffset(900, 60),
-		TextSize = 28,
-		Font = UIKit.Fonts.Title,
-		TextStrokeTransparency = 0.4,
-		TextTransparency = 1,
-		TextStrokeColor3 = Color3.new(0, 0, 0),
-	})
-	downedLabel = UIKit.label(gui, "", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.62),
-		Size = UDim2.fromOffset(760, 60),
-		TextSize = 20,
-		Font = UIKit.Fonts.Title,
-		TextColor3 = C.Gold,
-		TextStrokeTransparency = 0.4,
-		Visible = false,
-	})
-	helpLabel = UIKit.label(gui, "LMB attack · RMB heavy / aim · Space roll (hold: sprint) · Q E F abilities · R reload · V fire mode · G interact · H heroes · Shift shift lock", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -6),
-		Size = UDim2.fromOffset(760, 16),
-		TextSize = 11,
-		TextColor3 = C.Muted,
-		Font = UIKit.Fonts.Light,
-		TextStrokeTransparency = 0.6,
-	})
-	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-		helpLabel.Visible = false
-	end
-end
-
----------------------------------------------------------------------------------------------------
--- Banners, hit markers, results
-
-function HUD.showBanner(text: string, color: Color3?, duration: number?)
-	banner.Text = string.upper(text)
-	banner.TextColor3 = color or C.Text
-	banner.TextTransparency = 0
-	banner.TextStrokeTransparency = 0.4
-	local token = {}
-	bannerToken = token
-	task.delay(duration or 3, function()
-		if bannerToken == token then
-			TweenService:Create(banner, TweenInfo.new(0.6), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-		end
-	end)
-end
-
-local function showHitMarker(info: any)
-	local kill = typeof(info) == "table" and info.Kill == true
-	local headshot = typeof(info) == "table" and info.Headshot == true
-	local color = if kill then C.Bad elseif headshot then C.Gold else Color3.new(1, 1, 1)
-	for _, piece in hitMarker:GetChildren() do
-		if piece:IsA("Frame") then
-			piece.BackgroundColor3 = color
-			piece.BackgroundTransparency = 0
-		end
-	end
-	hitMarker.Size = UDim2.fromOffset(if kill then 40 else 30, if kill then 40 else 30)
-	hitMarker.Visible = true
-	local token = {}
-	hitToken = token
-	task.delay(if kill then 0.3 else 0.15, function()
-		if hitToken == token then
-			hitMarker.Visible = false
-		end
-	end)
-end
-
-local function showResults(data: any)
-	if resultsFrame then
-		resultsFrame:Destroy()
-	end
-	local accent = if data.Victory then C.Good else C.Bad
-	local frame = UIKit.panel(gui, {
+	UIKit.corner(dot, 2)
+	refs.Crosshair = dot
+	local hit = UIKit.frame(gui, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(500, 380),
-		ZIndex = 20,
-	}, accent)
-	resultsFrame = frame
-	UIKit.padding(frame, 18)
-	UIKit.list(frame, Enum.FillDirection.Vertical, 8, Enum.HorizontalAlignment.Center)
-	UIKit.label(frame, if data.Victory then "EXTRACTED" else "BASE LOST", {
-		Size = UDim2.new(1, 0, 0, 44),
-		TextSize = 34,
-		Font = UIKit.Fonts.Title,
-		TextColor3 = accent,
-		ZIndex = 21,
-		LayoutOrder = 1,
+		Size = UDim2.fromOffset(26, 26),
+		BackgroundTransparency = 1,
+		Rotation = 45,
 	})
-	UIKit.label(frame, tostring(data.Reason or ""), { Size = UDim2.new(1, 0, 0, 22), TextColor3 = C.Muted, ZIndex = 21, LayoutOrder = 2 })
-	UIKit.label(frame, string.format("REACHED WAVE %d", data.Wave or 0), { Size = UDim2.new(1, 0, 0, 22), Font = UIKit.Fonts.Title, TextSize = 14, ZIndex = 21, LayoutOrder = 3 })
-	for index, stat in data.Stats or {} do
-		if index > 6 then
-			break
-		end
-		UIKit.label(frame, string.format("%s — %d kills · %d damage", stat.Name, stat.Kills, stat.Damage), {
-			Size = UDim2.new(1, 0, 0, 22),
-			TextSize = 15,
-			Font = UIKit.Fonts.Light,
-			ZIndex = 21,
-			LayoutOrder = 3 + index,
+	refs.HitBars = {}
+	for _, spec in { { 0.5, 0 }, { 0.5, 1 }, { 0, 0.5 }, { 1, 0.5 } } do
+		local bar = UIKit.frame(hit, {
+			AnchorPoint = Vector2.new(spec[1], spec[2]),
+			Position = UDim2.fromScale(spec[1], spec[2]),
+			Size = if spec[1] == 0.5 then UDim2.fromOffset(2, 9) else UDim2.fromOffset(9, 2),
+			BackgroundColor3 = C.Text,
+			BackgroundTransparency = 1,
 		})
+		table.insert(refs.HitBars, bar)
 	end
-	UIKit.label(frame, "Returning to the lobby shortly…", { Size = UDim2.new(1, 0, 0, 20), TextSize = 13, TextColor3 = C.Muted, ZIndex = 21, LayoutOrder = 20 })
+	refs.Damage = UIKit.frame(gui, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(220, 220),
+		BackgroundTransparency = 1,
+	})
+	-- Downed / dead overlay
+	refs.DownText = label(gui, "", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.62),
+		Size = UDim2.fromOffset(700, 60),
+		Font = F.Heading,
+		TextSize = 26,
+		TextColor3 = C.Bad,
+		RichText = true,
+	})
+	-- Scope
+	local scope = Instance.new("Frame")
+	scope.Name = "Scope"
+	scope.BackgroundTransparency = 1
+	scope.Size = UDim2.fromScale(1, 1)
+	scope.Visible = false
+	scope.Parent = gui
+	local ring = Instance.new("Frame")
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Position = UDim2.fromScale(0.5, 0.5)
+	ring.Size = UDim2.fromScale(0.62, 0.62)
+	ring.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	ring.BackgroundTransparency = 1
+	ring.Parent = scope
+	UIKit.corner(ring, 2000)
+	local ringStroke = Instance.new("UIStroke")
+	ringStroke.Thickness = 1400
+	ringStroke.Color = Color3.new(0, 0, 0)
+	ringStroke.Parent = ring
+	for _, spec in { { UDim2.fromOffset(1, 2000), UDim2.fromScale(0.5, 0.5) }, { UDim2.fromOffset(2000, 1), UDim2.fromScale(0.5, 0.5) } } do
+		local line = Instance.new("Frame")
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
+		line.Position = spec[2]
+		line.Size = spec[1]
+		line.BackgroundColor3 = Color3.new(0, 0, 0)
+		line.BorderSizePixel = 0
+		line.Parent = scope
+	end
+	refs.Scope = scope
 end
 
 ---------------------------------------------------------------------------------------------------
 -- Updating
 
-local function phaseText(phase: string?, wave: number, total: number, remaining: number): (string, string)
-	local endsAt = GameState:GetAttribute("PhaseEndsAt") or 0
-	local timer = if endsAt > 0 then Util.formatTime(endsAt - ClientState.serverNow()) else ""
-	local boss = GameState:GetAttribute("BossWave") == true
-	if phase == "Loading" then
-		return "BOOTING DEFENCES", "Building the battlefield…"
-	elseif phase == "Waiting" then
-		local bots = if GameState:GetAttribute("FillBots") then "bots fill empty slots" else "no bots"
-		local difficulty = GameState:GetAttribute("Difficulty")
-		if typeof(difficulty) == "string" then
-			bots ..= " · " .. difficulty
-		end
-		local stage = GameState:GetAttribute("Stage")
-		if typeof(stage) == "string" then
-			bots = stage .. " · " .. bots
-		end
-		if GameState:GetAttribute("Standalone") then
-			return "STANDBY", "Pick a hero · the host starts the mission · " .. bots
-		end
-		return "SQUAD INBOUND " .. timer, "Pick a hero · " .. bots
-	elseif phase == "Prep" then
-		local title = if boss then string.format("BOSS WAVE %d IN %s", wave, timer) else string.format("WAVE %d IN %s", wave, timer)
-		local difficulty = GameState:GetAttribute("Difficulty")
-		local sub = if LocalPlayer:GetAttribute("CardPending") then "Pick an upgrade card" else "Fortify: hire defenders on the glowing pads (G) · Ready to skip"
-		if typeof(difficulty) == "string" then
-			sub = string.upper(difficulty) .. " · " .. sub
-		end
-		local stage = GameState:GetAttribute("Stage")
-		if typeof(stage) == "string" then
-			sub = string.upper(stage) .. " · " .. sub
-		end
-		return title, sub
-	elseif phase == "Wave" then
-		if boss then
-			return string.format("BOSS WAVE %d / %d: BEHEMOTH INBOUND", wave, total), string.format("%d hostiles remaining", remaining)
-		end
-		local modifier = GameState:GetAttribute("WaveModifier")
-		local headline = if modifier == "Blackout" then "POWER FAILURE" elseif modifier == "Fog" then "FOG BANK" elseif modifier == "Swarm" then "RUNNER SWARM" else "HORDE INBOUND"
-		return string.format("WAVE %d / %d: %s", wave, total, headline), string.format("%d hostiles remaining", remaining)
-	elseif phase == "Extraction" then
-		return "EXTRACTION " .. timer, "Reach the landing zone south of the base"
-	elseif phase == "Victory" then
-		return "MISSION COMPLETE", ""
-	elseif phase == "Defeat" then
-		return "MISSION FAILED", ""
+local function limbColor(value: number, max: number, fractured: boolean): Color3
+	if fractured then
+		return Color3.fromRGB(60, 60, 60)
 	end
-	return "", ""
+	local r = math.clamp(value / max, 0, 1)
+	return C.Bad:Lerp(C.Good, r)
 end
 
-local function findBoss(): Humanoid?
-	local zombies = workspace:FindFirstChild("Zombies")
-	if not zombies then
-		return nil
+local LIMB_MAX = { Head = 40, LeftArm = 60, RightArm = 60, LeftLeg = 70, RightLeg = 70 }
+
+local function updateVitals()
+	local character = LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid then
+		return
 	end
-	for _, model in zombies:GetChildren() do
-		if model:GetAttribute("Boss") then
-			local humanoid = model:FindFirstChildOfClass("Humanoid")
-			if humanoid and humanoid.Health > 0 then
-				return humanoid
+	local ratio = humanoid.Health / math.max(1, humanoid.MaxHealth)
+	refs.Health.set(ratio, string.format("%d", math.ceil(humanoid.Health)))
+	refs.Health.Fill.BackgroundColor3 = if character:GetAttribute("Rot") then Color3.fromRGB(150, 110, 170) else C.Bad:Lerp(C.Good, ratio)
+	refs.Stamina.set(ClientState.Stamina / math.max(1, ClientState.MaxStamina))
+	for limb, box in refs.Limbs do
+		if limb == "Torso" then
+			box.BackgroundColor3 = limbColor(humanoid.Health, humanoid.MaxHealth, false)
+		else
+			box.BackgroundColor3 = limbColor(character:GetAttribute("Limb_" .. limb) or LIMB_MAX[limb], LIMB_MAX[limb], character:GetAttribute("Frac_" .. limb) == true)
+		end
+	end
+	local status = {}
+	local bleed = character:GetAttribute("Bleed") or 0
+	if bleed > 0 then
+		table.insert(status, string.format('<font color="#d65440">BLEEDING x%d</font>', bleed))
+	end
+	local fractured = {}
+	for limb in LIMB_MAX do
+		if character:GetAttribute("Frac_" .. limb) then
+			table.insert(fractured, limb)
+		end
+	end
+	if #fractured > 0 then
+		table.insert(status, '<font color="#c8b46e">FRACTURE: ' .. table.concat(fractured, ", ") .. "</font>")
+	end
+	if character:GetAttribute("Concussed") then
+		table.insert(status, '<font color="#c8b46e">CONCUSSED</font>')
+	end
+	if character:GetAttribute("Gas") then
+		table.insert(status, '<font color="#a6c85a">GAS</font>')
+	end
+	if character:GetAttribute("Rot") then
+		table.insert(status, '<font color="#9a6eaa">ROT: healing -30%</font>')
+	end
+	if character:GetAttribute("Rooted") then
+		table.insert(status, '<font color="#d65440">TETHERED</font>')
+	end
+	local vest, helmet, mask = character:GetAttribute("Vest"), character:GetAttribute("Helmet"), character:GetAttribute("Mask")
+	local gear = {}
+	if vest then
+		table.insert(gear, string.format("Vest %d", vest))
+	end
+	if helmet then
+		table.insert(gear, string.format("Helmet %d", helmet))
+	end
+	if mask then
+		table.insert(gear, string.format("Mask %ds", math.floor(mask)))
+	end
+	if character:GetAttribute("Lifeline") then
+		table.insert(gear, "Lifeline")
+	end
+	if #gear > 0 then
+		table.insert(status, '<font color="#96a0aa">' .. table.concat(gear, " · ") .. "</font>")
+	end
+	refs.Status.Text = table.concat(status, "  ")
+	refs.Scrip.Text = string.format("SCRIP  %d", LocalPlayer:GetAttribute("Scrip") or 0)
+end
+
+local function setIcon(image: ImageLabel, name: string?)
+	local id = name and Images.get(name)
+	image.Image = id or ""
+	image.Visible = id ~= nil
+end
+
+local function updateWeapon()
+	local slot = ClientState.Slot
+	local weaponId = LocalPlayer:GetAttribute("Weapon_" .. slot)
+	local weapon = Weapons.get(weaponId)
+	if slot == 4 then
+		local id = LocalPlayer:GetAttribute("SelectedMed")
+		local item = Items.get(id)
+		refs.WeaponName.Text = if item then item.Name else "Medical"
+		refs.FireMode.Text = if item then "LMB: use · 4: next" else ""
+		refs.Mag.Text = if item then tostring(LocalPlayer:GetAttribute("Item_" .. item.Id) or 0) else "0"
+		refs.Reserve.Text = ""
+	elseif slot == 5 then
+		local id = LocalPlayer:GetAttribute("SelectedThrow")
+		local item = Items.get(id)
+		refs.WeaponName.Text = if item then item.Name else "Throwable"
+		refs.FireMode.Text = if item then "LMB: throw · 5: next" else ""
+		refs.Mag.Text = if item then tostring(LocalPlayer:GetAttribute("Item_" .. item.Id) or 0) else "0"
+		refs.Reserve.Text = ""
+	elseif weapon then
+		refs.WeaponName.Text = weapon.Name
+		if weapon.Kind == "Gun" then
+			local mode = LocalPlayer:GetAttribute("FireMode_" .. slot) or (weapon.Modes and weapon.Modes[1]) or ""
+			refs.FireMode.Text = string.upper(mode) .. (if ClientState.Reloading then "  ·  RELOADING" else "")
+			local mag = WeaponController.mag(slot)
+			refs.Mag.Text = tostring(mag)
+			refs.Mag.TextColor3 = if mag == 0 then C.Bad elseif mag <= (weapon.Mag or 30) * 0.25 then C.Orange else C.Text
+			refs.Reserve.Text = "/ " .. tostring(WeaponController.reserve(slot))
+		else
+			refs.FireMode.Text = "LMB light · RMB heavy · V block"
+			refs.Mag.Text = ""
+			refs.Reserve.Text = ""
+		end
+	else
+		refs.WeaponName.Text = ""
+		refs.FireMode.Text = ""
+		refs.Mag.Text = ""
+		refs.Reserve.Text = ""
+	end
+	for i, s in refs.Slots do
+		s.Stroke.Transparency = if i == slot then 0.1 else 0.9
+		s.Box.BackgroundTransparency = if i == slot then 0.1 else 0.45
+		if i <= 3 then
+			local w = Weapons.get(LocalPlayer:GetAttribute("Weapon_" .. i))
+			s.Text.Text = if w then w.Name:match("^(%S+)") or w.Name else ""
+			setIcon(s.Icon, w and ("Item_" .. w.Model))
+			s.Box.Visible = w ~= nil
+		elseif i == 4 then
+			local total = 0
+			for _, id in Items.MedicalOrder do
+				total += LocalPlayer:GetAttribute("Item_" .. id) or 0
+			end
+			local selected = LocalPlayer:GetAttribute("SelectedMed")
+			s.Text.Text = string.format("Meds %d", total)
+			setIcon(s.Icon, "Item_" .. (if typeof(selected) == "string" then selected else "Bandage"))
+		else
+			local total = 0
+			for _, id in Items.ThrowableOrder do
+				total += LocalPlayer:GetAttribute("Item_" .. id) or 0
+			end
+			local selected = LocalPlayer:GetAttribute("SelectedThrow")
+			s.Text.Text = string.format("Throw %d", total)
+			setIcon(s.Icon, "Item_" .. (if typeof(selected) == "string" then selected else "Frag"))
+		end
+	end
+	-- Abilities
+	local class = Classes.get(LocalPlayer:GetAttribute("Class"))
+	for _, key in { "Q", "F" } do
+		local a = refs.Abilities[key]
+		local ability = class and (class.Abilities :: any)[key]
+		a.Name.Text = if ability then ability.Name else ""
+		setIcon(a.Icon, ability and ability.Icon)
+		local ready = LocalPlayer:GetAttribute("CD_" .. key) or 0
+		local left = ready - now()
+		if ability and left > 0 then
+			a.Shade.Size = UDim2.fromScale(1, math.clamp(left / ability.Cooldown, 0, 1))
+			a.Count.Text = tostring(math.ceil(left))
+		else
+			a.Shade.Size = UDim2.fromScale(1, 0)
+			a.Count.Text = ""
+		end
+	end
+end
+
+local function squadMembers(): { Model }
+	local out = {}
+	for _, player in Players:GetPlayers() do
+		if player ~= LocalPlayer and player:GetAttribute("InRun") then
+			local character = player.Character
+			if character then
+				table.insert(out, character)
 			end
 		end
 	end
-	return nil
-end
-
-type Member = { Name: string, HeroName: string?, Humanoid: Humanoid?, Shield: number?, MaxShield: number?, Downed: boolean, UserId: number, IsLocal: boolean }
-
-local function squadMembers(): { Member }
-	local members: { Member } = {}
-	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		table.insert(members, {
-			Name = player.DisplayName,
-			HeroName = player:GetAttribute("Hero"),
-			Humanoid = character and character:FindFirstChildOfClass("Humanoid"),
-			Shield = player:GetAttribute("Shield"),
-			MaxShield = player:GetAttribute("MaxShield"),
-			Downed = player:GetAttribute("Downed") == true,
-			UserId = player.UserId,
-			IsLocal = player == LocalPlayer,
-		})
-	end
-	table.sort(members, function(a, b)
-		if a.IsLocal ~= b.IsLocal then
-			return a.IsLocal
-		end
-		return a.Name < b.Name
-	end)
 	local bots = workspace:FindFirstChild("Bots")
 	if bots then
-		for _, model in bots:GetChildren() do
-			if model:IsA("Model") then
-				table.insert(members, {
-					Name = model.Name,
-					HeroName = model:GetAttribute("Hero"),
-					Humanoid = model:FindFirstChildOfClass("Humanoid"),
-					Shield = model:GetAttribute("Shield"),
-					MaxShield = model:GetAttribute("MaxShield"),
-					Downed = model:GetAttribute("Downed") == true,
-					UserId = 0,
-					IsLocal = false,
-				})
+		for _, bot in bots:GetChildren() do
+			if bot:IsA("Model") then
+				table.insert(out, bot)
 			end
 		end
 	end
-	return members
-end
-
-local function setPortrait(image: ImageLabel, badge: TextLabel, userId: number, heroName: string?)
-	local hero = heroOf(heroName)
-	local content = if userId > 0 then Images.headshot(userId) else nil
-	content = content or (if hero then Images.get("Portrait_" .. (heroName :: string)) else nil)
-	local color = if hero then hero.Color else C.Accent
-	if content then
-		image.Image = content
-		image.Visible = true
-		badge.Visible = false
-	else
-		image.Visible = false
-		badge.Visible = true
-		badge.Text = if hero then string.sub(hero.DisplayName, 1, 1) else "?"
-		badge.TextColor3 = color
-		badge.BackgroundColor3 = color:Lerp(Color3.new(0, 0, 0), 0.6)
-	end
-	local stroke = image:FindFirstChildOfClass("UIStroke")
-	if stroke then
-		stroke.Color = color
-	end
+	return out
 end
 
 local function updateSquad()
 	local members = squadMembers()
-	squadList.Visible = #members > 1
-	for index, row in squadRows do
-		local member = members[index]
-		row.Frame.Visible = member ~= nil
-		if member then
-			local hero = heroOf(member.HeroName)
-			row.Name.Text = string.upper(member.Name) .. (if hero then "  ·  " .. string.upper(hero.DisplayName) else "")
-			row.Name.TextColor3 = if member.IsLocal then C.Accent else C.Text
-			local humanoid = member.Humanoid
-			local fraction = if humanoid and humanoid.MaxHealth > 0 then humanoid.Health / humanoid.MaxHealth else 0
-			row.Health.set(fraction)
-			row.Health.Fill.BackgroundColor3 = if member.Downed then C.Bad elseif fraction < 0.3 then C.Orange else C.Good
-			local maxShield = member.MaxShield
-			row.Shield.Frame.Visible = typeof(maxShield) == "number" and maxShield > 0
-			if typeof(maxShield) == "number" and maxShield > 0 then
-				row.Shield.set((member.Shield or 0) / maxShield)
-			end
-			row.Down.Visible = member.Downed
-			setPortrait(row.Portrait, row.Badge, member.UserId, member.HeroName)
+	for i, member in members do
+		local row = refs.SquadRows[i]
+		if not row then
+			local frame = UIKit.panel(refs.SquadList, { Size = UDim2.fromOffset(200, 40), BackgroundTransparency = 0.4, LayoutOrder = i })
+			local name = label(frame, "", { Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -16, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, Font = F.Body, TextSize = 13 })
+			local bar = UIKit.bar(frame, UDim2.new(1, -16, 0, 8), C.Good, { Position = UDim2.fromOffset(8, 23) })
+			row = { Frame = frame, Name = name, Bar = bar }
+			refs.SquadRows[i] = row
 		end
-	end
-end
-
-local function updateSlots(hero: any, now: number)
-	abilityRow.Visible = hero ~= nil
-	if not hero then
-		return
-	end
-	local heroName = LocalPlayer:GetAttribute("Hero") :: string
-	local cooldownScale = LocalPlayer:GetAttribute("Stat_Cooldown") or 1
-	for _, key in SLOT_KEYS do
-		local slot = slots[key]
-		slot.Name.Text = string.upper(slotName(hero, key))
-		local image = Images.get(iconName(heroName, key))
-		slot.Icon.Image = image or ""
-		slot.Icon.Visible = image ~= nil
-		slot.Glyph.Visible = image == nil
-		slot.Glyph.Text = if key == "Primary" then "◆" elseif key == "Heavy" then (if hero.Primary.Type == "Gun" then "⊕" else "▲") else key
-		local active = key == "Heavy" and ClientState.ADS
-		if key == "Q" or key == "E" or key == "F" then
-			local ability = hero.Abilities[key]
-			local left = (LocalPlayer:GetAttribute("CD_" .. key) or 0) - now
-			if left > 0 then
-				slot.Shade.Size = UDim2.fromScale(1, math.clamp(left / (ability.Cooldown * cooldownScale), 0, 1))
-				slot.Time.Text = string.format("%d", math.ceil(left))
-			else
-				slot.Shade.Size = UDim2.fromScale(1, 0)
-				slot.Time.Text = ""
-			end
-			active = active or (key == "F" and (LocalPlayer:GetAttribute("OverdriveUntil") or 0) > now)
-		else
-			slot.Shade.Size = UDim2.fromScale(1, 0)
-			slot.Time.Text = ""
+		row.Frame.Visible = true
+		local humanoid = member:FindFirstChildOfClass("Humanoid")
+		local classId = member:GetAttribute("Class")
+		local class = Classes.get(classId)
+		local display = member.Name
+		local player = Players:GetPlayerFromCharacter(member)
+		if player then
+			display = player.DisplayName
 		end
-		slot.Stroke.Color = if active then C.Orange else C.Accent
-		slot.Stroke.Transparency = if active then 0 else 0.6
+		local state = ""
+		if member:GetAttribute("Dead") or (humanoid and humanoid.Health <= 0) then
+			state = "  DEAD"
+		elseif member:GetAttribute("Downed") then
+			local left = (member:GetAttribute("DownedUntil") or now()) - now()
+			state = string.format("  DOWN %ds", math.max(0, math.ceil(left)))
+		end
+		row.Name.Text = display .. (if class then " · " .. class.Name else "") .. state
+		row.Name.TextColor3 = if state ~= "" then C.Bad else C.Text
+		local ratio = if humanoid then humanoid.Health / math.max(1, humanoid.MaxHealth) else 0
+		row.Bar.set(if member:GetAttribute("Downed") then 0 else ratio)
+		row.Bar.Fill.BackgroundColor3 = C.Bad:Lerp(C.Good, ratio)
+	end
+	for i = #members + 1, #refs.SquadRows do
+		refs.SquadRows[i].Frame.Visible = false
 	end
 end
 
-local function updateAmmo(now: number)
-	local maxAmmo = LocalPlayer:GetAttribute("MaxAmmo")
-	ammoPanel.Visible = typeof(maxAmmo) == "number"
-	if typeof(maxAmmo) ~= "number" then
-		return
-	end
-	local reserve = LocalPlayer:GetAttribute("ReserveAmmo")
-	local heroName = LocalPlayer:GetAttribute("Hero")
-	local hero = if typeof(heroName) == "string" then Heroes[heroName] else nil
-	local fireMode = LocalPlayer:GetAttribute("FireMode")
-	if hero and hero.Primary.Semi then
-		fireMode = "Semi"
-	elseif hero and hero.Primary.SpinUp then
-		fireMode = if ClientState.Spinning then "Spinning" else "Spin up"
-	end
-	fireModeLabel.Text = if typeof(fireMode) == "string" then string.upper(fireMode) else ""
-	if (LocalPlayer:GetAttribute("OverdriveUntil") or 0) > now then
-		ammoLabel.Text = "∞"
-		ammoLabel.TextColor3 = C.Gold
-		reserveLabel.Text = if hero and hero.Abilities.F.Name then string.upper(hero.Abilities.F.Name) else "OVERDRIVE"
-	elseif LocalPlayer:GetAttribute("Reloading") then
-		ammoLabel.Text = "--"
-		ammoLabel.TextColor3 = C.Muted
-		reserveLabel.Text = "RELOADING"
-	else
-		local ammo = LocalPlayer:GetAttribute("Ammo") or 0
-		ammoLabel.Text = tostring(ammo)
-		ammoLabel.TextColor3 = if ammo <= math.max(3, maxAmmo * 0.2) then C.Bad else C.Text
-		reserveLabel.Text = if typeof(reserve) == "number" then "/ " .. tostring(reserve) else "/ " .. tostring(maxAmmo)
-	end
-end
-
-local function update()
-	local now = ClientState.serverNow()
+local function updateTop()
 	local phase = GameState:GetAttribute("Phase")
-	local wave = GameState:GetAttribute("Wave") or 0
-	local total = GameState:GetAttribute("TotalWaves") or 10
-	local remaining = GameState:GetAttribute("ZombiesRemaining") or 0
-	local title, sub = phaseText(phase, wave, total, remaining)
-	waveLabel.Text = title
-	waveLabel.TextColor3 = if GameState:GetAttribute("BossWave") and phase == "Wave" then C.Bad else C.Text
-	local coreHealth = GameState:GetAttribute("CoreHealth") or 0
-	local coreMax = math.max(1, GameState:GetAttribute("CoreMaxHealth") or 1)
-	local coreFraction = coreHealth / coreMax
-	coreBar.set(coreFraction)
-	coreBar.Fill.BackgroundColor3 = if coreFraction < 0.3 then C.Bad elseif coreFraction < 0.6 then C.Orange else C.Good
-	subLabel.Text = string.format("CORE HEALTH: %d%%", math.ceil(coreFraction * 100)) .. (if sub ~= "" then "   ·   " .. sub else "")
-
-	local boss = findBoss()
-	bossFrame.Visible = boss ~= nil
-	if boss then
-		local model = boss.Parent :: Model
-		bossName.Text = string.upper(tostring(model:GetAttribute("Boss")))
-		bossBar.set(boss.Health / boss.MaxHealth, string.format("%d / %d", math.ceil(boss.Health), boss.MaxHealth))
+	local act = GameState:GetAttribute("Act") or 0
+	local actName = GameState:GetAttribute("ActName") or ""
+	local siteName = GameState:GetAttribute("BeaconName") or ""
+	local title = GameState:GetAttribute("ActTitle")
+	if act > 0 then
+		refs.Act.Text = string.format("ACT %s  ·  %s", actName, title or siteName)
+	else
+		refs.Act.Text = GameState:GetAttribute("StoryTitle") or GameState:GetAttribute("CampaignName") or ""
 	end
+	local objective = GameState:GetAttribute("Objective")
+	local killed = GameState:GetAttribute("Killed") or 0
+	local quota = GameState:GetAttribute("Quota") or 0
+	local timerText = ""
+	local endsAt = GameState:GetAttribute("PhaseEndsAt") or 0
+	if phase == "Travel" then
+		local cost = GameState:GetAttribute("BeaconCost") or 0
+		objective = string.format("Power the beacon at %s%s", siteName, if cost > 0 then string.format(" (%d scrip)", cost) else "")
+		local neglect = GameState:GetAttribute("NeglectEnds")
+		if GameState:GetAttribute("Stalker") then
+			timerText = "THE STALKER HUNTS YOU"
+		elseif neglect then
+			timerText = "The dark rises in " .. fmtTime(neglect - now())
+		end
+		refs.WaveBar.Frame.Visible = false
+	elseif phase == "Wave" or phase == "Boss" then
+		refs.WaveBar.Frame.Visible = quota > 0
+		refs.WaveBar.set(if quota > 0 then killed / quota else 0, string.format("%d / %d", killed, quota))
+		local round = GameState:GetAttribute("Round") or 0
+		local wave, waves = GameState:GetAttribute("Wave") or 1, GameState:GetAttribute("WavesInRound") or 1
+		timerText = if phase == "Boss" then "Bring it down" else string.format("Round %d  ·  wave %d/%d", round, wave, waves)
+	elseif phase == "Break" then
+		refs.WaveBar.Frame.Visible = false
+		timerText = "Next wave in " .. fmtTime(endsAt - now())
+	elseif phase == "Supply" then
+		refs.WaveBar.Frame.Visible = false
+		objective = "Supply drop: restock (E at the cache) or vote to skip"
+		timerText = string.format("%s  ·  skip votes %d", fmtTime((GameState:GetAttribute("SupplyEnds") or now()) - now()), GameState:GetAttribute("SupplyVotes") or 0)
+	elseif phase == "EvacCall" then
+		refs.WaveBar.Frame.Visible = false
+		objective = string.format("Call the evac at the radio (%d scrip)", GameState:GetAttribute("EvacCost") or 0)
+	elseif phase == "Surge" then
+		refs.WaveBar.Frame.Visible = false
+		objective = "Hold the landing zone until the evac arrives"
+		timerText = fmtTime(endsAt - now())
+	elseif phase == "Boarding" then
+		refs.WaveBar.Frame.Visible = false
+		objective = "GET TO THE LANDING ZONE"
+		timerText = "Leaving in " .. fmtTime(endsAt - now())
+	elseif phase == "Waiting" then
+		refs.WaveBar.Frame.Visible = false
+		objective = "Waiting for the squad"
+	else
+		refs.WaveBar.Frame.Visible = false
+	end
+	refs.Objective.Text = objective or ""
+	refs.Timer.Text = timerText
+	refs.Timer.TextColor3 = if GameState:GetAttribute("Stalker") or (phase == "Travel" and (GameState:GetAttribute("NeglectEnds") or math.huge) - now() < 30) then C.Bad else C.Bone
+end
 
-	updateSquad()
+-- Compass pins: beacon, supply, evac, teammates.
+local function pin(key: string, color: Color3, text: string): TextLabel
+	local p = refs.CompassPins[key]
+	if not p then
+		p = label(refs.Compass, text, { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(60, 18), Font = F.Body, TextSize = 11, TextColor3 = color, ZIndex = 3 })
+		refs.CompassPins[key] = p
+	end
+	p.Text = text
+	p.TextColor3 = color
+	return p
+end
 
+local function placeOnCompass(element: GuiObject, bearing: number, yaw: number, width: number): boolean
+	local delta = ((bearing - yaw + 540) % 360) - 180
+	if math.abs(delta) > 90 then
+		element.Visible = false
+		return false
+	end
+	element.Visible = true
+	element.Position = UDim2.new(0.5, delta / 90 * width / 2, 0.5, 0)
+	return true
+end
+
+local function updateCompass()
+	local camera = workspace.CurrentCamera
+	local look = camera.CFrame.LookVector
+	local yaw = math.deg(math.atan2(look.X, -look.Z)) % 360
+	local width = refs.Compass.AbsoluteSize.X
+	for _, mark in refs.CompassMarks do
+		placeOnCompass(mark.Label, mark.Angle, yaw, width)
+	end
+	local origin = camera.CFrame.Position
+	local function bearingTo(position: Vector3): (number, number)
+		local d = position - origin
+		return math.deg(math.atan2(d.X, -d.Z)) % 360, Vector3.new(d.X, 0, d.Z).Magnitude
+	end
+	local active: { [string]: boolean } = {}
+	local beacon = GameState:GetAttribute("BeaconPos")
+	if typeof(beacon) == "Vector3" then
+		local b, dist = bearingTo(beacon)
+		local p = pin("Beacon", C.Accent, string.format("◆ %dm", math.floor(dist * 0.28)))
+		placeOnCompass(p, b, yaw, width)
+		active.Beacon = true
+	end
+	local supply = GameState:GetAttribute("SupplyPos")
+	if typeof(supply) == "Vector3" and GameState:GetAttribute("SupplyOpen") then
+		local b, dist = bearingTo(supply)
+		placeOnCompass(pin("Supply", C.Gold, string.format("▣ %dm", math.floor(dist * 0.28))), b, yaw, width)
+		active.Supply = true
+	end
+	local evac = GameState:GetAttribute("EvacPos")
+	if typeof(evac) == "Vector3" and GameState:GetAttribute("EvacState") then
+		local target = if GameState:GetAttribute("EvacState") == "Radio" then GameState:GetAttribute("EvacRadioPos") else evac
+		if typeof(target) == "Vector3" then
+			local b, dist = bearingTo(target)
+			placeOnCompass(pin("Evac", C.Good, string.format("✚ %dm", math.floor(dist * 0.28))), b, yaw, width)
+			active.Evac = true
+		end
+	end
+	for i, member in squadMembers() do
+		local root = member:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			local b = bearingTo(root.Position)
+			local key = "M" .. i
+			local color = if member:GetAttribute("Downed") then C.Bad else C.Shield
+			placeOnCompass(pin(key, color, if member:GetAttribute("Downed") then "✖" else "•"), b, yaw, width)
+			active[key] = true
+		end
+	end
+	for key, p in refs.CompassPins do
+		if not active[key] then
+			p.Visible = false
+		end
+	end
+end
+
+local function updateOverlay()
 	local character = LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local heroName = LocalPlayer:GetAttribute("Hero")
-	local hero = heroOf(heroName)
-	heroLabel.Text = if hero then string.upper(hero.DisplayName .. " · " .. hero.Role) else "NO HERO PICKED"
-	heroLabel.TextColor3 = if hero then hero.Color else C.Muted
-	setPortrait(selfPortrait, selfBadge, LocalPlayer.UserId, heroName)
-	if humanoid then
-		local fraction = humanoid.Health / math.max(1, humanoid.MaxHealth)
-		healthBar.set(fraction)
-		healthBar.Fill.BackgroundColor3 = if fraction < 0.3 then C.Bad elseif fraction < 0.6 then C.Orange else C.Good
-		hpLabel.Text = string.format('%d<font size="15" color="#8096a5"> / %d HP</font>', math.ceil(humanoid.Health), humanoid.MaxHealth)
-	end
-	local shield, maxShield = LocalPlayer:GetAttribute("Shield"), LocalPlayer:GetAttribute("MaxShield")
-	local hasShield = typeof(maxShield) == "number" and maxShield > 0
-	shieldBar.Frame.Visible = hasShield
-	shieldLabel.Visible = hasShield
-	if hasShield then
-		local fraction = (shield or 0) / maxShield
-		shieldBar.set(fraction)
-		shieldLabel.Text = string.format("SHIELD: %d%%", math.floor(fraction * 100 + 0.5))
-	end
-	local stamina, maxStamina = LocalPlayer:GetAttribute("Stamina"), LocalPlayer:GetAttribute("MaxStamina")
-	local hasStamina = typeof(maxStamina) == "number" and maxStamina > 0
-	staminaBar.Frame.Visible = hasStamina
-	staminaLabel.Visible = hasStamina
-	if hasStamina then
-		local fraction = (stamina or 0) / maxStamina
-		staminaBar.set(fraction)
-		local low = fraction < 0.25
-		staminaBar.Fill.BackgroundColor3 = if low then C.Bad else C.Stamina
-		staminaLabel.Text = if ClientState.Sprinting then "STAMINA · SPRINTING" elseif low then "STAMINA · EXHAUSTED" else "STAMINA"
-	end
-	coinsLabel.Text = string.format("● %d", LocalPlayer:GetAttribute("Coins") or 0)
-	local owned = LocalPlayer:GetAttribute("Cards")
-	if typeof(owned) == "string" and owned ~= "" then
-		local names = {}
-		for _, cardId in string.split(owned, ",") do
-			local card = Cards.ById[cardId]
-			if card then
-				table.insert(names, card.Name)
-			end
-		end
-		cardsLabel.Text = "CARDS: " .. table.concat(names, " · ")
-		cardsLabel.Visible = true
+	if character and character:GetAttribute("Downed") then
+		local left = (character:GetAttribute("DownedUntil") or now()) - now()
+		refs.DownText.Text = string.format("YOU ARE DOWN<br/><font size=\"18\" color=\"#e8e2d2\">Bleeding out in %ds · shoot with your sidearm · a teammate can revive you (E)</font>", math.max(0, math.ceil(left)))
+	elseif LocalPlayer:GetAttribute("InRun") and (not character or not humanoid or humanoid.Health <= 0 or character:GetAttribute("Dead")) then
+		local spectating = ClientState.Spectating
+		local who = if spectating then spectating.Name else "the squad"
+		refs.DownText.Text = string.format("YOU DIED<br/><font size=\"18\" color=\"#e8e2d2\">You return when the next beacon is powered · watching %s</font>", who)
 	else
-		cardsLabel.Visible = false
+		refs.DownText.Text = ""
 	end
+	-- Hint line
+	local hint = ""
+	if character and character:GetAttribute("InDark") then
+		hint = "You are outside the light: get back inside the circle"
+	elseif LocalPlayer:GetAttribute("DraftPending") then
+		hint = "Field upgrade ready: press T"
+	end
+	refs.Hint.Text = hint
+	refs.Hint.TextColor3 = if character and character:GetAttribute("InDark") then C.Bad else C.Accent
+end
 
-	updateSlots(hero, now)
-	updateAmmo(now)
+local function updateCenter(dt: number)
+	local weapon = Weapons.get(LocalPlayer:GetAttribute("Weapon_" .. ClientState.Slot))
+	local scoped = weapon and weapon.Scope and ClientState.AdsAlpha > 0.92
+	refs.Scope.Visible = scoped == true
+	refs.Crosshair.Visible = ClientState.AdsAlpha < 0.3 and not ClientState.Sprinting and not ClientState.MenuOpen
+	hitAlpha = math.max(0, hitAlpha - dt * 4)
+	for _, bar in refs.HitBars do
+		bar.BackgroundTransparency = 1 - hitAlpha
+		bar.BackgroundColor3 = if hitKill then C.Bad else C.Text
+	end
+	-- Damage direction marks
+	local camera = workspace.CurrentCamera
+	for i = #damageMarks, 1, -1 do
+		local mark = damageMarks[i]
+		local left = mark.Ends - os.clock()
+		if left <= 0 then
+			mark.Frame:Destroy()
+			table.remove(damageMarks, i)
+		else
+			local d = mark.From - camera.CFrame.Position
+			local localDir = camera.CFrame:VectorToObjectSpace(d)
+			local angle = math.atan2(localDir.X, -localDir.Z)
+			mark.Frame.Rotation = math.deg(angle)
+			mark.Frame.BackgroundTransparency = 1 - math.clamp(left, 0, 1) * 0.8
+		end
+	end
+end
 
-	local downed = LocalPlayer:GetAttribute("Downed") == true
-	downedLabel.Visible = downed
-	if downed then
-		local left = (LocalPlayer:GetAttribute("DownedUntil") or now) - now
-		downedLabel.Text = string.format("YOU ARE DOWN — A TEAMMATE CAN REVIVE YOU (%ds)", math.max(0, math.ceil(left)))
+---------------------------------------------------------------------------------------------------
+
+function HUD.banner(title: string, subtitle: string?, color: Color3?)
+	refs.Banner.Text = title
+	refs.Banner.TextColor3 = color or C.Text
+	refs.BannerSub.Text = subtitle or ""
+	for _, l in { refs.Banner, refs.BannerSub } do
+		l.TextTransparency = 0
+		l.TextStrokeTransparency = 0.5
+		TweenService:Create(l, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 3), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 	end
-	local aiming = hero ~= nil and not ClientState.MenuOpen and not ClientState.FreeMouse and not downed
-	crosshair.Visible = aiming and not ClientState.ADS
-	local scoped = hero ~= nil and hero.Primary.Scope == true and ClientState.ADS and not ClientState.MenuOpen and not downed
-	scope.Visible = scoped
-	redDot.Visible = hero ~= nil and ClientState.ADS and not ClientState.MenuOpen and not downed and not scoped
-	if resultsFrame and phase ~= "Victory" and phase ~= "Defeat" then
-		resultsFrame:Destroy()
-		resultsFrame = nil
-	end
+end
+
+function HUD.notify(text: string, color: Color3?, duration: number?)
+	refs.Notify.Text = text
+	refs.Notify.TextColor3 = color or C.Text
+	refs.Notify.TextTransparency = 0
+	refs.Notify.TextStrokeTransparency = 0.5
+	TweenService:Create(refs.Notify, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, duration or 2), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+end
+
+local function addDamageMark(from: Vector3)
+	local frame = UIKit.frame(refs.Damage, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(6, 220),
+		BackgroundTransparency = 1,
+	})
+	local arc = UIKit.frame(frame, { Size = UDim2.fromOffset(6, 34), BackgroundColor3 = C.Bad, BackgroundTransparency = 0.15 })
+	UIKit.corner(arc, 3)
+	table.insert(damageMarks, { Frame = frame, From = from, Ends = os.clock() + 1.2 })
 end
 
 function HUD.init()
-	gui = UIKit.screen("HUD", 1)
+	gui = UIKit.screen("HUD", 2)
 	buildTop()
-	buildSquadList()
-	buildPlayerPanel()
-	buildAbilities()
+	buildVitals()
+	buildWeapon()
+	buildSquad()
 	buildCenter()
-	local lastFree = ClientState.FreeMouse
-	ClientState.Changed.Event:Connect(function()
-		if ClientState.FreeMouse ~= lastFree then
-			lastFree = ClientState.FreeMouse
-			HUD.showBanner(if lastFree then "Shift lock off" else "Shift lock on", C.Muted, 1.2)
-		end
+	EffectsController.onNotify(function(text, color)
+		HUD.notify(text, color, 1.6)
 	end)
-	ClientState.HitMarker.Event:Connect(showHitMarker)
-
-	-- Touch screens: the thumbstick sits bottom-left and the action buttons bottom-right, so the player
-	-- panel moves to the top right and the abilities to the bottom centre.
-	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-		playerPanel.AnchorPoint = Vector2.new(1, 0)
-		playerPanel.Position = UDim2.new(1, -14, 0, 14)
-		abilityRow.AnchorPoint = Vector2.new(0.5, 1)
-		abilityRow.Position = UDim2.new(0.5, 0, 1, -10)
-		ammoPanel.AnchorPoint = Vector2.new(0.5, 1)
-		ammoPanel.Position = UDim2.new(0.5, 0, 1, -120)
-		cardsLabel.Visible = false
-	end
-	-- Shrink the HUD on small screens.
-	local scaled: { GuiObject } = { squadList, playerPanel, abilityRow, ammoPanel, bossFrame }
-	local scales: { UIScale } = {}
-	for _, object in scaled do
-		local scale = Instance.new("UIScale")
-		scale.Parent = object
-		table.insert(scales, scale)
-	end
-	local top = waveLabel.Parent :: GuiObject
-	local topScale = Instance.new("UIScale")
-	topScale.Parent = top
-	table.insert(scales, topScale)
-	local camera = workspace.CurrentCamera
-	local function fit()
-		local viewport = camera.ViewportSize
-		local factor = math.clamp(math.min(viewport.Y / 820, viewport.X / 1280), 0.55, 1)
-		for _, scale in scales do
-			scale.Scale = factor
-		end
-	end
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
-	fit()
 	Remotes.get("Notify").OnClientEvent:Connect(function(text, color, duration)
 		if typeof(text) == "string" then
-			HUD.showBanner(text, if typeof(color) == "Color3" then color else nil, if typeof(duration) == "number" then duration else nil)
+			HUD.notify(text, if typeof(color) == "Color3" then color else nil, if typeof(duration) == "number" then duration else nil)
 		end
 	end)
-	Remotes.get("MatchResult").OnClientEvent:Connect(function(data)
-		if typeof(data) == "table" then
-			showResults(data)
+	Remotes.get("Banner").OnClientEvent:Connect(function(title, subtitle, color)
+		if typeof(title) == "string" then
+			HUD.banner(title, if typeof(subtitle) == "string" then subtitle else nil, if typeof(color) == "Color3" then color else nil)
 		end
+	end)
+	Remotes.get("Damaged").OnClientEvent:Connect(function(_amount, from)
+		if typeof(from) == "Vector3" then
+			addDamageMark(from)
+		end
+	end)
+	ClientState.HitMarker.Event:Connect(function(info)
+		hitAlpha = 1
+		hitKill = typeof(info) == "table" and info.Kill == true
+		EffectsController.playSound(if hitKill then "Impact_Flesh" else "Infected_Hit", nil, if hitKill then 0.6 else 0.35)
 	end)
 	local clock = 0
 	RunService.RenderStepped:Connect(function(dt)
+		updateCenter(dt)
+		updateCompass()
 		clock += dt
-		if clock >= 0.05 then
+		if clock >= 0.08 then
 			clock = 0
-			update()
+			updateTop()
+			updateVitals()
+			updateWeapon()
+			updateSquad()
+			updateOverlay()
 		end
-	end)
-	-- Swap crosshair and red dot the moment aiming starts, not on the next HUD tick.
-	local lastADS = ClientState.ADS
-	RunService.RenderStepped:Connect(function()
-		if ClientState.ADS ~= lastADS then
-			lastADS = ClientState.ADS
-			update()
+		local inRun = LocalPlayer:GetAttribute("InRun") == true
+		for _, name in { "Vitals", "Weapon", "Squad" } do
+			local frame = gui:FindFirstChild(name)
+			if frame and frame:IsA("GuiObject") then
+				frame.Visible = inRun and not ClientState.MenuOpen
+			end
 		end
 	end)
 end

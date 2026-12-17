@@ -1,121 +1,178 @@
-# Zombie Siege: game design
+# Zombie Siege: game design (grounded rebuild)
 
-A co-op horde defence game for 1–4 players. Pick a hero, defend the power core in the middle of a
-base on one of three stages through 10 waves of zombies, hire defenders on pads between waves, beat
-two boss waves, then run to the extraction chopper.
+A co-op first-person survival shooter for 1–4 players (bots fill empty slots). A squad drops into one
+of three campaign maps and fights through six acts of one long night: at each act's site they power a
+beacon and hold its circle of light against the infected, draft field upgrades between rounds, restock
+at supply drops, beat the campaign's boss and reach the evac. Each campaign tells its own story through
+a radio contact, notes found in the map and a field codex of the infected.
 
-## Flow
+The feel comes from Blackout: Revival's co-op mode The Final Eclipse (research in `docs/research/`):
+grounded guns with travel time and real recoil, a body that breaks (limbs, bleeding, downed and
+revived), short frantic waves broken by short breathers, a run that escalates act by act, and darkness
+that makes every light matter. Names, maps, characters, enemies and stories here are our own.
 
-| Phase | Place | What happens |
-| --- | --- | --- |
-| Lobby | Lobby | Pick a hero, then press QUICK DEPLOY: it puts you in the first squad that has players and room, or else an empty one, and if you're alone with bots on, starts at once. To play with friends, step on one of three squad pads (up to 4 per squad). The first player in a squad is the host: they pick the stage (Random, Outpost, Dockyard or Relay Station) and difficulty (Easy, Normal, Hard, Nightmare), choose whether bots fill the empty slots (on by default) and can start early. A player who isn't in a squad yet can set the stage and difficulty they'd like on the Quick Deploy card; a squad they start takes those. A 20 s countdown starts with the first player, dropping to 5 s when the squad is full; then the squad is teleported to its own match server. |
-| Waiting | Match | Squad members arrive (the match starts when all are in, or after 25 s). If the match place was joined directly (e.g. in Studio), the first player is host and starts the mission. |
-| Prep | Match | 35 s before wave 1, 25 s before the others. Hire defenders, swap heroes (H). Everyone pressing Ready skips the timer. |
-| Card pick | Match | After waves 2, 4, 6 and 8, the prep phase opens with an upgrade card pick (see below). |
-| Wave | Match | Zombies come down three lanes (north, east, west) through the gates. The wave ends when all are dead. +60 coins each. |
-| Boss waves | Match | Waves 5 and 10 add the Behemoth (wave 10 has two). |
-| Extraction | Match | After wave 10 the south gate opens and a chopper flies in to the landing zone. Be standing on the pad, alive, when the 50 s timer ends. The core no longer matters. |
-| Results | Match | Victory if any player extracted; defeat if the core is destroyed during a wave or nobody reached the pad. Then everyone is teleported back to the lobby. |
+## A run (about 20–25 minutes)
 
-## Stages
-
-Every stage has the core in the middle of a base, three lanes in, eight defence pads (two at each
-entrance, two by the core), a player spawn, two ammo crates and an extraction gate leading to the
-landing zone. The match server builds the stage the host picked once the squad's first player arrives
-(it waits up to 20 s, then picks at random). Each stage lights itself from dusk to night as the waves go
-on.
-
-| Stage | Look | How it plays |
-| --- | --- | --- |
-| Outpost | A walled sci-fi outpost in an alien jungle. | Three open lanes of about the same length meet the north, east and west gates. |
-| Dockyard | A rainy cargo port at night, a floodlit container yard round the core. | North: a long, straight, open road (long sight lines). East: a tight maze of container stacks (blind corners, longest walk). West: the waterfront under the quay cranes. The chopper lands at the end of the pier. |
-| Relay Station | A snowbound mountain comms station on a walled plateau. | North: a winding canyon, then a steep ramp. East: over a long bridge across the frozen gorge (a choke point). West: a switchback climbing the plateau's flank. The chopper lands on the ridge to the south. |
-
-`tests/check_stage_paths.luau` walks every lane of every stage on a real server the way the zombies
-do and checks the pads, spawn, crates and landing zone are clear.
-
-## Bots
-
-With "fill with bots" on, every empty slot in a squad of 4 gets an AI hero, preferring heroes nobody
-in the squad plays. If a player leaves mid-match a bot takes their place; if they come back, a bot
-leaves. Bots use the same attacks, abilities and cards as players. Each bot holds one of the three
-gates, fights zombies in reach, uses abilities when they pay off (a slam into a crowd, a grenade at a
-cluster, guard or roll when hurt), revives downed teammates, and runs to the landing zone during
-extraction. Bots can be downed and revived like players. Zombie numbers and boss health count bots as
-squad members.
-
-## Upgrade cards
-
-After every second wave each player picks one of three cards (a random one is taken if the timer runs
-out). Rerolling costs 40 coins, then 20 more each time. Cards stack for the rest of the match. Bots
-pick one at random. Rarer cards get more likely as the match goes on. All cards are in
-`src/shared/Config/Cards.luau`:
-
-| Rarity | Cards |
+| Step | What happens |
 | --- | --- |
-| Common | Toughness (+20% max health), Sharpened Edge (+12% damage), Adrenaline (+10% attack speed), Fleet Foot (+2 speed), Regeneration (2 HP/s), Greed (+30% coins), War Chest (+150 coins), Reinforced Core (+15% core health, +400 repair), Hiring Discount (defenders −20%), Quick Hands (Gunslinger: +50% magazine, faster reloads), Long Reach (melee heroes: +20% reach) |
-| Rare | Quick Recovery (−15% cooldowns), Vampiric (4% lifesteal), Lucky Strikes (+10% double-damage chance), Iron Skin (−12% damage taken), Blast Radius (+30% ability area), Executioner (+50% damage to zombies under 30% health), Field Engineer (your defenders +40% health and damage), Bounty Hunter (+35% boss damage) |
-| Epic | Chain Reaction (20% of kills explode), Second Wind (get up on your own once per wave), Berserker (+25% damage, +15% attack speed, +10% damage taken), Juggernaut (+40% max health, −10% damage taken, −1 speed) |
+| Lobby | Pick a class, then Quick Deploy or a squad pad. The host picks the campaign, difficulty and modifiers and whether bots fill the squad. |
+| Insertion | The squad spawns at the campaign's insertion point. The radio contact briefs them. The first beacon is marked. |
+| Power the beacon | Walk to the act's beacon and hold E to feed it scrip (the squad's scrip is pooled at the beacon). When paid, the beacon lights a circle about 55 studs across and the act starts. Act I's beacon is free. |
+| Act | The act's rounds are fought inside the circle. Standing outside the light hurts ("the Dark": after 2 s, 6 HP/s rising to 20 HP/s). The infected come from outside it. |
+| Round | One or two waves. A wave ends when its kill quota is met (more infected keep spawning up to the alive cap). 15 s between waves. |
+| Draft | Before every round except the first, each player drafts 1 of 4 field upgrades (2 drafts per round from Act III). |
+| Act clear | After the act's last round the beacon dims and the next site's beacon is marked. The squad has 120 s to reach it and power it (a radio beat plays). At 30 s left: "THE DARK IS RISING". At 0 the Stalker appears: an unkillable hunter. Powering the beacon (now at double cost) burns it away. |
+| Supply round | After rounds 5 and 10 and before the boss: a supply cache lands at one of the map's supply sites for 120 s (or until everyone votes to skip). No infected spawn. Buy ammo, meds, armour, a gas mask, throwables and weapons with scrip. The act's timers pause. |
+| Act VI: boss | The last beacon is at the boss arena. The campaign's boss fights inside the circle with waves. Every 20 % of its health it raises a shroud (invulnerable) and three pustules grow round the arena; destroying them (or clearing the wave that comes with them) drops the shroud. |
+| Evac | When the boss dies, the radio at the landing zone can call the evac (paid in scrip). The final surge starts: 150 s of the heaviest horde of the run, then the evac arrives and waits 30 s. Everyone standing in the landing zone when it leaves is extracted. |
+| Results | Victory if anyone extracted. The run fails when every player is downed or dead at once, or a player quits the last slot. Retry re-queues the same squad with the same settings. |
 
-## Heroes
+### Acts
 
-| Hero | HP | Primary (LMB) | Q | E | F |
+| Act | Rounds × waves | New infected | Threat | Perk capacity |
+| --- | --- | --- | --- | --- |
+| I | 2 × 1 | Shambler | — | 6 |
+| II | 3 × 1 | Runner, Bloater, Howler | the campaign's weather (rising tide, whiteout, spore drift) | 12 |
+| III | 3 × 2 | Spitter, Binder | Power failure: the site's lamps die, the beacon dims; flashlights only | 18 |
+| IV | 3 × 2 | Ripper, Brute | Infected hits cause bleeding | 24 |
+| V | 3 × 2 | Leech (Veteran and Nightmare only) | Shrouded infected: some are hard to see until close | 30 |
+| VI | boss + waves | the campaign's boss | Rot: a hit cuts healing received by 30 % for 8 s | 36 |
+
+Infected health rises each act (×1, 1.3, 1.7, 2.2, 2.8, 3.4). An infected that first appears in a
+later act has the health in the table below in that act, and grows from there by the ratio of the
+multipliers (a Brute has 700 in act IV and 700 × 2.8 / 2.2 ≈ 890 in act V). The alive cap rises with the
+act and the squad size.
+
+## Scrip (the run's money)
+
+Earned: kills (Shambler 15, Runner 20, Bloater/Howler/Spitter/Binder 40, Ripper 90, Brute 120, Leech
+80, boss 1,000 each), assists at half, +50 per revive, +60 per round cleared. Spent: beacons (Act II
+1,000, III 2,000, IV 3,000, V 4,000, VI 6,000), the evac (3,000), supply drops and draft rerolls.
+Beacon and evac prices scale with squad size (×0.5 solo, ×0.7 two, ×0.85 three, ×1 four). Everyone's
+scrip counts at a beacon: holding E feeds it from your own pocket first, then from teammates standing in
+the circle (bots chip in automatically).
+
+## Field upgrades (the draft)
+
+Each round each player is offered 4 upgrades and takes one, burns the offer (+40 scrip) or rerolls it
+(80 scrip, rising by 40 each time). Upgrades cost stars (1–4) against the act's capacity (6, +6 per
+act). An upgrade that doesn't fit isn't offered; 3-star upgrades appear from Act II, 4-star from Act
+III. About 30 neutral upgrades (stat bonuses and on-kill/on-reload/on-revive effects) and 3 per class.
+At Act III each class also gets its signature weapon (a stronger version of its primary), and at Act V
+its signature upgrade.
+
+## The body
+
+- 100 HP. Six limbs with their own health (head 40, arms 60, legs 70, torso uses the main bar). A hit
+  takes health from the main bar and from the limb it lands on. Infected pick a limb by attack type
+  (claws: arms and torso; lunges: legs; the Ripper: the head).
+- A limb at 0 is **fractured**: a leg slows you 25 % (both legs: no sprint, no jump), an arm makes aim
+  sway and slows reloads 30 %, the head blurs your vision and makes your ears ring. Fractures heal
+  with a splint or a medkit, or by themselves after 90 s.
+- **Bleeding** (from claws in Act IV, Rippers, Binders): 1 HP/s per stack (up to 3), −15 % speed;
+  any medical item stops it.
+- Medical items (slot 4; hold to use, moving at half speed): **Bandage** 2 s, +35 HP, stops bleeding,
+  heals the worst limb 40. **Trauma Pad** 2.5 s, +10 HP then +25 over 10 s, stops bleeding.
+  **Splint** 2.5 s, mends one fracture. **Medkit** 8 s, full heal, mends everything. **Adrenaline**
+  0.8 s, +20 HP, +15 % speed for 8 s, clears concussion. **Lifeline** (passive): the next time you
+  go down you get up after 3 s with 30 HP.
+- **Downed** at 0 HP: you crawl, can shoot your sidearm (wide spread) and bleed out over 30 s (faster
+  while infected hit you). A teammate holds E for 5.5 s to revive you (2.75 s for the Field Medic); any
+  damage to the reviver breaks it. You get up with 30 HP. Bleeding out means death: you spectate and
+  come back when the next beacon is powered (not on Nightmare).
+- Armour (supply drops): light vest (−20 % damage to torso and arms, 150 durability), heavy vest
+  (−40 %, 300 durability, −8 % speed), helmet (−50 % to the head, head can't be fractured by one
+  hit). Gas mask: blocks Spitter gas while its filter lasts (60 s of gas per filter).
+
+## Movement
+
+Walk 14, sprint 21 (Shift; 14 stamina/s from a 100 stamina bar, regen 22/s after 0.8 s), crouch 7 (C
+toggles), slide (C while sprinting: 0.7 s, 25 stamina), jump (Space, 12 stamina; repeated jumps lengthen
+the cooldown). Aiming down sights walks at 55–80 % speed and reloading at 60–85 % depending on the gun.
+Falls over 18 studs hurt the legs; press C just before landing to roll and halve it. Injuries, bleeding
+and heavy armour slow you.
+
+## Gunplay
+
+- First person. A view model (arms and gun) sways with the mouse, bobs with your steps, drops low when
+  sprinting and lines the gun's own sights up with the centre of the screen when aiming.
+- Bullets are projectiles: 1,500–2,600 studs/s with a little drop. Hits are checked on the shooter's
+  screen and confirmed by the server (line of sight, timing, distance, fire rate).
+- Recoil climbs mostly vertically with a small horizontal drift, recovers part of the way when you stop
+  firing, and is lower when aiming and crouched. Hip fire has a small cone; moving widens it.
+- Damage by zone: head ×2.5, torso ×1, limbs ×0.75. Shots pierce infected (shotguns little, rifles
+  some, bolt rifles a lot), losing damage each time.
+- Each gun has a magazine and a reserve. Reloading with a round chambered is faster than an empty
+  reload. Ammo is refilled at supply drops and by the Gunner's ammo crate.
+- Weapon slots: 1 primary, 2 sidearm, 3 melee, 4 medical, 5 throwable. Mouse wheel cycles. V toggles
+  fire mode (guns) or blocks (melee).
+- Melee: light attack (LMB, 8 stamina), heavy attack (RMB, 20 stamina, staggers), block (V, reduces
+  damage by 70 % and drains stamina). A block that starts just before an infected's hit lands is a
+  **parry**: no damage and the attacker staggers.
+
+## Classes
+
+Every class has a primary, the P9 pistol, a melee weapon, two abilities (Q and F) and an innate trait.
+
+| Class | Primary | Melee | Q | F | Innate |
 | --- | --- | --- | --- | --- | --- |
-| Vanguard (buster sword) | 260 | 3-hit sword combo | Ground Slam: AoE + knockback | Cyclone: 2.4 s spinning slash | Iron Guard: −70% damage for 4 s, draws zombies |
-| Gunslinger (dual pistols) | 150 | 7 shots/s hitscan, 24-round magazine, headshots ×1.5 | Frag Grenade | Combat Roll: dash, brief invulnerability, instant reload | Dead Eye: 5 s of double fire rate, no reloading |
-| Ravager (twin axes) | 200 | fast alternating chops | Axe Throw: pierces a line of zombies | Whirlwind: 3 s spin with a speed boost | Battle Rage: +50% damage and 25% lifesteal for 7 s |
+| Rifleman | R7 rifle (7.62, 30 rounds) | knife | Frag grenade | Adrenal shot (self: +25 HP over 5 s, +15 % speed) | +20 % reserve ammo, reloads 15 % faster |
+| Field Medic | Vesper SMG (9 mm, 30) | knife | Med pack (thrown: heals 40 over 5 s in an area, stops bleeding) | Trauma station (deployed 20 s: 4 HP/s nearby, mends fractures) | Revives twice as fast, revived teammates get +25 HP |
+| Scout | L308 bolt rifle (5) | machete | Tripwire mine (up to 3) | Marking flare (infected near it are outlined and take +25 % damage for 10 s) | Headshots +30 %; hold Shift while aiming to steady the scope |
+| Breacher | Warden 12 pump shotgun (6) | machete | Pipe bomb | Flashbang (stuns infected for 3 s and cancels their attacks) | −20 % melee damage taken; shotgun hits stagger |
+| Gunner | Anvil LMG (100) | knife | Ammo crate (refills the squad's reserve) | Sandbag wall (blocks the infected until they tear it down) | No slowdown while firing, −40 % hip-fire spread, +25 max HP |
+| Vanguard | Fire axe (two-handed) | — (the axe) | Shove kick (cone knock-back and stagger) | Rally (squad nearby: +20 HP and −20 % damage taken for 8 s) | +40 max HP, melee kills heal 4 HP, wider parry window |
 
-Players keep their own Roblox avatar (forced to R15); the hero adds the weapons, stats and moves.
+Signature weapons at Act III: Rifleman R7 with a 45-round magazine and a red dot; Medic Vesper with
+healing rounds (hitting a teammate heals them); Scout D10 marksman rifle (semi-auto); Breacher Warden
+with slugs; Gunner Anvil with a 150-round belt; Vanguard fire axe whose heavy attack cleaves.
 
-Going to 0 HP downs you instead of killing you: you crawl for 15 s and a teammate can revive you by
-holding G next to you. If nobody does, you die and respawn after 8 s.
+## The infected
 
-## Zombies
+| Infected | Act | Health when it first appears | What it does | Counter |
+| --- | --- | --- | --- | --- |
+| Shambler | I | 40 | Horde fodder, walking to jogging speed, 8 damage claws | Headshots, keep moving |
+| Runner | II | 30 | Sprints at you, 6 damage swipes | Stop it early |
+| Bloater | II | 140 | Bursts on death into an acid pool (6 s) that hurts and kills downed players fast | Kill it away from the squad |
+| Howler | II | 160 | Stops and screams: damages and blurs everyone near it, calls more infected | Distance, focus fire |
+| Spitter | III | 120 | Crouches and lobs gas; the gas cloud deals damage over time | Gas mask, break line of sight |
+| Binder | III | 200 | Roots itself and tethers a player, dragging them to a crawl; 40 damage fling if not freed in 4 s | Shoot it to snap the tether |
+| Ripper | IV | 450 | Hunts heads: after a red flash its lunge hits the head hard (fractures it) | Shoot it during the wind-up to cancel |
+| Brute | IV | 700 | Slow; a 3.5 s glowing wind-up then an area slam that concusses (no jump or reload for 3 s); 10 s cooldown | Cover, distance, staggers |
+| Leech | V (Veteran+) | 300 | Links nearby infected, giving them 80 % damage resistance; its grab can be parried | Kill it first |
+| Stalker | neglect | unkillable | Spawns when the dark rises; damage only staggers it | Power the beacon |
+| Bosses | VI | see campaigns | Cone attack, homing projectiles, a stomp to jump over, geysers that launch you, root traps; shrouds every 20 % | Keep moving, break shrouds |
 
-| Zombie | Notes |
-| --- | --- |
-| Walker | Slow, the bulk of every wave. |
-| Runner | Fast and fragile. |
-| Brute | 1.4× size, lots of health, knocks players back, hits the core hard. |
-| Spitter | Lobs acid from 45 studs. |
-| Boomer | Runs up and explodes. Shoot it first and the blast hurts the zombies around it instead. |
-| Behemoth (boss) | 2.6× size, ground slam with knockback. Health scales with player count. |
+## Difficulty and modifiers
 
-Zombie health grows 8% per wave; counts grow 35% per extra player.
+| Difficulty | Infected health | Infected damage | Alive cap (solo / +per player) | XP |
+| --- | --- | --- | --- | --- |
+| Recruit | ×0.75 | ×0.7 | 16 / +4 | ×0.75 |
+| Survivor | ×1 | ×1 | 20 / +5 | ×1 |
+| Veteran | ×1.35 | ×1.3 | 24 / +5 | ×1.5 |
+| Nightmare | ×1.8 | ×1.6 | 28 / +6 | ×2 (no respawns) |
 
-## Defenders
+Modifiers the host can switch on (+XP each): Dark Hours (no lamps all run), Horde (alive cap ×1.5),
+Titans (half the spawns, double health), Sudden Death (no downed state), Bloodlust (every hit bleeds).
 
-Hire on the 8 glowing pads (2 inside each gate, 2 beside the core) with coins from kills.
+## Progression
 
-| Defender | Cost | Role |
-| --- | --- | --- |
-| Rifleman | 100 | Shoots zombies in sight up to 60 studs. |
-| Knight | 150 | Tough melee guard; zombies nearby attack it first. |
-| Medic | 125 | Heals players and defenders nearby, and repairs the core when placed beside it. |
+Saved per player: XP and level per class (level 3 unlocks a second primary, level 6 +2 perk capacity),
+journal notes found per campaign, codex entries unlocked, campaigns cleared per difficulty, settings
+(field of view, mouse and aim sensitivity, volume).
 
 ## Controls
 
-| Action | Keyboard / mouse | Gamepad | Touch |
-| --- | --- | --- | --- |
-| Attack | LMB (hold) | R2 | Attack button |
-| Abilities | Q, E, F | L1, R1, Y | Q / E / F buttons |
-| Reload | R | X | R button |
-| Hire defender / revive | G | D-pad up | tap the prompt |
-| Hero menu | H | — | HEROES button |
-| Shift lock on/off (on by default; off frees the mouse and you aim at the cursor) | Shift (or Ctrl) | — | — |
-
-## Code layout
-
-| Path | In Studio | What |
+| Action | Keyboard / mouse | Gamepad |
 | --- | --- | --- |
-| `src/shared/Config/` | ReplicatedStorage.Shared.Config | All tuning: heroes, zombies, waves, defenders, match timings. |
-| `src/shared/AnimLibrary.luau` | ReplicatedStorage.Shared | Chooses uploaded animation or Blender keyframe data. |
-| `src/shared/Generated/` | ReplicatedStorage.Shared.Generated | `AssetIds` (written by the upload tool), `AnimationData` (written by the Blender exporter). |
-| `src/match/server/Systems/` | ServerScriptService.Server.Systems (match) | Map (MapBuilder picks the stage), assets, players, combat, bots, cards and stats, zombies, defenders, core, match loop. |
-| `src/match/server/Stages/` | ServerScriptService.Server.Stages (match) | One module per stage (`Outpost`, `Dockyard`, `RelayStation`) and the shared building blocks (`Kit`). The list shown in the lobby is `src/shared/Config/Stages.luau`. |
-| `src/match/client/Controllers/` | StarterPlayerScripts.Client.Controllers (match) | Animation, effects, camera, input, HUD, hero menu, hire menu, card picker. |
-| `src/lobby/` | the lobby place | Lobby map, squads and teleport, hero statues, lobby UI. |
-| `src/shared/UI/` | ReplicatedStorage.Shared.UI | UI helpers and hero cards used by both places. |
-
-The server is authoritative: clients play animations immediately and send attack requests; the
-server checks cooldowns, waits for each animation's impact time and works out hits.
+| Fire / attack | LMB | R2 |
+| Aim / heavy attack | RMB | L2 |
+| Reload | R | X |
+| Weapon slots | 1–5, mouse wheel | Y cycles |
+| Fire mode / block | V | D-pad left |
+| Abilities | Q, F | L1, R1 |
+| Quick throw | G | D-pad right |
+| Interact (hold) | E | Square / X hold |
+| Sprint / crouch / slide / jump | Shift / C / C while sprinting / Space | L3 / B / B / A |
+| Flashlight | L | D-pad up |
+| Run status (upgrades, squad) | Tab | Select |
