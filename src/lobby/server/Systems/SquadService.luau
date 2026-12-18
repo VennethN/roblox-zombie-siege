@@ -216,6 +216,8 @@ local function join(player: Player, squad: Squad)
 	refresh(squad)
 end
 
+local beforeTeleport: (({ Player }) -> ())? = nil
+
 local function launch(squad: Squad)
 	if squad.Launching or #squad.Members == 0 then
 		return
@@ -265,6 +267,9 @@ local function launch(squad: Squad)
 	})
 
 	task.spawn(function()
+		if beforeTeleport then
+			pcall(beforeTeleport, members)
+		end
 		local ok, err = false, nil
 		for attempt = 1, 3 do
 			local options = Instance.new("TeleportOptions")
@@ -477,6 +482,12 @@ local function onAction(player: Player, action: any, value: any)
 		squad.Paused = false
 		launch(squad)
 	end
+end
+
+-- Called (and waited for, up to a few seconds) just before a squad is teleported: the lobby saves their
+-- progress there.
+function SquadService.setBeforeTeleport(callback: ({ Player }) -> ())
+	beforeTeleport = callback
 end
 
 function SquadService.init(map: any)

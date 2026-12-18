@@ -185,7 +185,14 @@ local function showResults(data: any)
 	resultsTitle.TextColor3 = if victory then C.Good else C.Bad
 	resultsSub.Text = string.format("%s  ·  %s  ·  reached act %s, round %d", tostring(data.Title or data.Campaign or ""), tostring(data.Difficulty or ""), tostring(data.Act or 0), data.Round or 0)
 	resultsEpilogue.Text = tostring(data.Epilogue or "")
-	resultsStats.Text = string.format("%d kills   ·   +%d XP (%s)%s", data.Kills or 0, data.XP or 0, tostring(data.Class or ""), if data.LevelUp then string.format('   ·   <font color="#84c478">LEVEL %d!</font>', data.Level or 1) else "")
+	-- A level up is a hero tree point (Config.Talents), spent in the lobby.
+	resultsStats.Text = string.format(
+		"%d kills   ·   +%d XP (%s)%s",
+		data.Kills or 0,
+		data.XP or 0,
+		tostring(data.Class or ""),
+		if data.LevelUp then string.format('   ·   <font color="#84c478">LEVEL %d!  A new hero tree point: spend it in the lobby (T).</font>', data.Level or 1) else ""
+	)
 	resultsRetry.Text = "RETRY"
 	task.defer(UIKit.focusFirst, resultsFrame)
 	resultsEnds = os.clock() + (data.Duration or 25)

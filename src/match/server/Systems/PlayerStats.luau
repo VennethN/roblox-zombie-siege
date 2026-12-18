@@ -19,7 +19,8 @@ type Entry = {
 	Perks: { string },
 	Buffs: { [string]: Buff },
 	Cache: { [string]: number }?,
-	Bonus: { [string]: number }, -- permanent extras (class level rewards)
+	Bonus: { [string]: number }, -- permanent extras: the hero's tree (Config.Talents)
+	TalentHooks: { [string]: any }, -- card effects the hero's tree gives
 }
 
 local entries: { [any]: Entry } = {}
@@ -32,7 +33,7 @@ end
 local function entry(owner: Owner): Entry
 	local e = entries[owner]
 	if not e then
-		e = { Class = nil, Perks = {}, Buffs = {}, Cache = nil, Bonus = {} }
+		e = { Class = nil, Perks = {}, Buffs = {}, Cache = nil, Bonus = {}, TalentHooks = {} }
 		entries[owner] = e
 	end
 	return e
@@ -107,6 +108,14 @@ end
 
 function PlayerStats.setBonus(owner: Owner, bonus: { [string]: number })
 	entry(owner).Bonus = bonus
+	changed(owner)
+end
+
+-- The hero tree's stats and card effects for this owner (replaces any set before).
+function PlayerStats.setTalents(owner: Owner, stats: { [string]: number }, hooks: { [string]: any })
+	local e = entry(owner)
+	e.Bonus = stats
+	e.TalentHooks = hooks
 	changed(owner)
 end
 
@@ -215,6 +224,9 @@ function PlayerStats.hook(owner: Owner?, name: string): any
 		if perk and perk.Hooks and perk.Hooks[name] ~= nil then
 			return perk.Hooks[name]
 		end
+	end
+	if e.TalentHooks and e.TalentHooks[name] ~= nil then
+		return e.TalentHooks[name]
 	end
 	return nil
 end

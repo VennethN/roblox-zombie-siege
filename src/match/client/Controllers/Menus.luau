@@ -71,7 +71,7 @@ local function renderDraft()
 		return
 	end
 	draftInfo.Text = string.format("Pick a power card  ·  capacity %d / %d stars  ·  %s", offer.Used or 0, offer.Capacity or 0, if (offer.Draws or 1) > 1 then string.format("%d picks left", offer.Draws) else "1 pick")
-	draftReroll.Text = string.format("REROLL (%d)", offer.RerollCost or 0)
+	draftReroll.Text = if (offer.RerollCost or 0) <= 0 then "REROLL (FREE)" else string.format("REROLL (%d)", offer.RerollCost or 0)
 	for i, id in offer.Options or {} do
 		local perk = Perks.get(id)
 		if not perk then
@@ -94,8 +94,21 @@ local function buildDraft()
 	draftFrame = UIKit.frame(gui, { Name = "Draft", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Visible = false })
 	UIKit.label(draftFrame, "POWER CARD", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.16, 0), Size = UDim2.fromOffset(600, 40), Font = F.Title, TextSize = 38, TextColor3 = C.Accent })
 	draftInfo = UIKit.label(draftFrame, "", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.16, 42), Size = UDim2.fromOffset(800, 22), Font = F.Body, TextSize = 16, TextColor3 = C.Bone })
-	draftCards = UIKit.frame(draftFrame, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(860, 250), BackgroundTransparency = 1 })
+	-- Room for five cards (the hero tree's Fortune's Favour adds one).
+	draftCards = UIKit.frame(draftFrame, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(1080, 250), BackgroundTransparency = 1 })
 	UIKit.list(draftCards, Enum.FillDirection.Horizontal, 16, Enum.HorizontalAlignment.Center)
+	-- Narrow screens shrink the row rather than cut cards off.
+	local cardScale = Instance.new("UIScale")
+	cardScale.Parent = draftCards
+	local function fitCards()
+		local camera = workspace.CurrentCamera
+		local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+		cardScale.Scale = math.clamp((viewport.X - 40) / 1080, 0.5, 1)
+	end
+	fitCards()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitCards)
+	end
 	local row = UIKit.frame(draftFrame, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.52, 145), Size = UDim2.fromOffset(560, 40), BackgroundTransparency = 1 })
 	UIKit.list(row, Enum.FillDirection.Horizontal, 12, Enum.HorizontalAlignment.Center)
 	draftReroll = UIKit.button(row, "REROLL", { Size = UDim2.fromOffset(170, 36), BackgroundColor3 = C.PanelLight, TextColor3 = C.Text }, function()
@@ -415,7 +428,7 @@ function Menus.init()
 		if UserInputService:GetFocusedTextBox() or not draftFrame.Visible or not draftOffer then
 			return
 		end
-		local index = ({ [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 })[input.KeyCode]
+		local index = ({ [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4, [Enum.KeyCode.Five] = 5 })[input.KeyCode]
 		if index and draftOffer.Options and draftOffer.Options[index] then
 			Remotes.get("Draft"):FireServer(index)
 		end

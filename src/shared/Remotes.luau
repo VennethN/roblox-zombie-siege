@@ -26,6 +26,7 @@ local RELIABLE = {
 	"Settings", -- settings table
 	"Retry", -- ()
 	"SquadAction", -- lobby: action, value
+	"Talent", -- lobby: "Spend" | "Reset", heroId, nodeId (the hero tree, Config.Talents)
 	-- server → client
 	"Notify", -- text, color, duration
 	"Radio", -- lines: { { Speaker, Text } }, key

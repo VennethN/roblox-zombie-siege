@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Classes = require(ReplicatedStorage:WaitForChild("Shared").Config.Classes)
+local Talents = require(ReplicatedStorage:WaitForChild("Shared").Config.Talents)
 
 local DataService = {}
 
@@ -37,6 +38,7 @@ export type Profile = {
 	Settings: { Fov: number, Sens: number, AdsSens: number, Volume: number, View: number, ShiftLock: number },
 	Stats: { Runs: number, Extractions: number, Kills: number },
 	Loadout: { [string]: string }, -- hero → chosen primary
+	Talents: { [string]: { [string]: number } }, -- hero → its tree's ranks (Config.Talents)
 }
 
 local profiles: { [Player]: Profile } = {}
@@ -59,6 +61,7 @@ local function newProfile(): Profile
 		Settings = { Fov = 75, Sens = 1, AdsSens = 0.85, Volume = 1, View = 0, ShiftLock = 1 },
 		Stats = { Runs = 0, Extractions = 0, Kills = 0 },
 		Loadout = {},
+		Talents = {},
 	}
 end
 
@@ -137,6 +140,19 @@ local function reconcile(data: any): Profile
 			end
 		end
 	end
+	-- Hero trees: only what the hero's level pays for, in branch order (Config.Talents.sanitize).
+	if typeof(data.Talents) == "table" then
+		for _, id in CLASSES do
+			local saved = data.Talents[id]
+			if typeof(saved) == "table" then
+				local level = DataService.levelFromXP(profile.Classes[id].XP)
+				local ranks = Talents.sanitize(id, saved, Talents.points(level))
+				if next(ranks) then
+					profile.Talents[id] = ranks
+				end
+			end
+		end
+	end
 	profile.Version = VERSION
 	return profile
 end
@@ -167,6 +183,9 @@ local function publish(player: Player)
 		player:SetAttribute("ClassLevel_" .. id, level)
 		player:SetAttribute("ClassXP_" .. id, into)
 		player:SetAttribute("ClassXPNeed_" .. id, need)
+		local ranks = profile.Talents[id] or {}
+		player:SetAttribute("Talents_" .. id, Talents.encode(ranks))
+		player:SetAttribute("TalentPoints_" .. id, Talents.points(level) - Talents.spent(ranks))
 	end
 	for _, campaign in CAMPAIGNS do
 		local count = 0
@@ -281,6 +300,7 @@ function DataService.save(player: Player)
 				end
 				merged.Settings = payload.Settings
 				merged.Loadout = payload.Loadout
+				merged.Talents = payload.Talents
 				-- The old class keys keep the XP too, for servers still running the old code.
 				for old, hero in Classes.Legacy do
 					local c = merged.Classes[hero]
@@ -330,6 +350,49 @@ function DataService.classLevel(player: Player, classId: string): number
 		return 1
 	end
 	return (DataService.levelFromXP(profile.Classes[classId].XP))
+end
+
+-- A hero's tree ranks ({ [nodeId] = rank }, a copy); old class ids count for their hero.
+function DataService.talents(player: Player, heroId: any): { [string]: number }
+	local profile = profiles[player]
+	local hero = Classes.get(heroId)
+	if not profile or not hero then
+		return {}
+	end
+	return table.clone(profile.Talents[hero.Id] or {})
+end
+
+-- Buys one rank of a node in a hero's tree (Config.Talents.canBuy). Returns whether it did, and if not, why.
+function DataService.spendTalent(player: Player, heroId: any, nodeId: any): (boolean, string?)
+	local profile = profiles[player]
+	if not profile then
+		return false, "Your progress hasn't loaded yet."
+	end
+	local hero = Classes.get(heroId)
+	if not hero or typeof(nodeId) ~= "string" then
+		return false, "There is no such node."
+	end
+	local ranks = profile.Talents[hero.Id] or {}
+	local ok, why = Talents.canBuy(hero.Id, ranks, nodeId, Talents.points(DataService.classLevel(player, hero.Id)))
+	if not ok then
+		return false, why
+	end
+	ranks[nodeId] = (ranks[nodeId] or 0) + 1
+	profile.Talents[hero.Id] = ranks
+	touch(player)
+	return true, nil
+end
+
+-- Gives back every point spent in a hero's tree (free, any time in the lobby).
+function DataService.resetTalents(player: Player, heroId: any): boolean
+	local profile = profiles[player]
+	local hero = Classes.get(heroId)
+	if not profile or not hero then
+		return false
+	end
+	profile.Talents[hero.Id] = nil
+	touch(player)
+	return true
 end
 
 -- Returns true the first time this player finds the note.

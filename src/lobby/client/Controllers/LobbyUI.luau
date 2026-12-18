@@ -1,7 +1,7 @@
--- Lobby UI: the hero menu (H), the map menu (M: a card per campaign plus Random, with its region, boss,
--- weather and your progress), the SET OUT card (with the map and difficulty you'd like), the squad panel
--- (the host picks the map, difficulty, modifiers and bots, and can start now), a help line and
--- notification banners.
+-- Lobby UI: the hero menu (H), the hero tree (T: each hero's saved, permanent bonuses, a point per hero
+-- level), the map menu (M: a card per campaign plus Random, with its region, boss, weather and your
+-- progress), the SET OUT card (with the map and difficulty you'd like), the squad panel (the host picks the
+-- map, difficulty, modifiers and bots, and can start now), a help line and notification banners.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,6 +13,7 @@ local Config = require(Shared.Config.Game)
 local Difficulties = require(Shared.Config.Difficulties)
 local Classes = require(Shared.Config.Classes)
 local Campaigns = require(Shared.Config.Campaigns)
+local Talents = require(Shared.Config.Talents)
 local Remotes = require(Shared.Remotes)
 local Util = require(Shared.Util)
 local ClientState = require(Shared.UI.ClientState)
@@ -27,6 +28,7 @@ local gui: ScreenGui
 local heroMenu: Frame
 local cards: ClassCards.Cards
 local heroButton: TextButton
+local treeButton: TextButton
 local heroLabel: TextLabel
 local squadPanel: Frame
 local squadTitle: TextLabel
@@ -52,12 +54,27 @@ local mapHint: TextLabel
 type MapCard = { Button: TextButton, Stroke: UIStroke, Tag: TextLabel, Progress: TextLabel }
 local mapCards: { [string]: MapCard } = {}
 local setMapMenu: (boolean) -> ()
+local treeMenu: Frame
+local treeHero: string? = nil -- the hero whose tree is shown (defaults to the one you play)
+local treeTitle: TextLabel
+local treeInfo: TextLabel
+local treeReset: TextButton
+local treeResetArmed = 0
+type TreeNodeView = { Button: TextButton, Stroke: UIStroke, Rank: TextLabel, State: TextLabel, Name: TextLabel }
+local treeNodes: { [number]: { [number]: TreeNodeView } } = {}
+local treeBranchNames: { TextLabel } = {}
+local treeBranchBlurbs: { TextLabel } = {}
+local treeTabs: { [string]: TextButton } = {}
+local setTreeMenu: (boolean) -> ()
 
 local function setHeroMenu(open: boolean)
 	heroMenu.Visible = open
 	ClientState.setMenu("HeroMenu", open)
 	if open and mapMenu and mapMenu.Visible then
 		setMapMenu(false)
+	end
+	if open and treeMenu and treeMenu.Visible then
+		setTreeMenu(false)
 	end
 end
 
@@ -554,10 +571,278 @@ setMapMenu = function(open: boolean)
 		if heroMenu.Visible then
 			setHeroMenu(false)
 		end
+		if treeMenu.Visible then
+			setTreeMenu(false)
+		end
 		refreshMapMenu()
 		UIKit.focusFirst(mapMenu)
 	else
 		UIKit.releaseFocus(mapMenu)
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- The hero tree
+
+local TREE_COLUMN, TREE_NODE_H, TREE_GAP = 292, 86, 20
+
+local function shownHero(): string
+	local hero = treeHero or Classes.resolve(LocalPlayer:GetAttribute("Class")) or Classes.Order[1]
+	return hero
+end
+
+local function treeState(heroId: string): ({ [string]: number }, number, number)
+	local ranks = Talents.decode(LocalPlayer:GetAttribute("Talents_" .. heroId))
+	local level = LocalPlayer:GetAttribute("ClassLevel_" .. heroId) or 1
+	local left = LocalPlayer:GetAttribute("TalentPoints_" .. heroId)
+	if typeof(left) ~= "number" then
+		left = Talents.points(level) - Talents.spent(ranks)
+	end
+	return ranks, level, left
+end
+
+local function refreshTree()
+	local heroId = shownHero()
+	local class = Classes.get(heroId)
+	local tree = Talents.tree(heroId)
+	if not class or not tree then
+		return
+	end
+	local ranks, level, left = treeState(heroId)
+	treeTitle.Text = string.upper(class.Name) .. "  ·  HERO TREE"
+	treeTitle.TextColor3 = class.Color
+	treeInfo.Text = string.format(
+		"Level %d  ·  %d of %d points to spend  ·  a point every level (hero XP from every run, won or lost). The bonuses apply to every run as the %s.",
+		level,
+		left,
+		Talents.points(level),
+		class.Name
+	)
+	for id, tab in treeTabs do
+		local other = Classes.get(id)
+		local _, _, otherLeft = treeState(id)
+		tab.Text = string.upper(other and other.Name or id) .. (if otherLeft > 0 then string.format(" (%d)", otherLeft) else "")
+		tab.BackgroundColor3 = if id == heroId then (other and other.Color or UIKit.Colors.Accent) else UIKit.Colors.PanelLight
+		tab.TextColor3 = if id == heroId then Color3.fromRGB(16, 18, 20) else UIKit.Colors.Text
+	end
+	for b, branch in tree.Branches do
+		treeBranchNames[b].Text = string.upper(branch.Name)
+		treeBranchBlurbs[b].Text = branch.Blurb
+		for tier, node in branch.Nodes do
+			local view = treeNodes[b][tier]
+			local rank = ranks[node.Id] or 0
+			local canBuy, why = Talents.canBuy(heroId, ranks, node.Id, Talents.spent(ranks) + left)
+			view.Name.Text = node.Name
+			view.Rank.Text = string.rep("■", rank) .. string.rep("□", node.MaxRank - rank)
+			view.Button:SetAttribute("Node", node.Id)
+			local text = node.Text
+			if rank >= node.MaxRank then
+				view.State.Text = text
+				view.Stroke.Color = UIKit.Colors.Gold
+				view.Stroke.Transparency = 0
+				view.Stroke.Thickness = 2
+				view.Rank.TextColor3 = UIKit.Colors.Gold
+				view.Button.BackgroundTransparency = 0.05
+			elseif canBuy then
+				view.State.Text = text .. "  —  click to take"
+				view.Stroke.Color = UIKit.Colors.Good
+				view.Stroke.Transparency = 0
+				view.Stroke.Thickness = 2
+				view.Rank.TextColor3 = UIKit.Colors.Good
+				view.Button.BackgroundTransparency = 0.05
+			else
+				local locked = tier > 1 and (ranks[branch.Nodes[tier - 1].Id] or 0) < 1
+				view.State.Text = text .. (if locked then "  —  " .. (why or "locked") else "")
+				view.Stroke.Color = if rank > 0 then UIKit.Colors.Accent else UIKit.Colors.Bone
+				view.Stroke.Transparency = if rank > 0 then 0.1 else 0.75
+				view.Stroke.Thickness = 1
+				view.Rank.TextColor3 = if rank > 0 then UIKit.Colors.Accent else UIKit.Colors.Muted
+				view.Button.BackgroundTransparency = if locked then 0.55 else 0.2
+			end
+		end
+	end
+	if os.clock() > treeResetArmed then
+		treeReset.Text = "RESET TREE (free)"
+	end
+end
+
+local function buildTreeMenu()
+	local width = 3 * TREE_COLUMN + 2 * 16 + 32
+	local height = 120 + 52 + 4 * TREE_NODE_H + 3 * TREE_GAP + 64
+	treeMenu = UIKit.panel(gui, {
+		Name = "TreeMenu",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(width, height),
+		Visible = false,
+		ZIndex = 6,
+	})
+	local scale = Instance.new("UIScale")
+	scale.Parent = treeMenu
+	local function fit()
+		local camera = workspace.CurrentCamera
+		local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+		scale.Scale = math.clamp(math.min((viewport.X - 24) / width, (viewport.Y - 24) / height), 0.45, 1)
+	end
+	fit()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
+	treeTitle = UIKit.label(treeMenu, "", {
+		Position = UDim2.fromOffset(16, 10),
+		Size = UDim2.new(1, -150, 0, 30),
+		TextSize = 24,
+		Font = UIKit.Fonts.Title,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	treeInfo = UIKit.label(treeMenu, "", {
+		Position = UDim2.fromOffset(16, 42),
+		Size = UDim2.new(1, -32, 0, 34),
+		TextSize = 13,
+		Font = UIKit.Fonts.Light,
+		TextColor3 = UIKit.Colors.Muted,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+	})
+	UIKit.button(treeMenu, "CLOSE (T)", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -16, 0, 12),
+		Size = UDim2.fromOffset(110, 32),
+		TextSize = 14,
+		BackgroundColor3 = UIKit.Colors.PanelLight,
+		TextColor3 = UIKit.Colors.Text,
+	}, function()
+		setTreeMenu(false)
+	end)
+	-- One tab per hero: every hero has its own tree and points.
+	local tabs = UIKit.frame(treeMenu, {
+		Position = UDim2.fromOffset(16, 80),
+		Size = UDim2.new(1, -32, 0, 30),
+		BackgroundTransparency = 1,
+	})
+	UIKit.list(tabs, Enum.FillDirection.Horizontal, 6)
+	for i, id in Classes.Order do
+		treeTabs[id] = UIKit.button(tabs, id, {
+			Size = UDim2.fromOffset(math.floor((width - 32 - 5 * 6) / 6), 30),
+			TextSize = 13,
+			LayoutOrder = i,
+		}, function()
+			treeHero = id
+			refreshTree()
+		end)
+	end
+	for b = 1, 3 do
+		local x = 16 + (b - 1) * (TREE_COLUMN + 16)
+		treeBranchNames[b] = UIKit.label(treeMenu, "", {
+			Position = UDim2.fromOffset(x, 120),
+			Size = UDim2.fromOffset(TREE_COLUMN, 26),
+			TextSize = 20,
+			Font = UIKit.Fonts.Title,
+			TextColor3 = UIKit.Colors.Accent,
+		})
+		treeBranchBlurbs[b] = UIKit.label(treeMenu, "", {
+			Position = UDim2.fromOffset(x, 146),
+			Size = UDim2.fromOffset(TREE_COLUMN, 18),
+			TextSize = 12,
+			Font = UIKit.Fonts.Light,
+			TextColor3 = UIKit.Colors.Muted,
+		})
+		treeNodes[b] = {}
+		for tier = 1, 4 do
+			local y = 172 + (tier - 1) * (TREE_NODE_H + TREE_GAP)
+			if tier > 1 then
+				-- the line from the node above
+				UIKit.frame(treeMenu, {
+					Position = UDim2.fromOffset(x + TREE_COLUMN / 2 - 1, y - TREE_GAP),
+					Size = UDim2.fromOffset(2, TREE_GAP),
+					BackgroundColor3 = UIKit.Colors.Bone,
+					BackgroundTransparency = 0.6,
+				})
+			end
+			local button = UIKit.button(treeMenu, "", {
+				Name = string.format("Node_%d_%d", b, tier),
+				Position = UDim2.fromOffset(x, y),
+				Size = UDim2.fromOffset(TREE_COLUMN, TREE_NODE_H),
+				BackgroundColor3 = UIKit.Colors.PanelLight,
+				AutoButtonColor = true,
+			}, function()
+				local heroId = shownHero()
+				local nodeId = (treeNodes[b][tier].Button):GetAttribute("Node")
+				if typeof(nodeId) == "string" then
+					Remotes.get("Talent"):FireServer("Spend", heroId, nodeId)
+				end
+			end)
+			local stroke = button:FindFirstChildOfClass("UIStroke") :: UIStroke
+			local name = UIKit.label(button, "", {
+				Position = UDim2.fromOffset(10, 6),
+				Size = UDim2.new(1, -80, 0, 22),
+				TextSize = 17,
+				Font = UIKit.Fonts.Heading,
+				TextXAlignment = Enum.TextXAlignment.Left,
+			})
+			local rank = UIKit.label(button, "", {
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -10, 0, 6),
+				Size = UDim2.fromOffset(70, 22),
+				TextSize = 16,
+				Font = UIKit.Fonts.Mono,
+				TextXAlignment = Enum.TextXAlignment.Right,
+			})
+			local state = UIKit.label(button, "", {
+				Position = UDim2.fromOffset(10, 30),
+				Size = UDim2.new(1, -20, 0, 50),
+				TextSize = 12,
+				Font = UIKit.Fonts.Light,
+				TextColor3 = UIKit.Colors.Bone,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextYAlignment = Enum.TextYAlignment.Top,
+			})
+			treeNodes[b][tier] = { Button = button, Stroke = stroke, Rank = rank, State = state, Name = name }
+		end
+	end
+	treeReset = UIKit.button(treeMenu, "RESET TREE (free)", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 16, 1, -14),
+		Size = UDim2.fromOffset(220, 34),
+		TextSize = 14,
+		BackgroundColor3 = UIKit.Colors.PanelLight,
+		TextColor3 = UIKit.Colors.Text,
+	}, function()
+		if os.clock() <= treeResetArmed then
+			treeResetArmed = 0
+			Remotes.get("Talent"):FireServer("Reset", shownHero())
+			treeReset.Text = "RESET TREE (free)"
+		else
+			treeResetArmed = os.clock() + 3
+			treeReset.Text = "CLICK AGAIN TO RESET"
+		end
+	end)
+	UIKit.label(treeMenu, "Each node needs a rank in the one above it. A full tree costs 24 points; a top-level hero has 19, so choose.", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 252, 1, -14),
+		Size = UDim2.new(1, -268, 0, 34),
+		TextSize = 12,
+		Font = UIKit.Fonts.Light,
+		TextColor3 = UIKit.Colors.Muted,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+end
+
+setTreeMenu = function(open: boolean)
+	treeMenu.Visible = open
+	ClientState.setMenu("TreeMenu", open)
+	if open then
+		treeHero = nil
+		if heroMenu.Visible then
+			setHeroMenu(false)
+		end
+		if mapMenu.Visible then
+			setMapMenu(false)
+		end
+		refreshTree()
+		UIKit.focusFirst(treeMenu)
+	else
+		UIKit.releaseFocus(treeMenu)
 	end
 end
 
@@ -639,6 +924,7 @@ function LobbyUI.init()
 	buildSquadPanel()
 	buildDeployCard()
 	buildMapMenu()
+	buildTreeMenu()
 
 	local header = UIKit.panel(gui, {
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -651,7 +937,7 @@ function LobbyUI.init()
 		TextSize = 16,
 		Font = UIKit.Fonts.Title,
 	})
-	UIKit.label(header, "1 · Choose a hero (H)     2 · Choose a map (M)     3 · SET OUT     — or step onto a squad pad with friends.", {
+	UIKit.label(header, "1 · Hero (H)    2 · Hero tree (T)    3 · Map (M)    4 · SET OUT    — or step onto a squad pad with friends.", {
 		Position = UDim2.fromOffset(0, 32),
 		Size = UDim2.new(1, 0, 0, 18),
 		TextSize = 13,
@@ -667,6 +953,16 @@ function LobbyUI.init()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextStrokeTransparency = 0.5,
 	})
+	treeButton = UIKit.button(gui, "HERO TREE (T)", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -16, 0, 56),
+		Size = UDim2.fromOffset(140, 34),
+		TextSize = 12,
+		Font = UIKit.Fonts.Title,
+		BackgroundColor3 = UIKit.Colors.Gold,
+	}, function()
+		setTreeMenu(not treeMenu.Visible)
+	end)
 	heroButton = UIKit.button(gui, "HEROES (H)", {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -16, 0, 16),
@@ -717,13 +1013,15 @@ function LobbyUI.init()
 			setHeroMenu(not heroMenu.Visible)
 		elseif not processed and input.KeyCode == Enum.KeyCode.M then
 			setMapMenu(not mapMenu.Visible)
+		elseif not processed and input.KeyCode == Enum.KeyCode.T then
+			setTreeMenu(not treeMenu.Visible)
 		end
 	end)
 
 	-- The class menu stays closed until asked for (H or CLASSES); arriving shows the safehouse and a hint.
 	task.delay(1.5, function()
 		if not heroMenu.Visible then
-			showBanner("Press H to choose your hero and M to choose the map, then SET OUT or step onto a squad pad", UIKit.Colors.Text, 6)
+			showBanner("H: choose your hero  ·  T: its hero tree  ·  M: the map  ·  then SET OUT or step onto a squad pad", UIKit.Colors.Text, 6)
 		end
 	end)
 
@@ -738,13 +1036,25 @@ function LobbyUI.init()
 		local class = Classes.get(classId)
 		cards.setSelected(if class then classId else nil)
 		cards.refresh()
-		heroLabel.Text = if class then string.format("HERO: %s  ·  LEVEL %d", string.upper(class.Name), LocalPlayer:GetAttribute("ClassLevel_" .. classId) or 1) else "HERO: NONE"
+		local points = if class then LocalPlayer:GetAttribute("TalentPoints_" .. class.Id) else nil
+		heroLabel.Text = if class
+			then string.format(
+				"HERO: %s  ·  LEVEL %d%s",
+				string.upper(class.Name),
+				LocalPlayer:GetAttribute("ClassLevel_" .. classId) or 1,
+				if typeof(points) == "number" and points > 0 then string.format("  ·  %d TREE POINT%s (T)", points, if points == 1 then "" else "S") else ""
+			)
+			else "HERO: NONE"
 		heroLabel.TextColor3 = if class then class.Color else UIKit.Colors.Muted
 		heroButton.Visible = not heroMenu.Visible
 		updateSquad()
 		if mapMenu.Visible then
 			refreshMapMenu()
 		end
+		if treeMenu.Visible then
+			refreshTree()
+		end
+		treeButton.Visible = not treeMenu.Visible
 	end)
 end
 

@@ -15,6 +15,8 @@ type Offer = { Options: { string }, Rerolls: number, Draws: number }
 
 local offers: { [any]: Offer } = {}
 local capacityBonus: { [any]: number } = {}
+-- The hero tree's draft bonuses per owner: more cards to choose from, free rerolls per draft.
+local treeDraft: { [any]: { Choices: number, FreeRerolls: number } } = {}
 local ctx: any
 local rng = Random.new()
 
@@ -39,8 +41,17 @@ local function publish(owner: any)
 	owner:SetAttribute("Capacity", capacity(owner))
 end
 
-local function rerollCost(offer: Offer): number
-	return Run.RerollBase + Run.RerollStep * offer.Rerolls
+local function rerollCost(owner: any, offer: Offer): number
+	local free = if treeDraft[owner] then treeDraft[owner].FreeRerolls else 0
+	if offer.Rerolls < free then
+		return 0
+	end
+	return Run.RerollBase + Run.RerollStep * (offer.Rerolls - free)
+end
+
+-- Cards to choose from in a draft.
+local function choices(owner: any): number
+	return 4 + (if treeDraft[owner] then treeDraft[owner].Choices else 0)
 end
 
 local function send(owner: any)
@@ -54,7 +65,7 @@ local function send(owner: any)
 	end
 	Remotes.get("DraftOffer"):FireClient(owner, {
 		Options = offer.Options,
-		RerollCost = rerollCost(offer),
+		RerollCost = rerollCost(owner, offer),
 		Draws = offer.Draws,
 		Capacity = capacity(owner),
 		Used = PlayerStats.starsUsed(owner),
@@ -136,7 +147,7 @@ local function nextDraw(owner: any)
 	end
 	offer.Draws -= 1
 	if offer.Draws > 0 then
-		offer.Options = roll(owner, 4)
+		offer.Options = roll(owner, choices(owner))
 		if #offer.Options == 0 then
 			offers[owner] = nil
 		end
@@ -154,7 +165,7 @@ function PerkService.openDraft(owners: { any }, draws: number)
 		if old and #old.Options > 0 then
 			take(owner, old.Options[rng:NextInteger(1, #old.Options)])
 		end
-		local options = roll(owner, 4)
+		local options = roll(owner, choices(owner))
 		if #options == 0 then
 			offers[owner] = nil
 			continue
@@ -194,6 +205,23 @@ function PerkService.giveSignature(owner: any)
 	end
 end
 
+-- The hero tree's draft bonuses (Config.Talents "Run": DraftChoices, FreeRerolls).
+function PerkService.setTreeDraft(owner: any, extraChoices: number, freeRerolls: number)
+	treeDraft[owner] = { Choices = math.max(0, math.floor(extraChoices)), FreeRerolls = math.max(0, math.floor(freeRerolls)) }
+	if offers[owner] then
+		send(owner)
+	end
+end
+
+-- A random card the owner could draw, given for free (the hero tree's Head Start). Returns its id.
+function PerkService.grantRandom(owner: any): string?
+	local picked = roll(owner, 1)[1]
+	if picked then
+		take(owner, picked)
+	end
+	return picked
+end
+
 function PerkService.setCapacityBonus(owner: any, bonus: number)
 	capacityBonus[owner] = bonus
 	publish(owner)
@@ -212,7 +240,7 @@ local function onDraft(player: Player, choice: any)
 		ctx.Scrip.add(player, Run.DraftBurnScrip, "Burned upgrade")
 		nextDraw(player)
 	elseif choice == "Reroll" then
-		local cost = rerollCost(offer)
+		local cost = rerollCost(player, offer)
 		if ctx.Scrip.spend(player, cost) then
 			offer.Rerolls += 1
 			offer.Options = roll(player, 2)
@@ -272,6 +300,7 @@ function PerkService.init(context: any)
 	ctx.Infected.Killed.Event:Connect(onKilled)
 	Players.PlayerRemoving:Connect(function(player)
 		offers[player] = nil
+		treeDraft[player] = nil
 	end)
 end
 

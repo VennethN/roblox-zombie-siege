@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Classes = require(Shared.Config.Classes)
+local Talents = require(Shared.Config.Talents)
 local Weapons = require(Shared.Config.Weapons)
 local Remotes = require(Shared.Remotes)
 local AssetLoader = require(script.Parent.AssetLoader)
@@ -71,6 +72,31 @@ local function setCollision(character: Model)
 	end)
 end
 
+-- The hero's tree (Config.Talents): its stats and card effects on every spawn, its draft bonuses, and at
+-- the start of a run (`fresh`) its embers and free cards. Waits a little for the profile, which loads a
+-- moment after the player joins.
+local function applyTree(player: Player, classId: string, fresh: boolean)
+	if not ctx.Data then
+		return
+	end
+	local deadline = os.clock() + 8
+	while not player:GetAttribute("ProfileLoaded") and player.Parent and os.clock() < deadline do
+		task.wait(0.2)
+	end
+	local hero = Classes.resolve(classId) or classId
+	local effects = Talents.effects(hero, ctx.Data.talents(player, hero))
+	PlayerStats.setTalents(player, effects.Stats, effects.Hooks)
+	ctx.Perks.setTreeDraft(player, effects.Run.DraftChoices or 0, effects.Run.FreeRerolls or 0)
+	if fresh then
+		if (effects.Run.StartEmbers or 0) > 0 then
+			ctx.Scrip.add(player, effects.Run.StartEmbers, "Hero tree")
+		end
+		for _ = 1, effects.Run.StartCard or 0 do
+			ctx.Perks.grantRandom(player)
+		end
+	end
+end
+
 -- Spawns (or respawns) a player at `cframe` with their class. `fresh`: the start of a run (full kit).
 function PlayerService.spawn(player: Player, cframe: CFrame, fresh: boolean, weakened: boolean?)
 	if spawning[player] or not player.Parent then
@@ -111,6 +137,7 @@ function PlayerService.spawn(player: Player, cframe: CFrame, fresh: boolean, wea
 		local level = ctx.Data.classLevel(player, classId)
 		ctx.Perks.setCapacityBonus(player, if level >= 6 then 2 else 0)
 	end
+	task.spawn(applyTree, player, classId, fresh)
 	AssetLoader.mountKit(character, class.Kit)
 	Flashlight.attach(character)
 	ctx.Health.setup(character, player, weakened)

@@ -15,7 +15,7 @@ that makes every light matter. Names, maps, characters, enemies and stories here
 
 | Step | What happens |
 | --- | --- |
-| Lobby | Pick a hero (H) and a map (M: Random, Low Tide, Cold Iron or Green Silence, each card with its region, boss, weather and your progress), then SET OUT or a squad pad. In a squad the host picks the map, difficulty and modifiers and whether bots fill the squad. |
+| Lobby | Pick a hero (H), spend its tree points (T), pick a map (M: Random, Low Tide, Cold Iron or Green Silence, each card with its region, boss, weather and your progress), then SET OUT or a squad pad. In a squad the host picks the map, difficulty and modifiers and whether bots fill the squad. |
 | Insertion | The squad spawns at the campaign's insertion point. The radio contact briefs them. The first beacon is marked. |
 | Power the beacon | Walk to the act's beacon and hold E to feed it scrip (the squad's scrip is pooled at the beacon). When paid, the beacon lights a circle about 55 studs across and the act starts. Act I's beacon is free. |
 | Act | The act's rounds are fought inside the circle. Standing outside the light hurts ("the Dark": after 2 s, 6 HP/s rising to 20 HP/s). The infected come from outside it. |
@@ -303,9 +303,26 @@ the maps, SmoothPlastic in the models, environment light far from 1 or a glaring
 ## Progression
 
 Saved per player: XP and level per hero (level 3 unlocks a second balance of the hero's weapon, level 6 +2
-power card capacity; profiles saved under the old class ids migrate),
-journal notes found per campaign, codex entries unlocked, campaigns cleared per difficulty, settings
-(field of view, mouse and aim sensitivity, volume).
+power card capacity; profiles saved under the old class ids migrate), each hero's tree, journal notes
+found per campaign, codex entries unlocked, campaigns cleared per difficulty, settings (field of view,
+mouse and aim sensitivity, volume, view).
+
+### Hero trees (the roguelite part)
+
+Every run, won or lost, gives the hero you played XP (kills, rounds, acts, the escape, times the
+difficulty). Every hero level is a **tree point** for that hero, spent in the lobby (T, or HERO TREE) and
+taken back for free at any time there. What the points buy applies to every run as that hero
+(`Shared.Config.Talents`, applied by PlayerService on spawn):
+
+| Branch | Tier 1 (3 ranks) | Tier 2 (2) | Tier 3 (2) | Tier 4 (1) |
+| --- | --- | --- | --- | --- |
+| The hero's own (Steel, Hunt, Oath, Runes, Faith, Powder) | +5% weapon damage | the weapon's own (kill heals, draw, shield, mana, reload) | the hero's own (Earthsplitter reach, headshots, parry window, mana refill, skill healing, recoil) | a card effect: Blood Price (3% lifesteal), Finishing Shot, Front Line, Chain Reaction, Lay on Hands, Ammo Siphon |
+| Mettle | +8 max health | 4% less damage taken | remedies heal 10% more, revive 12% faster | Second Wind: once per act, get back up by yourself |
+| Fortune | both skills recharge 5% faster | start each run with 40 embers, gather 5% more | one more card in every draft; the first reroll free | Head Start: start each run holding a random power card |
+
+A node needs a rank in the one above it. A full tree costs 24 points and a level-20 hero has 19, so
+each hero is built one way or another. The level-up line on the results screen points to the tree. The
+lobby saves before a squad teleports, so points spent just before setting out reach the match.
 
 ## Controls
 

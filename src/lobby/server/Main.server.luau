@@ -82,6 +82,44 @@ end)
 Remotes.get("Settings").OnServerEvent:Connect(function(player, settings)
 	DataService.setSettings(player, settings)
 end)
+
+-- Hero trees (Config.Talents): spend a point or take them all back; the reason a spend is refused goes
+-- back to the player.
+local lastTalent: { [Player]: number } = {}
+Remotes.get("Talent").OnServerEvent:Connect(function(player, action, heroId, nodeId)
+	local t = os.clock()
+	if t - (lastTalent[player] or 0) < 0.1 then
+		return
+	end
+	lastTalent[player] = t
+	if action == "Spend" then
+		local ok, why = DataService.spendTalent(player, heroId, nodeId)
+		if not ok and why then
+			Remotes.get("Notify"):FireClient(player, why, Color3.fromRGB(255, 170, 120), 2.5)
+		end
+	elseif action == "Reset" then
+		DataService.resetTalents(player, heroId)
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	lastTalent[player] = nil
+end)
+
+-- Progress (tree points just spent, settings) is saved before a squad leaves, so the match server, which
+-- loads it fresh, sees it.
+SquadService.setBeforeTeleport(function(members: { Player })
+	local pending = #members
+	for _, member in members do
+		task.spawn(function()
+			pcall(DataService.save, member)
+			pending -= 1
+		end)
+	end
+	local deadline = os.clock() + 4
+	while pending > 0 and os.clock() < deadline do
+		task.wait(0.1)
+	end
+end)
 DataService.Loaded.Event:Connect(function(player)
 	for _, classId in Classes.Order do
 		local choice = DataService.chosenPrimary(player, classId)
