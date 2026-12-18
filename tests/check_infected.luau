@@ -415,6 +415,10 @@ step("damage", function()
 	local head = victim:FindFirstChild("Head") :: BasePart
 	check(InfectedService.isInfected(head) == nil, "a corpse still counts as infected")
 	check(victim:GetAttribute("Dead") == true and (victim:FindFirstChildOfClass("Humanoid") :: Humanoid).Health == 0, "a corpse has no Dead attribute or a living humanoid")
+	-- Screens draw the fall (InfectedFx) from these.
+	local tilt, side, feet = victim:GetAttribute("DeathTilt"), victim:GetAttribute("DeathSide"), victim:GetAttribute("DeathFeet")
+	check(typeof(tilt) == "number" and tilt > 1 and tilt < 1.6 and (side == 1 or side == -1) and typeof(feet) == "number" and feet > 0,
+		string.format("a corpse's fall is wrong for screens (DeathTilt %s, DeathSide %s, DeathFeet %s)", tostring(tilt), tostring(side), tostring(feet)))
 	local torso = victim:FindFirstChild("UpperTorso") :: BasePart
 	local hit = workspace:Raycast(torso.Position + Vector3.new(0, 0, 8), Vector3.new(0, 0, -16))
 	check(hit == nil or not hit.Instance:IsDescendantOf(victim), "a corpse blocks shots")
