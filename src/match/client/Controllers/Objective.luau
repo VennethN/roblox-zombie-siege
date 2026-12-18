@@ -202,7 +202,7 @@ local function build()
 	briefing.Name = "Briefing"
 	briefing.AnchorPoint = Vector2.new(0.5, 0)
 	briefing.Position = UDim2.new(0.5, 0, 0, 150)
-	briefing.Size = UDim2.fromOffset(640, 300)
+	briefing.Size = UDim2.fromOffset(640, 318)
 	briefing.BackgroundColor3 = C.Panel
 	briefing.BackgroundTransparency = 0.15
 	briefing.BorderSizePixel = 0
@@ -267,9 +267,10 @@ local function fillBriefing()
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 	})
-	UIKit.label(briefing, "Follow the ◆ marker and the pillar of light.  Tab shows the plan again.", {
-		Position = UDim2.new(0, 20, 1, -26),
-		Size = UDim2.new(1, -40, 0, 18),
+	UIKit.label(briefing, "Follow the ◆ marker and the pillar of light.  Tab shows the plan again.\nB: third person   ·   Ctrl: shift lock in third person   ·   I / O: zoom", {
+		Position = UDim2.new(0, 20, 1, -44),
+		Size = UDim2.new(1, -40, 0, 36),
+		TextYAlignment = Enum.TextYAlignment.Top,
 		Font = F.Light,
 		TextSize = 13,
 		TextColor3 = C.Muted,

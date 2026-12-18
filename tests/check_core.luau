@@ -183,6 +183,9 @@ try("assets", function()
 			local model = AssetLoader.clone(weapon.Model)
 			sources[weapon.Model] = AssetLoader.source(weapon.Model) or "?"
 			check(model.PrimaryPart ~= nil, weapon.Model .. " has no primary part")
+			-- The pivot is the grip frame the hand takes (setting PrimaryPart used to keep only its position, so
+			-- weapons mounted turned): a template clone sits with its grip frame at the origin.
+			check(model:GetPivot():FuzzyEq(CFrame.identity, 1e-3), weapon.Model .. " pivot is not the grip frame")
 			if weapon.Kind == "Gun" then
 				for _, marker in { "Muzzle", "Sight", "Support" } do
 					local found = model:FindFirstChild(marker, true)

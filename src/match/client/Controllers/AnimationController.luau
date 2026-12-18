@@ -9,6 +9,12 @@
 --
 -- Looping animations follow attributes the server sets: HoldAnim (weapon hold), AnimState (Downed,
 -- Revive, Victory). Zombie walking and idling is worked out here from each zombie's velocity.
+--
+-- Joints are Motor6Ds on the rigs the game builds (bots, the Hollow) and AnimationConstraints on player
+-- avatars (Roblox's newer avatar joints); both have a Transform, and their fixed frame is the Motor6D's C0
+-- or the constraint's Attachment0. Player bodies also aim here every frame: the hips turn towards where
+-- the body is moving (so a strafe with shift lock doesn't slide on forward-walking legs) while the chest
+-- stays on the aim, and the chest tilts with the aim's pitch (less for melee weapons).
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,6 +47,9 @@ type Record = {
 	Order: number,
 }
 
+-- A Motor6D or an AnimationConstraint (see the header).
+type Joint = any
+
 type ModelState = {
 	Model: Model,
 	IsNpc: boolean,
@@ -49,14 +58,16 @@ type ModelState = {
 	Tracks: { [string]: AnimationTrack },
 	HeldTracks: { [AnimationTrack]: boolean },
 	Records: { [string]: Record },
-	Motors: { [string]: Motor6D }?,
-	Touched: { [Motor6D]: boolean },
+	Motors: { [string]: Joint }?,
+	Touched: { [Joint]: boolean },
 	Hold: string?,
 	State: string?,
 	Stance: string?,
 	Locomotion: string?,
 	Connections: { RBXScriptConnection },
-	WaistBase: CFrame?,
+	Body: { Root: Joint?, Waist: Joint?, RootBase: CFrame?, WaistBase: CFrame? }?,
+	HipYaw: number,
+	Pitch: number,
 }
 
 local states: { [Model]: ModelState } = {}
@@ -110,14 +121,17 @@ local function getState(model: Model): ModelState
 		Stance = nil,
 		Locomotion = nil,
 		Connections = {},
-		WaistBase = nil,
+		Body = nil,
+		HipYaw = 0,
+		Pitch = 0,
 	}
 	states[model] = state
 	table.insert(
 		state.Connections,
 		model.DescendantAdded:Connect(function(inst)
-			if inst:IsA("Motor6D") then
+			if inst:IsA("Motor6D") or inst:IsA("AnimationConstraint") then
 				state.Motors = nil
+				state.Body = nil
 			end
 		end)
 	)
@@ -132,15 +146,48 @@ local function getState(model: Model): ModelState
 	return state
 end
 
-local function motorsOf(state: ModelState): { [string]: Motor6D }
+-- The part a joint moves.
+local function part1Of(joint: Joint): Instance?
+	if joint:IsA("Motor6D") then
+		return joint.Part1
+	end
+	local attachment = joint.Attachment1
+	return if attachment then attachment.Parent else nil
+end
+
+-- A joint's fixed frame on its first part, and setting it.
+local function frameOf(joint: Joint): CFrame
+	if joint:IsA("Motor6D") then
+		return joint.C0
+	end
+	local attachment = joint.Attachment0
+	return if attachment then attachment.CFrame else CFrame.identity
+end
+
+local function setFrame(joint: Joint, frame: CFrame)
+	if joint:IsA("Motor6D") then
+		joint.C0 = frame
+	else
+		local attachment = joint.Attachment0
+		if attachment then
+			attachment.CFrame = frame
+		end
+	end
+end
+
+-- The model's joints by the name of the part each moves.
+local function motorsOf(state: ModelState): { [string]: Joint }
 	local motors = state.Motors
 	if motors then
 		return motors
 	end
-	local found: { [string]: Motor6D } = {}
+	local found: { [string]: Joint } = {}
 	for _, inst in state.Model:GetDescendants() do
-		if inst:IsA("Motor6D") and inst.Part1 then
-			found[inst.Part1.Name] = inst
+		if inst:IsA("Motor6D") or inst:IsA("AnimationConstraint") then
+			local part1 = part1Of(inst)
+			if part1 then
+				found[part1.Name] = inst
+			end
 		end
 	end
 	state.Motors = found
@@ -472,7 +519,7 @@ local function stepFallback(state: ModelState, dt: number)
 		return a.Order < b.Order
 	end)
 	local motors = motorsOf(state)
-	local touched: { [Motor6D]: boolean } = {}
+	local touched: { [Joint]: boolean } = {}
 	for jointName, motor in motors do
 		local pose: CFrame? = nil
 		for _, record in active do
@@ -509,17 +556,6 @@ local function stepLocomotion(state: ModelState)
 		else
 			setLoop(state, "Locomotion", nil)
 		end
-		-- Upper body follows the aim pitch of other players.
-		if isOtherPlayersCharacter(model) then
-			local upper = model:FindFirstChild("UpperTorso")
-			local waist = upper and upper:FindFirstChild("Waist")
-			if waist and waist:IsA("Motor6D") then
-				state.WaistBase = state.WaistBase or waist.C0
-				local pitch = model:GetAttribute("AimPitch")
-				local angle = if typeof(pitch) == "number" then pitch * 0.55 else 0
-				waist.C0 = (state.WaistBase :: CFrame) * CFrame.Angles(angle, 0, 0)
-			end
-		end
 		return
 	end
 	local root = state.Model:FindFirstChild("HumanoidRootPart")
@@ -547,15 +583,83 @@ local function stepLocomotion(state: ModelState)
 	end
 end
 
--- Your own upper body follows your camera's pitch every frame (you see it in third person; everyone else
--- gets it through the AimPitch attribute).
-local function stepOwnWaist(state: ModelState)
-	local upper = state.Model:FindFirstChild("UpperTorso")
-	local waist = upper and upper:FindFirstChild("Waist")
-	if waist and waist:IsA("Motor6D") then
-		state.WaistBase = state.WaistBase or waist.C0
-		local angle = if state.Model:GetAttribute("Downed") then 0 else ClientState.AimPitch * 0.55
-		waist.C0 = (state.WaistBase :: CFrame) * CFrame.Angles(angle, 0, 0)
+-- Body aim for player characters, every frame (see the header). Your own pitch is your camera's; other
+-- players' comes from their AimPitch attribute. Both angles ease in and out.
+local MAX_HIP_YAW = math.rad(60)
+local MELEE_PITCH, RANGED_PITCH = 0.25, 0.55
+local QUIET_STATES = {
+	[Enum.HumanoidStateType.Climbing] = true,
+	[Enum.HumanoidStateType.Swimming] = true,
+	[Enum.HumanoidStateType.Seated] = true,
+	[Enum.HumanoidStateType.Dead] = true,
+	[Enum.HumanoidStateType.Physics] = true,
+	[Enum.HumanoidStateType.Ragdoll] = true,
+	[Enum.HumanoidStateType.FallingDown] = true,
+	[Enum.HumanoidStateType.GettingUp] = true,
+}
+
+-- How far the hips turn (radians, + = left, as CFrame.Angles about Y) for a body moving at `velocity`
+-- (in the root's space): towards the move up to MAX_HIP_YAW for forward and sideways moves, easing back
+-- to straight for backward moves (the walk can't play backwards, so turned hips would only skate).
+function AnimationController.hipYawFor(velocity: Vector3): number
+	local right, ahead = velocity.X, -velocity.Z
+	if right * right + ahead * ahead < 4 then
+		return 0
+	end
+	local theta = math.atan2(right, ahead) -- 0 ahead, + to the right
+	local off = math.abs(theta)
+	local turn = if off <= math.pi / 2 then math.min(off, MAX_HIP_YAW) else MAX_HIP_YAW * (math.pi - off) / (math.pi / 2)
+	return -math.sign(theta) * turn
+end
+
+local function stepBody(state: ModelState, dt: number)
+	local model = state.Model
+	local root = model:FindFirstChild("HumanoidRootPart")
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not (root and root:IsA("BasePart") and humanoid) then
+		return
+	end
+	local body = state.Body
+	if not body then
+		local lower = model:FindFirstChild("LowerTorso")
+		local upper = model:FindFirstChild("UpperTorso")
+		local rootJoint = lower and lower:FindFirstChild("Root")
+		local waist = upper and upper:FindFirstChild("Waist")
+		body = {
+			Root = if rootJoint and (rootJoint:IsA("Motor6D") or rootJoint:IsA("AnimationConstraint")) then rootJoint else nil,
+			Waist = if waist and (waist:IsA("Motor6D") or waist:IsA("AnimationConstraint")) then waist else nil,
+		}
+		body.RootBase = if body.Root then frameOf(body.Root) else nil
+		body.WaistBase = if body.Waist then frameOf(body.Waist) else nil
+		state.Body = body
+	end
+	local b = body :: { Root: Joint?, Waist: Joint?, RootBase: CFrame?, WaistBase: CFrame? }
+	local quiet = humanoid.Health <= 0
+		or QUIET_STATES[humanoid:GetState()] == true
+		or model:GetAttribute("Downed") == true
+		or model:GetAttribute("AnimState") ~= nil
+	local own = model == LocalPlayer.Character
+	local yaw, pitch = 0, 0
+	if not quiet then
+		-- In the air (a jump, a fall) the legs hang straight. Other players' floor isn't known here, so
+		-- their vertical speed decides.
+		local velocity = root.AssemblyLinearVelocity
+		local airborne = math.abs(velocity.Y) > 4 or (own and humanoid.FloorMaterial == Enum.Material.Air)
+		if not airborne then
+			yaw = AnimationController.hipYawFor(root.CFrame:VectorToObjectSpace(velocity))
+		end
+		local aim = if own then ClientState.AimPitch else model:GetAttribute("AimPitch")
+		local weapon = Weapons.get(model:GetAttribute("WeaponId"))
+		pitch = (if typeof(aim) == "number" then aim else 0) * (if weapon and weapon.Kind == "Melee" then MELEE_PITCH else RANGED_PITCH)
+	end
+	local blend = math.min(1, dt * 10)
+	state.HipYaw += (yaw - state.HipYaw) * blend
+	state.Pitch += (pitch - state.Pitch) * math.min(1, dt * (if own then 30 else 12))
+	if b.Root and b.RootBase then
+		setFrame(b.Root, (b.RootBase :: CFrame) * CFrame.Angles(0, state.HipYaw, 0))
+	end
+	if b.Waist and b.WaistBase then
+		setFrame(b.Waist, (b.WaistBase :: CFrame) * CFrame.Angles(0, -state.HipYaw, 0) * CFrame.Angles(state.Pitch, 0, 0))
 	end
 end
 
@@ -629,8 +733,8 @@ function AnimationController.init()
 				if next(state.HeldTracks) ~= nil then
 					stepHeldTracks(state, dt)
 				end
-				if model == LocalPlayer.Character then
-					stepOwnWaist(state)
+				if not state.IsNpc and Players:GetPlayerFromCharacter(model) then
+					stepBody(state, dt)
 				end
 			end
 		end

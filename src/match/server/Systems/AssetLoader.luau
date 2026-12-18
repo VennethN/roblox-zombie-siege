@@ -492,7 +492,12 @@ local function rig(model: Model)
 	if not main then
 		return
 	end
+	-- Keep the grip frame as the pivot. Setting PrimaryPart moves the pivot onto the main part and Roblox
+	-- keeps only its position, so every weapon used to mount turned by the importer's rotation of its
+	-- main part (a quarter turn about X and a half turn about Y: blades out sideways, barrels at the floor).
+	local pivot = model:GetPivot()
 	model.PrimaryPart = main
+	main.PivotOffset = main.CFrame:ToObjectSpace(pivot)
 	main.Name = baseName(main.Name)
 	for _, inst in model:GetDescendants() do
 		if inst:IsA("BasePart") and inst ~= main then

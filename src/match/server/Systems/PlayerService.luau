@@ -97,6 +97,46 @@ local function applyTree(player: Player, classId: string, fresh: boolean)
 	end
 end
 
+-- Every hero moves with Roblox's standard animations, whatever animation pack the avatar wears: the weapon
+-- holds and attacks are made over them (a levitating or stylised walk under a greatsword looks broken).
+local STANDARD_ANIMATIONS = {
+	"IdleAnimation",
+	"WalkAnimation",
+	"RunAnimation",
+	"JumpAnimation",
+	"FallAnimation",
+	"ClimbAnimation",
+	"SwimAnimation",
+	"MoodAnimation",
+}
+
+local function useStandardAnimations(humanoid: Humanoid)
+	local ok, description = pcall(function()
+		return humanoid:GetAppliedDescription()
+	end)
+	if not ok or not description then
+		return
+	end
+	local changed = false
+	for _, property in STANDARD_ANIMATIONS do
+		local okRead, value = pcall(function()
+			return (description :: any)[property]
+		end)
+		if okRead and typeof(value) == "number" and value ~= 0 then
+			(description :: any)[property] = 0
+			changed = true
+		end
+	end
+	if changed then
+		local okApply, err = pcall(function()
+			humanoid:ApplyDescriptionAsync(description)
+		end)
+		if not okApply then
+			warn("[PlayerService] standard animations: " .. tostring(err))
+		end
+	end
+end
+
 -- Spawns (or respawns) a player at `cframe` with their class. `fresh`: the start of a run (full kit).
 function PlayerService.spawn(player: Player, cframe: CFrame, fresh: boolean, weakened: boolean?)
 	if spawning[player] or not player.Parent then
@@ -123,6 +163,10 @@ function PlayerService.spawn(player: Player, cframe: CFrame, fresh: boolean, wea
 		return
 	end
 	character:PivotTo(cframe + Vector3.new(0, 3, 0))
+	useStandardAnimations(humanoid)
+	if not character.Parent then
+		return
+	end
 	humanoid.UseJumpPower = true
 	humanoid.JumpPower = 38
 	humanoid.WalkSpeed = 14
