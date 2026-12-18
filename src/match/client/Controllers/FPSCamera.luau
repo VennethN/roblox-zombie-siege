@@ -67,7 +67,19 @@ local shiftLock = true
 local zoom = DEFAULT_ZOOM
 local cameraDistance = 0 -- the third-person distance after walls
 local eyePosition = Vector3.zero -- the head the camera (and every third-person shot) starts from
-local bodyAlpha = -1 -- how visible your own character is (1 = fully)
+-- Your own character's look: every part, decal and effect of it (avatar accessories included), kept
+-- at `bodyModifier` (1 = hidden in first person). Enforced every few frames, not only when the view
+-- changes, so nothing that resets them (Roblox's own camera scripts, parts that arrive late) can leave
+-- your hat or hood in front of the camera.
+local bodyItems: { Instance } = {}
+local bodyIndex: { [Instance]: number } = {}
+local bodyConnections: { RBXScriptConnection } = {}
+local bodyModifier = 1
+local nextBodyCheck = 0
+-- Squadmates (players and bots pass through each other) whose body the camera is inside: faded out on
+-- your screen until they move off. Model → the modifier applied.
+local fadedNear: { [Model]: number } = {}
+local FADE_CLASSES = { "BasePart", "Decal", "ParticleEmitter", "Beam", "Trail", "Fire", "Smoke", "Sparkles" }
 local mouseIcon = ""
 local faceAlign: AlignOrientation? = nil
 local faceUntil = 0
@@ -235,24 +247,128 @@ function FPSCamera.aim(): (Vector3, Vector3)
 	return origin, direction.Unit
 end
 
--- Shows or hides your own character (first person hides it; third person fades it when the camera is
--- pushed up against you).
-local function setBodyAlpha(character: Model, alpha: number)
-	alpha = math.floor(alpha * 10 + 0.5) / 10
-	if alpha == bodyAlpha then
+-- Whether `inst` has a LocalTransparencyModifier that hides what it draws.
+local function fades(inst: Instance): boolean
+	for _, class in FADE_CLASSES do
+		if inst:IsA(class) then
+			return true
+		end
+	end
+	return false
+end
+
+local function setModifier(inst: Instance, modifier: number)
+	local item = inst :: any
+	if item.LocalTransparencyModifier ~= modifier then
+		item.LocalTransparencyModifier = modifier
+	end
+end
+
+-- Starts tracking everything visible in your character, now and whatever is added to it later.
+local function trackBody(character: Model)
+	for _, connection in bodyConnections do
+		connection:Disconnect()
+	end
+	bodyConnections, bodyItems, bodyIndex = {}, {}, {}
+	local function add(inst: Instance)
+		if not bodyIndex[inst] and fades(inst) then
+			table.insert(bodyItems, inst)
+			bodyIndex[inst] = #bodyItems
+			setModifier(inst, bodyModifier)
+		end
+	end
+	for _, inst in character:GetDescendants() do
+		add(inst)
+	end
+	table.insert(bodyConnections, character.DescendantAdded:Connect(add))
+	table.insert(bodyConnections, character.DescendantRemoving:Connect(function(inst)
+		local i = bodyIndex[inst]
+		if not i then
+			return
+		end
+		local last = bodyItems[#bodyItems]
+		bodyItems[i] = last
+		bodyIndex[last] = i
+		bodyItems[#bodyItems] = nil
+		bodyIndex[inst] = nil
+	end))
+end
+
+-- Shows or hides your own character: hidden in first person; in third person faded only when the camera
+-- is pushed up against you (`alpha` 1 = fully shown).
+local function setBodyAlpha(alpha: number)
+	local modifier = 1 - math.floor(alpha * 10 + 0.5) / 10
+	local now = os.clock()
+	if modifier == bodyModifier and now < nextBodyCheck then
 		return
 	end
-	bodyAlpha = alpha
-	local modifier = 1 - alpha
-	for _, inst in character:GetDescendants() do
-		if inst:IsA("BasePart") or inst:IsA("Decal") then
-			(inst :: any).LocalTransparencyModifier = modifier
+	bodyModifier = modifier
+	nextBodyCheck = now + 0.1
+	for _, inst in bodyItems do
+		setModifier(inst, modifier)
+	end
+end
+
+-- Fades out any squadmate whose body the camera is inside (players and bots pass through each other and
+-- through you), and brings them back once they move off. Only on your screen.
+local function fadeSquadAtCamera(position: Vector3?)
+	local near: { [Model]: number } = {}
+	if position then
+		local candidates: { Model } = {}
+		for _, player in Players:GetPlayers() do
+			if player ~= LocalPlayer and player.Character then
+				table.insert(candidates, player.Character)
+			end
+		end
+		local bots = workspace:FindFirstChild("Bots")
+		if bots then
+			for _, model in bots:GetChildren() do
+				if model:IsA("Model") then
+					table.insert(candidates, model)
+				end
+			end
+		end
+		for _, model in candidates do
+			local root = model:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				local offset = position - root.Position
+				local flat = Vector3.new(offset.X, 0, offset.Z).Magnitude
+				if flat < 2.6 and offset.Y > -3.5 and offset.Y < 3.5 then
+					-- fully gone within a stud of its middle, back by 2.6 studs
+					near[model] = 1 - math.floor(math.clamp((flat - 1) / 1.6, 0, 1) * 10 + 0.5) / 10
+				end
+			end
+		end
+	end
+	for model, modifier in near do
+		if fadedNear[model] ~= modifier then
+			fadedNear[model] = modifier
+			for _, inst in model:GetDescendants() do
+				if fades(inst) then
+					setModifier(inst, modifier)
+				end
+			end
+		end
+	end
+	for model in fadedNear do
+		if near[model] == nil then
+			fadedNear[model] = nil
+			if model.Parent then
+				for _, inst in model:GetDescendants() do
+					if fades(inst) then
+						setModifier(inst, 0)
+					end
+				end
+			end
 		end
 	end
 end
 
 local function setupCharacter(character: Model)
-	bodyAlpha = -1
+	-- Track (and hide) the character at once, before anything below can yield.
+	bodyModifier = 1
+	nextBodyCheck = 0
+	trackBody(character)
 	local root = character:WaitForChild("HumanoidRootPart", 5) :: BasePart?
 	local head = character:WaitForChild("Head", 5) :: BasePart?
 	if root and head then
@@ -263,14 +379,6 @@ local function setupCharacter(character: Model)
 	end
 	climb, climbYaw = 0, 0
 	faceAlign = nil
-	character.DescendantAdded:Connect(function(inst)
-		if inst:IsA("BasePart") or inst:IsA("Decal") then
-			task.defer(function()
-				(inst :: any).LocalTransparencyModifier = if bodyAlpha < 0 then 1 else 1 - bodyAlpha
-			end)
-		end
-	end)
-	setBodyAlpha(character, 0)
 end
 
 -- Turns the character: camera-relative (it faces where the camera looks), movement-relative (it faces
@@ -374,6 +482,7 @@ local function step(dt: number)
 		ClientState.ThirdPerson = false
 		ClientState.FreeMouse = false
 		setMouseIcon("")
+		fadeSquadAtCamera(nil)
 		if onHide then
 			onHide()
 		end
@@ -474,13 +583,14 @@ local function step(dt: number)
 		local shoulder = if free then Vector3.new(0, 0.6, 0) else SHOULDER
 		local want = zoom * (1 - 0.4 * ClientState.AdsAlpha)
 		cf = placeThirdPerson(dt, eye, rotation, shoulder * blend, math.max(0.5, want * blend))
-		setBodyAlpha(c, math.clamp((cameraDistance - 1) / 1.5, 0, 1))
+		setBodyAlpha(math.clamp((cameraDistance - 1) / 1.5, 0, 1))
 	else
 		cameraDistance = 0
 		cf = CFrame.new(eye - Vector3.new(0, bobY, 0)) * rotation * CFrame.new(bobX, 0, 0)
-		setBodyAlpha(c, 0)
+		setBodyAlpha(0)
 	end
 	camera.CFrame = cf
+	fadeSquadAtCamera(cf.Position)
 	-- The character faces where you look; with a free mouse it faces where it walks, and turns to face
 	-- an attack (or the camera, while you hold the right mouse button).
 	local face: Vector3? = nil
