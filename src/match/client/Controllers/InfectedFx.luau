@@ -24,6 +24,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Enemies = require(Shared:WaitForChild("Config"):WaitForChild("Enemies"))
+local EffectsController = require(script.Parent:WaitForChild("EffectsController"))
 
 local UIKit: any = nil
 do
@@ -416,6 +417,7 @@ type Watch = {
 	FadeAlpha: number,
 	Id: number?,
 	Dead: boolean,
+	Ashed: boolean?,
 }
 
 local watched: { [Model]: Watch } = {}
@@ -810,6 +812,70 @@ local function cleanup(model: Model)
 	end
 end
 
+-- The fall, drawn here every frame where the server stepping it was choppy: the body tips over round
+-- its feet (fast at the end, like a weight going), lies a moment, then crumbles to ash and sinks. The
+-- server sets DeathSide, DeathTilt and DeathFeet before Dead and removes the body 1.6 s after; bodies
+-- with their own end (the dragon, bursting kinds) have no DeathTilt and are left alone.
+local FALL_TIME = 0.34
+local SINK_START = 0.8
+local SINK_TIME = 0.55
+
+local function topple(w: Watch)
+	local model = w.Model
+	local tilt = model:GetAttribute("DeathTilt")
+	local root = rootOf(model)
+	if typeof(tilt) ~= "number" or not root then
+		return
+	end
+	local sideValue = model:GetAttribute("DeathSide")
+	local side = if typeof(sideValue) == "number" then sideValue else 1
+	local feetValue = model:GetAttribute("DeathFeet")
+	local start = model:GetPivot()
+	local _, size = model:GetBoundingBox()
+	local standing = if typeof(feetValue) == "number" then feetValue else size.Y * 0.5
+	local feet = CFrame.new(start.Position - Vector3.new(0, standing, 0)) * start.Rotation
+	local offset = feet:ToObjectSpace(start)
+	local sink = math.clamp(size.Y * 0.22, 0.6, 2.5)
+	local fades: { any } = {}
+	for _, inst in model:GetDescendants() do
+		if (inst:IsA("BasePart") and inst.Name ~= "HumanoidRootPart") or inst:IsA("Decal") then
+			table.insert(fades, inst)
+		end
+	end
+	EffectsController.burst("Essence", root.Position, 8)
+	local began = os.clock()
+	local landed = false
+	addUpdater(function()
+		if not model.Parent then
+			return false
+		end
+		local age = os.clock() - began
+		local fall = math.min(1, age / FALL_TIME)
+		fall *= fall
+		local down = math.clamp((age - SINK_START) / SINK_TIME, 0, 1)
+		model:PivotTo(feet * CFrame.Angles(tilt * fall, 0, side * 0.15 * fall) * offset - Vector3.new(0, sink * down, 0))
+		if not landed and fall >= 1 then
+			-- It hits the ground: a puff of ash where it lands.
+			landed = true
+			local body = feet * CFrame.Angles(tilt, 0, side * 0.15) * offset
+			EffectsController.burst("Essence", body.Position - Vector3.new(0, standing * 0.5, 0), 6)
+		end
+		if down > 0 then
+			if not w.Ashed then
+				-- It crumbles: ash and a few embers going up out of it.
+				w.Ashed = true
+				local body = model:GetPivot().Position
+				EffectsController.burst("Essence", body, 12, Vector3.yAxis)
+				EffectsController.burst("Embers", body, 5, Vector3.yAxis)
+			end
+			for _, inst in fades do
+				inst.LocalTransparencyModifier = down
+			end
+		end
+		return age < SINK_START + SINK_TIME + 0.1
+	end)
+end
+
 local function onDead(w: Watch)
 	if w.Dead then
 		return
@@ -832,6 +898,7 @@ local function onDead(w: Watch)
 	if w.Shrouded then
 		setFade(w, 0)
 	end
+	topple(w)
 end
 
 local function onAttribute(w: Watch, attribute: string)

@@ -2,7 +2,8 @@
 world sounds that used to be machines and now are fire, stone, horns, a sailing ship and an airship.
 
 SFX_Weapons: Bow_Draw, Bow_Release, Crossbow_Shot, Crossbow_Reload, Flintlock_Shot, Flintlock_Reload,
-Shield_Block, Staff_Bolt, Spell_Impact, Fireball, Frost_Nova, Spell_Heal.
+Shield_Block, Staff_Bolt, Spell_Impact, Fireball, Frost_Nova, Spell_Heal; the hit confirms Hit_Tick,
+Hit_Head, Hit_Kill and Essence_Burst.
 SFX_World: Dragon_Roar, Dragon_Wing; and, keeping their old cue names so no code has to change:
 Beacon_On / Beacon_Off / Beacon_Charge (a wardfire taking, guttering out, being kindled), Light_Hum (a
 lantern's flame), Radio_Open / Radio_Close / Radio_Beep / Radio_Static (a speaking stone), Supply_Arrive /
@@ -231,6 +232,45 @@ def spell_sounds() -> list:
 
 
 # --------------------------------------------------------------------------------------------------
+# Hit feedback: what your own hits sound like on your screen
+
+
+def feedback_sounds() -> list:
+    sheet = Sheet("fantasy_feedback", WEAPONS, rooms={"Room": [ReverbSC(0.5, 8000, wet=1.0), Eq(hp=300)]},
+                  notes="Hit confirms: a crisp tick for a hit, a bright ding for a headshot, a thunk and crunch for a "
+                        "kill, and the soft burst of a Hollow coming apart.")
+    for i in range(2):
+        env, n = perc(0.004, 0.1, 0.02)
+        tick = noise("tick", 3200 + 400 * i, "sv_bandpass", 1.6, env, vol=200, effects=[grit(2)]).at(0.0, n, vel=120)
+        env, n = perc(0.012, 0.2, 0.03)
+        blip = tone("blip", [Osc("sine", 100), Osc("triangle", 30, coarse=12)], env).at(0.0, n, 96 + 2 * i, 90)
+        sheet.sound(f"Hit_Tick{i + 1}", 0.12, [tick.gain(4), blip.gain(-10)], peak_db=-10.0)
+    env, n = perc(0.004, 0.1, 0.02)
+    tick = noise("tick", 3800, "sv_bandpass", 1.6, env, vol=200, effects=[grit(2)]).at(0.0, n, vel=120)
+    ding = pings("ding", 0.32, index=40, ratio=12, fine=0, lp=14000).at(0.0, 0.12, 100, 115)
+    ding2 = pings("ding 2", 0.24, index=30, ratio=7, fine=8, lp=14000).at(0.006, 0.1, 107, 80)
+    sheet.sound("Hit_Head", 0.45, [tick.gain(2), ding, ding2.gain(-6)], peak_db=-8.0, sends={"Room": 0.08})
+    # the weight sits in the low mids (a laptop speaker still hears it), the crunch and snap on top
+    thunk = kick("thunk", 260, 95, 80, dist=30, noise_amt=0.35, click=0.6, env_slope=0.35).at(0.0, 0.08)
+    env, n = perc(0.025, 0.15, 0.09)
+    crunch = noise("crunch", 1500, "sv_bandpass", 0.6, env, vol=200, effects=[grit(6)]).at(0.0, n, vel=127)
+    env, n = perc(0.008, 0.15, 0.03)
+    snap = noise("snap", 800, "sv_bandpass", 1.2, env, vol=200, effects=[grit(3)]).at(0.0, n, vel=120)
+    env, n = perc(0.004, 0.1, 0.02)
+    tick = noise("tick", 3400, "sv_bandpass", 1.6, env, vol=200, effects=[grit(2)]).at(0.0, n, vel=110)
+    sheet.sound("Hit_Kill", 0.45, [thunk.gain(-14), crunch.gain(16), snap.gain(10), tick.gain(-2)], peak_db=-6.0,
+                sends={"Room": 0.06})
+    rng = random.Random(790)
+    puff = noise("puff", 650, "lowpass2x", 0.7, vol_env(attack=0.02, decay=0.35, sustain=0.0, release=0.15),
+                 cut_env=Env(amount=0.35, attack=0.02, decay=0.3, sustain=0.0)).at(0.0, 0.4)
+    drop = tone("drop", [Osc("sine", 100), Osc("triangle", 30, coarse=12)], vol_env(0.005, 0.3, 0.0, 0.1))
+    drop.at(0.0, 0.3, 45, 90, bend=[(0.0, 0.0), (0.3, -7.0)])
+    embers = grains(crackle("embers", 3200, 0.002), rng, 0.02, 0.45, 22, vel=(20, 80))
+    sheet.sound("Essence_Burst", 0.8, [puff.gain(18), drop.gain(-12), embers.gain(-10)], peak_db=-9.0, sends={"Room": 0.1})
+    return [(sheet.project, sheet.cues)]
+
+
+# --------------------------------------------------------------------------------------------------
 # The dragon
 
 
@@ -431,4 +471,5 @@ def world_loops() -> list:
 
 
 def build() -> list:
-    return bow_sounds() + flintlock_sounds() + spell_sounds() + dragon_sounds() + world_sounds() + world_loops()
+    return (bow_sounds() + flintlock_sounds() + spell_sounds() + feedback_sounds() + dragon_sounds() + world_sounds()
+            + world_loops())

@@ -159,6 +159,8 @@ local equipAlpha = Spring.new(0, 90, 1)
 local blockAlpha = Spring.new(0, 120, 1)
 local wallPush = Spring.new(0, 140, 1)
 local action: Action? = nil
+local freezeUntil = 0 -- hit-stop: the action holds still until then
+local swingTrail: Trail? = nil -- a melee weapon's blade trail, lit through the swing
 local fireAnim = 0 -- time of the last shot
 local cycleUntil = 0
 local slideLocked = false
@@ -254,6 +256,7 @@ local function clearGun()
 	if gun then
 		gun:Destroy()
 	end
+	swingTrail = nil
 	if offGun then
 		offGun:Destroy()
 	end
@@ -368,6 +371,45 @@ function ViewModel.setWeapon(weaponId: string?)
 	main = primary
 	model.Parent = container
 	gun = model
+	-- A melee weapon's trail: from a third of the way up the blade to its tip (the template points the
+	-- blade along -Y from the grip, and still sits where the template does).
+	if weapon.Kind == "Melee" then
+		local tip = 0
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				local half = part.Size / 2
+				for _, sx in { -1, 1 } do
+					for _, sy in { -1, 1 } do
+						for _, sz in { -1, 1 } do
+							tip = math.min(tip, (part.CFrame * Vector3.new(half.X * sx, half.Y * sy, half.Z * sz)).Y)
+						end
+					end
+				end
+			end
+		end
+		if tip < -0.6 then
+			local a0 = Instance.new("Attachment")
+			a0.Name = "TrailBase"
+			a0.Position = primary.CFrame:PointToObjectSpace(Vector3.new(0, tip * 0.3, 0))
+			a0.Parent = primary
+			local a1 = Instance.new("Attachment")
+			a1.Name = "TrailTip"
+			a1.Position = primary.CFrame:PointToObjectSpace(Vector3.new(0, tip * 0.98, 0))
+			a1.Parent = primary
+			local trail = Instance.new("Trail")
+			trail.Attachment0 = a0
+			trail.Attachment1 = a1
+			trail.Lifetime = 0.14
+			trail.MinLength = 0.02
+			trail.LightEmission = 0.5
+			trail.Color = ColorSequence.new(Color3.fromRGB(255, 250, 235), Color3.fromRGB(255, 214, 150))
+			trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+			trail.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.15) })
+			trail.Enabled = false
+			trail.Parent = primary
+			swingTrail = trail
+		end
+	end
 	-- The left hand's model: the kite shield, the second flintlock.
 	if weapon.OffHand then
 		local off, offPrimary, offset, markers, offFound = cloneWeapon(weapon.OffHand)
@@ -519,6 +561,14 @@ function ViewModel.casing()
 	casing.AssemblyAngularVelocity = Vector3.new(math.random(-30, 30), math.random(-30, 30), math.random(-30, 30))
 	casing.Parent = workspace:FindFirstChild("ClientEffects") or workspace
 	Debris:AddItem(casing, 1.6)
+end
+
+-- Hit-stop: the swing (or whatever is playing) holds still for `duration` and the weapon jolts, so a blow
+-- lands with weight. Overlapping calls only extend the hold.
+function ViewModel.hitStop(duration: number)
+	freezeUntil = math.max(freezeUntil, os.clock() + duration)
+	kickRot:impulse(Vector3.new(math.rad(7), math.rad((math.random() - 0.5) * 6), math.rad(5)))
+	kickPos:impulse(Vector3.new(0, 0, 0.6))
 end
 
 function ViewModel.play(kind: string, duration: number, data: { [string]: any }?)
@@ -942,7 +992,21 @@ function ViewModel.update(dt: number, camera: CFrame, third: boolean?)
 			rot = rot * rotDeg(Vector3.new(3, 0, 6 * ease(lift)))
 		end
 	end
+	if action and t < freezeUntil then
+		action.Start += dt -- held by a hit-stop: the action's clock doesn't move
+	end
 	local a = action
+	if swingTrail then
+		local lit = false
+		if a and (a.Kind == "MeleeLight" or a.Kind == "MeleeLight2" or a.Kind == "MeleeHeavy") then
+			local u = (t - a.Start) / a.Duration
+			local impact = a.Data.Impact or 0.4
+			lit = u > impact - 0.22 and u < impact + 0.16
+		end
+		if swingTrail.Enabled ~= lit then
+			swingTrail.Enabled = lit
+		end
+	end
 	if a then
 		local u = (t - a.Start) / a.Duration
 		if u >= 1 then

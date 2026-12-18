@@ -697,7 +697,10 @@ local function damageModifiers(l: Loadout, shot: Shot?, target: Model, distance:
 	return mult
 end
 
-local function afterHit(l: Loadout, target: Model, dealt: number, killed: boolean, zone: string)
+-- After a hit lands: the card effects that follow hits and kills, and the confirm the shooter's screen
+-- turns into a hit marker, a damage number, a flash on the target and, for a kill, its burst. `position`:
+-- where it struck; `kind`: "Ranged", "Spell", "Melee" or "Heavy".
+local function afterHit(l: Loadout, target: Model, dealt: number, killed: boolean, zone: string, position: Vector3?, kind: string?)
 	local owner = l.Owner
 	local lifesteal = PlayerStats.hook(owner, "Lifesteal")
 	if lifesteal and l.Character then
@@ -723,7 +726,19 @@ local function afterHit(l: Loadout, target: Model, dealt: number, killed: boolea
 		end
 	end
 	if isPlayer(owner) then
-		Remotes.get("Hitmarker"):FireClient(owner, { Kill = killed, Headshot = zone == "Head" })
+		local at = position
+		if not at then
+			local part = target:FindFirstChild(if zone == "Head" then "Head" else "UpperTorso") or target:FindFirstChild("HumanoidRootPart")
+			at = if part and part:IsA("BasePart") then part.Position else nil
+		end
+		Remotes.get("Hitmarker"):FireClient(owner, {
+			Kill = killed,
+			Headshot = zone == "Head",
+			Damage = math.floor(dealt + 0.5),
+			Position = at,
+			Kind = kind or "Ranged",
+			Target = target,
+		})
 	end
 end
 
@@ -810,7 +825,7 @@ local function fireCharged(l: Loadout, weapon: any, slot: number, origin: Vector
 				local amount = charge.Damage * (if zone == "Head" then 1.5 else 1) * stat(l, "GunDamage")
 				amount *= damageModifiers(l, nil, target, (position - origin).Magnitude)
 				local killed = ctx.Infected.damage(target, amount, { Attacker = attacker, Zone = zone, Kind = "Bullet", Stagger = charge.Stagger, Position = position })
-				afterHit(l, target, amount, killed, zone)
+				afterHit(l, target, amount, killed, zone, position, "Spell")
 			end
 			arcaneBurst(l, position, charge.Blast, charge.Radius)
 		end,
@@ -1009,7 +1024,7 @@ local function onHit(owner: any, hits: any)
 				Stagger = stagger,
 				Position = position,
 			})
-			afterHit(l, target, amount, killed, zone)
+			afterHit(l, target, amount, killed, zone, position, if weapon.Kind == "Staff" then "Spell" else "Ranged")
 		elseif weapon.HealAllies then
 			-- Healing bolts: a teammate hit heals (the hit may be on a piece of their kit).
 			local model = part:FindFirstAncestorOfClass("Model")
@@ -1127,10 +1142,10 @@ local function resolveSwing(l: Loadout, weapon: any, attack: any, heavy: boolean
 				WeaponService.addMomentum(owner, momentum[1], momentum[2], momentum[3])
 			end
 		end
-		afterHit(l, target, amount, killed, zone)
+		afterHit(l, target, amount, killed, zone, nil, if heavy then "Heavy" else "Melee")
 	end
 	if #targets > 0 and ctx.Fx then
-		ctx.Fx("MeleeHit", { Position = root.Position + flatLook * 3, Heavy = heavy, Shield = heavy and weapon.Shield ~= nil })
+		ctx.Fx("MeleeHit", { Position = root.Position + flatLook * 3, Heavy = heavy, Shield = heavy and weapon.Shield ~= nil, Attacker = character })
 	end
 	return targets
 end

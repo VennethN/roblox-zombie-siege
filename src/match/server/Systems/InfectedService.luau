@@ -2053,6 +2053,12 @@ end
 
 local function corpse(entry: Entry)
 	local model = entry.Model
+	-- The fall is drawn on each screen (InfectedFx), smooth there where stepping it from here was choppy:
+	-- which way it topples, how far, and how high its root stands above its feet. Set before Dead, which
+	-- is what screens react to.
+	model:SetAttribute("DeathSide", if rng:NextNumber() < 0.5 then 1 else -1)
+	model:SetAttribute("DeathTilt", math.rad(rng:NextNumber(70, 85)))
+	model:SetAttribute("DeathFeet", entry.Standing)
 	model:SetAttribute("Dead", true)
 	model:SetAttribute("Telegraph", nil)
 	if entry.Humanoid then
@@ -2070,35 +2076,10 @@ local function corpse(entry: Entry)
 			part.Enabled = false
 		end
 	end
-	task.spawn(function()
-		-- Topple backwards round the feet, then sink and fade.
-		local start = model:GetPivot()
-		local feet = CFrame.new(start.Position - Vector3.new(0, entry.Standing, 0)) * start.Rotation
-		local offset = feet:ToObjectSpace(start)
-		local side = if rng:NextNumber() < 0.5 then 1 else -1
-		local tilt = math.rad(rng:NextNumber(70, 85))
-		for step = 1, 6 do
-			if not model.Parent then
-				return
-			end
-			local a = step / 6
-			model:PivotTo(feet * CFrame.Angles(tilt * a * a, 0, side * 0.15 * a) * offset)
-			task.wait(0.05)
+	task.delay(1.6, function()
+		if model.Parent then
+			model:Destroy()
 		end
-		task.wait(0.5)
-		for _ = 1, 8 do
-			if not model.Parent then
-				return
-			end
-			for _, part in parts do
-				if part.Name ~= "HumanoidRootPart" then
-					part.Transparency = math.min(1, part.Transparency + 0.125)
-				end
-			end
-			model:PivotTo(model:GetPivot() - Vector3.new(0, 0.12 * entry.Scale, 0))
-			task.wait(0.06)
-		end
-		model:Destroy()
 	end)
 end
 

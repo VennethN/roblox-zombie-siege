@@ -26,7 +26,7 @@ local RELIABLE = {
 	"Settings", -- settings table
 	"Retry", -- ()
 	"SquadAction", -- lobby: action, value
-	"Talent", -- lobby: "Spend" | "Reset", heroId, nodeId (the hero tree, Config.Talents)
+	"Talent", -- lobby: action (Spend or Reset), heroId, nodeId (the hero tree, Config.Talents)
 	-- server → client
 	"Notify", -- text, color, duration
 	"Radio", -- lines: { { Speaker, Text } }, key
@@ -36,7 +36,7 @@ local RELIABLE = {
 	"NoteText", -- note table
 	"CodexUnlock", -- kind
 	"Damaged", -- amount, fromPosition, limb, kind
-	"Hitmarker", -- { Kill, Headshot, Armored }
+	"Hitmarker", -- { Kill, Headshot, Damage, Position, Kind (Ranged, Spell, Melee or Heavy), Target }
 	"Flinch", -- strength
 	"Knockback", -- velocity
 	"AmmoSync", -- slot, mag, reserve

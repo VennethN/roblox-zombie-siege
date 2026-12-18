@@ -107,6 +107,9 @@ so `Combat1`, `Combat2` and `Combat3` are three tracks, not variants.
 | `Fireball` | 1 | A fireball catching and roaring away. |
 | `Frost_Nova` | 1 | A ring of frost: crystalline shatter, a deep whump, cold hiss. |
 | `Spell_Heal` | 1 | Healing light: a soft bell chord over a warm swell. |
+| `Hit_Tick` | 2 | Your hit landed: a crisp tick. |
+| `Hit_Head`, `Hit_Kill` | 1 each | A headshot: a bright ding; a kill: a thunk and crunch. |
+| `Essence_Burst` | 1 | A Hollow coming apart: a soft dark puff with embers. |
 
 ## World sounds (`SFX_World.ogg`)
 

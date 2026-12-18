@@ -12,6 +12,7 @@ local order = {
 	"ViewModel",
 	"MovementController",
 	"WeaponController",
+	"CombatFx",
 	"HUD",
 	"Menus",
 	"StoryUI",

@@ -30,6 +30,12 @@ local gui: ScreenGui
 local refs: { [string]: any } = {}
 local hitAlpha = 0
 local hitKill = false
+local hitHead = false
+local hitPop = 1 -- the hit marker's size, springing back to 1 after each hit
+local lastTick = 0
+local streak = 0 -- kills in a quick run (each within STREAK_GAP of the last)
+local streakEnds = 0
+local STREAK_GAP = 3
 local damageMarks: { { Frame: Frame, Arc: Frame, From: Vector3, Ends: number } } = {}
 
 local function now(): number
@@ -298,6 +304,21 @@ local function buildCenter()
 		BackgroundTransparency = 1,
 		Rotation = 45,
 	})
+	refs.HitScale = Instance.new("UIScale")
+	refs.HitScale.Parent = hit
+	-- Kills in a quick run: a counter under the crosshair.
+	refs.Streak = UIKit.label(gui, "", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0.5, 34),
+		Size = UDim2.fromOffset(240, 30),
+		Font = F.Title,
+		TextSize = 22,
+		TextColor3 = C.Gold,
+		TextStrokeTransparency = 0.4,
+		TextTransparency = 1,
+	})
+	refs.StreakScale = Instance.new("UIScale")
+	refs.StreakScale.Parent = refs.Streak
 	refs.HitBars = {}
 	for _, spec in { { 0.5, 0 }, { 0.5, 1 }, { 0, 0.5 }, { 1, 0.5 } } do
 		local bar = UIKit.frame(hit, {
@@ -802,10 +823,20 @@ local function updateCenter(dt: number)
 		refs.DrawMeter.set(meter)
 		refs.DrawMeter.Fill.BackgroundColor3 = if meter >= 1 then C.Good elseif ClientState.Charge > 0 then Color3.fromRGB(110, 190, 228) else C.Accent
 	end
-	hitAlpha = math.max(0, hitAlpha - dt * 4)
+	hitAlpha = math.max(0, hitAlpha - dt * (if hitKill then 2.6 else 4))
+	hitPop += (1 - hitPop) * math.min(1, dt * 16)
+	refs.HitScale.Scale = hitPop
 	for _, bar in refs.HitBars do
 		bar.BackgroundTransparency = 1 - hitAlpha
-		bar.BackgroundColor3 = if hitKill then C.Bad else C.Text
+		bar.BackgroundColor3 = if hitKill then C.Bad elseif hitHead then C.Gold else C.Text
+	end
+	-- The kill streak counter fades once the run of kills ends.
+	local streakLeft = streakEnds - os.clock()
+	refs.StreakScale.Scale += (1 - refs.StreakScale.Scale) * math.min(1, dt * 12)
+	refs.Streak.TextTransparency = if streak >= 2 then math.clamp(1 - streakLeft / 0.6, 0, 1) else 1
+	refs.Streak.TextStrokeTransparency = 0.4 + 0.6 * refs.Streak.TextTransparency
+	if streakLeft <= 0 then
+		streak = 0
 	end
 	-- Damage direction marks
 	local camera = workspace.CurrentCamera
@@ -903,9 +934,35 @@ function HUD.init()
 		end
 	end)
 	ClientState.HitMarker.Event:Connect(function(info)
+		local data = if typeof(info) == "table" then info else {}
+		local kill = data.Kill == true
+		local head = data.Headshot == true
+		-- A kill's marker holds a moment longer than a hit's; a stray pellet doesn't wipe it.
+		if kill or not hitKill or hitAlpha < 0.5 then
+			hitKill = kill
+			hitHead = head
+		end
 		hitAlpha = 1
-		hitKill = typeof(info) == "table" and info.Kill == true
-		EffectsController.playSound(if hitKill then "Impact_Flesh" else "Infected_Hit", nil, if hitKill then 0.6 else 0.35)
+		hitPop = math.max(hitPop, if kill then 1.9 elseif head then 1.6 else 1.35)
+		if kill then
+			EffectsController.playSound("Hit_Kill", nil, 1)
+			if head then
+				EffectsController.playSound("Hit_Head", nil, 0.7)
+			end
+			local t = os.clock()
+			streak = if t < streakEnds then streak + 1 else 1
+			streakEnds = t + STREAK_GAP
+			if streak >= 2 then
+				refs.Streak.Text = string.format("×%d", streak) .. (if streak >= 10 then "  UNSTOPPABLE" elseif streak >= 6 then "  RAMPAGE" elseif streak >= 4 then "  CLEAVING" else "")
+				refs.StreakScale.Scale = 1.5
+			end
+		elseif head then
+			EffectsController.playSound("Hit_Head", nil, 1)
+		elseif os.clock() - lastTick > 0.045 then
+			-- pellets and fast fire: one tick per frame or two, not a buzz
+			lastTick = os.clock()
+			EffectsController.playSound("Hit_Tick", nil, 1)
+		end
 	end)
 	local clock = 0
 	RunService.RenderStepped:Connect(function(dt)

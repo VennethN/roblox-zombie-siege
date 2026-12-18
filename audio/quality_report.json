@@ -312,13 +312,13 @@
     "SFX_Weapons": {
       "file": "SFX_Weapons.ogg",
       "holds": "gunshots, gun mechanics, melee, impacts, explosions",
-      "size_kb": 865.3,
-      "seconds": 112.351,
+      "size_kb": 880.5,
+      "seconds": 115.139,
       "channels": 1,
       "peak_dbfs": -1.37,
       "clipped_samples": 0,
-      "dc_offset": -1e-06,
-      "cues": 94,
+      "dc_offset": -2e-06,
+      "cues": 99,
       "regions": {
         "Shot_Pistol1": {
           "seconds": 0.938,
@@ -1793,6 +1793,83 @@
             "1000-3000": 18.2,
             "3000-8000": 0.3,
             "8000-22050": 1.3
+          }
+        },
+        "Hit_Tick1": {
+          "seconds": 0.06,
+          "peak_dbfs": -10.17,
+          "dc_offset": -0.000352,
+          "momentary_max_lufs": -37.9,
+          "attack_ms": 0.45,
+          "bands_pct": {
+            "0-100": 0.2,
+            "100-300": 0.1,
+            "300-1000": 0.8,
+            "1000-3000": 73.9,
+            "3000-8000": 22.7,
+            "8000-22050": 2.4
+          }
+        },
+        "Hit_Tick2": {
+          "seconds": 0.06,
+          "peak_dbfs": -10.04,
+          "dc_offset": -0.000196,
+          "momentary_max_lufs": -37.5,
+          "attack_ms": 0.59,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 0.7,
+            "1000-3000": 78.1,
+            "3000-8000": 18.5,
+            "8000-22050": 2.6
+          }
+        },
+        "Hit_Head": {
+          "seconds": 0.419,
+          "peak_dbfs": -8.02,
+          "dc_offset": -2.4e-05,
+          "lufs": -24.3,
+          "momentary_max_lufs": -24.3,
+          "attack_ms": 0.36,
+          "bands_pct": {
+            "0-100": 0.0,
+            "100-300": 0.0,
+            "300-1000": 0.0,
+            "1000-3000": 55.7,
+            "3000-8000": 4.4,
+            "8000-22050": 39.9
+          }
+        },
+        "Hit_Kill": {
+          "seconds": 0.222,
+          "peak_dbfs": -6.0,
+          "dc_offset": -0.000147,
+          "momentary_max_lufs": -29.4,
+          "attack_ms": 0.75,
+          "bands_pct": {
+            "0-100": 1.0,
+            "100-300": 7.0,
+            "300-1000": 10.3,
+            "1000-3000": 68.7,
+            "3000-8000": 12.7,
+            "8000-22050": 0.3
+          }
+        },
+        "Essence_Burst": {
+          "seconds": 0.528,
+          "peak_dbfs": -9.05,
+          "dc_offset": -7e-05,
+          "lufs": -26.5,
+          "momentary_max_lufs": -24.3,
+          "attack_ms": 70.75,
+          "bands_pct": {
+            "0-100": 12.2,
+            "100-300": 20.0,
+            "300-1000": 57.6,
+            "1000-3000": 10.0,
+            "3000-8000": 0.1,
+            "8000-22050": 0.0
           }
         }
       }

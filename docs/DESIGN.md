@@ -110,6 +110,22 @@ and heavy armour slow you.
   damage by 70 % and drains stamina). A block that starts just before an infected's hit lands is a
   **parry**: no damage and the attacker staggers.
 
+### Hit feel
+
+- Every hit gives a tick (two variations, at most one every 45 ms) and the X at the centre pops: gold with a
+  ring for headshots, red with a heavy thunk for kills.
+- Damage numbers rise from the target, merged per target for 0.35 s: white, gold for headshots, large red for
+  kills.
+- A struck Hollow flashes white and sheds dark ash (no blood); steel and stone throw sparks.
+- A kill bursts ash and embers with a short warm light and a crumbling sound. The body tips over round its
+  feet (drawn on each screen, so it is smooth), lies a moment, then crumbles to ash and sinks; the server
+  removes it 1.6 s after death. The dragon and bursting kinds have their own ends.
+- Kills less than 3 s apart count up under the crosshair: ×N, then CLEAVING (4), RAMPAGE (6), UNSTOPPABLE (10).
+- Melee: your screen predicts the blade landing at the swing's impact frame. The swing freezes for a few
+  hundredths of a second (hit-stop; longer for heavy blows), the camera kicks, sparks and ash fly and the
+  struck Hollow freezes too. Blades leave a swing trail. A hit the server confirms but your screen did not
+  predict plays the same feedback then.
+
 ## Heroes
 
 The classes became six fantasy heroes (docs/FANTASY.md). Each has a fixed weapon set and fixed skills (Q and

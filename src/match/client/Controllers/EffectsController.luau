@@ -64,6 +64,121 @@ local function effectPart(props: { [string]: any }): Part
 	return part
 end
 
+-- Particle bursts from pooled emitters (one invisible part per kind, moved to the spot and emitted at once;
+-- emitted particles stay in the world). Essence: the dark ash a Hollow sheds when struck (no blood);
+-- Embers: hot sparks in it; Sparks: steel meeting steel or stone.
+type BurstKind = "Essence" | "Embers" | "Sparks"
+local BURSTS: { [string]: { [string]: any } } = {
+	Essence = {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(58, 44, 66), Color3.fromRGB(20, 18, 24)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0.15) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(0.45, 0.85),
+		Speed = NumberRange.new(5, 11),
+		Drag = 4,
+		Acceleration = Vector3.new(0, 2.5, 0),
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-90, 90),
+		LightEmission = 0,
+	},
+	Embers = {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(255, 180, 90), Color3.fromRGB(255, 90, 40)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0) }),
+		Transparency = NumberSequence.new(0),
+		Lifetime = NumberRange.new(0.25, 0.6),
+		Speed = NumberRange.new(9, 19),
+		Drag = 3,
+		Acceleration = Vector3.new(0, -12, 0),
+		LightEmission = 1,
+	},
+	Sparks = {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(255, 244, 210), Color3.fromRGB(255, 196, 120)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 0) }),
+		Transparency = NumberSequence.new(0),
+		Lifetime = NumberRange.new(0.12, 0.32),
+		Speed = NumberRange.new(16, 30),
+		Drag = 6,
+		Acceleration = Vector3.new(0, -20, 0),
+		LightEmission = 1,
+	},
+}
+local burstEmitters: { [string]: ParticleEmitter } = {}
+
+local function emitterFor(kind: string): ParticleEmitter?
+	local existing = burstEmitters[kind]
+	if existing and existing.Parent and existing.Parent.Parent then
+		return existing
+	end
+	local spec = BURSTS[kind]
+	if not spec then
+		return nil
+	end
+	local part = Instance.new("Part")
+	part.Name = "Burst_" .. kind
+	part.Size = Vector3.new(0.1, 0.1, 0.1)
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Parent = folder
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Enabled = false
+	emitter.EmissionDirection = Enum.NormalId.Top
+	for key, value in spec do
+		(emitter :: any)[key] = value
+	end
+	emitter.Parent = part
+	burstEmitters[kind] = emitter
+	return emitter
+end
+
+-- Throws `count` particles of `kind` from `position`: all round, or in a cone along `direction`.
+function EffectsController.burst(kind: BurstKind, position: Vector3, count: number, direction: Vector3?)
+	local emitter = emitterFor(kind)
+	if not emitter or count <= 0 then
+		return
+	end
+	local part = emitter.Parent :: BasePart
+	if direction and direction.Magnitude > 1e-3 then
+		-- The part's top face (the emission direction) along `direction`.
+		local up = direction.Unit
+		local other = if math.abs(up.Y) < 0.95 then Vector3.yAxis else Vector3.xAxis
+		local right = up:Cross(other).Unit
+		part.CFrame = CFrame.fromMatrix(position, right, up)
+		emitter.SpreadAngle = Vector2.new(55, 55)
+	else
+		part.CFrame = CFrame.new(position)
+		emitter.SpreadAngle = Vector2.new(180, 180)
+	end
+	emitter:Emit(math.floor(count))
+end
+
+-- A short burst of light (a kill, a heavy blow).
+function EffectsController.lightFlash(position: Vector3, color: Color3, range: number, brightness: number, duration: number)
+	local part = Instance.new("Part")
+	part.Size = Vector3.new(0.1, 0.1, 0.1)
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CFrame = CFrame.new(position)
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = range
+	light.Brightness = brightness
+	light.Shadows = false
+	light.Parent = part
+	part.Parent = folder
+	TweenService:Create(light, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
+	Debris:AddItem(part, duration + 0.05)
+end
+
 local function fadeOut(part: BasePart, duration: number, grow: Vector3?)
 	local goal: { [string]: any } = { Transparency = 1 }
 	if grow then
@@ -200,6 +315,18 @@ local IMPACT_SOUND: { [string]: string } = {
 function EffectsController.impact(position: Vector3, normal: Vector3, materialName: string)
 	local flesh = materialName == "Flesh"
 	local metal = IMPACT_SOUND[materialName] == "Impact_Metal"
+	if flesh then
+		-- A Hollow struck: a spurt of dark essence with a few embers, back the way the shot came.
+		EffectsController.burst("Essence", position + normal * 0.15, 6, normal)
+		EffectsController.burst("Embers", position + normal * 0.1, 3, normal)
+		if distanceToMe(position) < 140 then
+			EffectsController.playSound("Impact_Flesh", position, 0.8)
+		end
+		return
+	end
+	if metal then
+		EffectsController.burst("Sparks", position + normal * 0.05, 5, normal)
+	end
 	local color = if flesh then Color3.fromRGB(70, 55, 50) elseif metal then Color3.fromRGB(255, 210, 140) else Color3.fromRGB(150, 140, 125)
 	local puff = effectPart({
 		Shape = Enum.PartType.Ball,
@@ -819,7 +946,11 @@ function EffectsController.init()
 			light.Parent = spark
 			Debris:AddItem(spark, data.Duration or 10)
 		elseif kind == "MeleeHit" and typeof(data.Position) == "Vector3" then
-			EffectsController.playSound(if data.Shield then "Melee_Hit_Hard" else "Melee_Hit", data.Position, if data.Heavy then 1.2 else 0.9)
+			-- Your own swings sound (and spark) the moment they land, from CombatFx.
+			if data.Attacker == nil or data.Attacker ~= LocalPlayer.Character then
+				EffectsController.playSound(if data.Shield then "Melee_Hit_Hard" else "Melee_Hit", data.Position, if data.Heavy then 1.2 else 0.9)
+				EffectsController.burst("Essence", data.Position, if data.Heavy then 10 else 6)
+			end
 		elseif kind == "Parry" then
 			EffectsController.playSound("Parry", nil, 1)
 			EffectsController.shake(0.03)

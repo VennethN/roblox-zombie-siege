@@ -320,7 +320,7 @@ return {
 		Ambience = 82844942993185,
 		Music = 74240623369382,
 		Music_Combat = 118811686535166,
-		SFX_Weapons = 113629744738828,
+		SFX_Weapons = 104365689918766,
 		SFX_World = 106811949841753,
 	},
 }

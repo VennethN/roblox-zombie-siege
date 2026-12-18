@@ -31,6 +31,7 @@ local Stats = require(Shared.Combat.Stats)
 local ClientState = require(Shared.UI.ClientState)
 local FPSCamera = require(script.Parent.FPSCamera)
 local ViewModel = require(script.Parent.ViewModel)
+local CombatFx = require(script.Parent.CombatFx)
 local EffectsController = require(script.Parent.EffectsController)
 local MovementController = require(script.Parent.MovementController)
 
@@ -867,6 +868,7 @@ local function melee(kind: string)
 	meleeCount += 1
 	local _, look = FPSCamera.aim()
 	Remotes.get("Melee"):FireServer(kind, look)
+	CombatFx.meleeSwing(attack, kind == "Heavy", kind == "Heavy" and weapon.Shield ~= nil)
 	local anim = if kind == "Heavy" then "MeleeHeavy" elseif meleeCount % 2 == 0 then "MeleeLight2" else "MeleeLight"
 	ViewModel.play(anim, attack.Time, { Impact = attack.Impact / attack.Time })
 	task.delay(attack.Impact * 0.7, function()

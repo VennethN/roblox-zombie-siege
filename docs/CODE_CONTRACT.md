@@ -177,7 +177,8 @@ Reliable C→S: `Ready`, `SelectClass` (a hero id), `Equip` (slot), `Reload`, `F
 `Stance` (sprint/crouch state), `Draft` (choice index | "Burn" | "Reroll"), `Buy` (item id),
 `SkipSupply`, `ReadNote` (note id), `Settings` (table), `Retry`, `SquadAction`.
 Reliable S→C: `Notify`, `Radio` (lines), `Banner`, `DraftOffer`, `Results`, `NoteText`, `CodexUnlock`,
-`Damaged` (amount, direction, limb), `Hitmarker`, `Flinch`, `Knockback`.
+`Damaged` (amount, direction, limb), `Hitmarker` ({ Kill, Headshot, Damage, Position, Kind: Ranged, Spell,
+Melee or Heavy, Target }), `Flinch`, `Knockback`.
 Unreliable S→C: `InfectedFx` (kind, data), `ShotFx` (other players' and bots' shots). `Fx` (kind, data) is
 reliable: it carries one-off events and on/off pairs (alarm, whiteout) that must not be dropped.
 `PlayAnim` (both ways) stays for animation relaying.
