@@ -1,6 +1,7 @@
--- Lobby UI: the class menu (H), the QUICK DEPLOY card (with the campaign and difficulty you'd like), the
--- squad panel (the host picks the campaign, difficulty, modifiers and bots, and can start now), a help
--- line and notification banners.
+-- Lobby UI: the hero menu (H), the map menu (M: a card per campaign plus Random, with its region, boss,
+-- weather and your progress), the SET OUT card (with the map and difficulty you'd like), the squad panel
+-- (the host picks the map, difficulty, modifiers and bots, and can start now), a help line and
+-- notification banners.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -46,10 +47,18 @@ local prefDifficultyButton: TextButton
 local leaveButton: TextButton
 local banner: TextLabel
 local bannerToken: {}? = nil
+local mapMenu: Frame
+local mapHint: TextLabel
+type MapCard = { Button: TextButton, Stroke: UIStroke, Tag: TextLabel, Progress: TextLabel }
+local mapCards: { [string]: MapCard } = {}
+local setMapMenu: (boolean) -> ()
 
 local function setHeroMenu(open: boolean)
 	heroMenu.Visible = open
 	ClientState.setMenu("HeroMenu", open)
+	if open and mapMenu and mapMenu.Visible then
+		setMapMenu(false)
+	end
 end
 
 local function showBanner(text: string, color: Color3?, duration: number?)
@@ -77,8 +86,9 @@ local function nextIn(list: { string }, current: any): string
 	return list[index % #list + 1]
 end
 
-local function stageText(campaignId: any): string
-	return "CAMPAIGN: " .. string.upper(Campaigns.displayName(if typeof(campaignId) == "string" then campaignId else Campaigns.Default)) .. "  ▸"
+local function stageText(campaignId: any, canChange: boolean?): string
+	local name = string.upper(Campaigns.displayName(if typeof(campaignId) == "string" then campaignId else Campaigns.Default))
+	return "MAP: " .. name .. (if canChange == false then "" else "  ▾  (M)")
 end
 
 -- The campaign's blurb plus your progress in it (journal notes found, best clear).
@@ -197,10 +207,7 @@ local function buildSquadPanel()
 		BackgroundColor3 = UIKit.Colors.PanelLight,
 		TextColor3 = UIKit.Colors.Text,
 	}, function()
-		local folder = squadFolder()
-		if folder then
-			Remotes.get("SquadAction"):FireServer("SetCampaign", nextIn(Campaigns.choices(), folder:GetAttribute("Campaign")))
-		end
+		setMapMenu(not mapMenu.Visible)
 	end)
 	stageDescription = UIKit.label(squadPanel, "", {
 		Position = UDim2.fromOffset(16, choicesTop + 38),
@@ -306,7 +313,7 @@ local function buildDeployCard()
 		BackgroundColor3 = UIKit.Colors.PanelLight,
 		TextColor3 = UIKit.Colors.Text,
 	}, function()
-		Remotes.get("SquadAction"):FireServer("SetCampaign", nextIn(Campaigns.choices(), LocalPlayer:GetAttribute("PreferredCampaign")))
+		setMapMenu(not mapMenu.Visible)
 	end)
 	prefDifficultyButton = UIKit.button(preferenceRow, "", {
 		Position = UDim2.new(0.5, 4, 0, 0),
@@ -325,7 +332,7 @@ local function updateDeployCard(folder: Instance?)
 		quickButton.BackgroundTransparency = 0
 		quickHint.Text = "Joins an open squad, or starts right away with bots in the empty slots."
 		preferenceRow.Visible = true
-		prefStageButton.Text = stageText(LocalPlayer:GetAttribute("PreferredCampaign"))
+		prefStageButton.Text = stageText(LocalPlayer:GetAttribute("PreferredCampaign"), true)
 		paintDifficulty(prefDifficultyButton, LocalPlayer:GetAttribute("PreferredDifficulty"), true)
 		deployCard.Size = UDim2.fromOffset(440, 156)
 		return
@@ -340,6 +347,218 @@ local function updateDeployCard(folder: Instance?)
 	quickButton.AutoButtonColor = ready
 	quickButton.BackgroundTransparency = if ready then 0 else 0.5
 	quickHint.Text = if isHost then "You're the host: set the campaign, difficulty and modifiers on the right." else "The squad host picks the campaign and difficulty."
+end
+
+---------------------------------------------------------------------------------------------------
+-- The map menu
+
+-- The map you'd play now, and whether you may change it: the squad's (only its host changes it), or the one
+-- you'd like when you set out or start a squad.
+local function mapChoice(): (string, boolean)
+	local folder = squadFolder()
+	if folder then
+		local choice = folder:GetAttribute("Campaign")
+		local canChange = folder:GetAttribute("Host") == LocalPlayer.UserId and folder:GetAttribute("Status") ~= "Deploying"
+		return if Campaigns.isChoice(choice) then choice else Campaigns.Default, canChange
+	end
+	local preferred = LocalPlayer:GetAttribute("PreferredCampaign")
+	return if Campaigns.isChoice(preferred) then preferred else Campaigns.Default, true
+end
+
+-- The campaign's boss, from its story (Shared.Story.<Id>).
+local function bossOf(id: string): string?
+	local stories = Shared:FindFirstChild("Story")
+	local module = stories and stories:FindFirstChild(id)
+	if not (module and module:IsA("ModuleScript")) then
+		return nil
+	end
+	local ok, story = pcall(require, module)
+	if ok and typeof(story) == "table" and typeof(story.Boss) == "table" and typeof(story.Boss.Name) == "string" then
+		return story.Boss.Name
+	end
+	return nil
+end
+
+local WEATHER = { Rain = "Rain and sea fog", Snow = "Snow and ice", Spores = "Spore haze" }
+
+local function progressText(id: string): (string, boolean)
+	if not Campaigns.isCampaign(id) then
+		return "", false
+	end
+	local notes = LocalPlayer:GetAttribute("NotesFound_" .. id) or 0
+	local best = LocalPlayer:GetAttribute("BestClear_" .. id)
+	return string.format("Notes %d/10%s", notes, if best then "   ·   cleared on " .. string.lower(tostring(best)) else ""), best ~= nil
+end
+
+local function refreshMapMenu()
+	local choice, canChange = mapChoice()
+	for id, card in mapCards do
+		local selected = id == choice
+		card.Stroke.Color = if selected then UIKit.Colors.Gold else UIKit.Colors.Bone
+		card.Stroke.Thickness = if selected then 3 else 1
+		card.Stroke.Transparency = if selected then 0 else 0.7
+		card.Tag.Text = if selected then "SELECTED" elseif canChange then "CHOOSE" else ""
+		card.Tag.TextColor3 = if selected then UIKit.Colors.Gold else UIKit.Colors.Muted
+		local text, cleared = progressText(id)
+		card.Progress.Text = text
+		card.Progress.TextColor3 = if cleared then UIKit.Colors.Gold else UIKit.Colors.Muted
+		card.Button.AutoButtonColor = canChange
+	end
+	mapHint.Text = if squadFolder() and not canChange
+		then "The squad's host picks the map."
+		elseif squadFolder() then "You're the host: the whole squad plays the map you pick."
+		else "The map you'll play when you SET OUT or start a squad on a pad."
+end
+
+local function buildMapMenu()
+	local choices = Campaigns.choices()
+	local cardWidth, gap = 214, 10
+	local width = #choices * cardWidth + (#choices - 1) * gap + 32
+	mapMenu = UIKit.panel(gui, {
+		Name = "MapMenu",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.47),
+		Size = UDim2.fromOffset(width, 392),
+		Visible = false,
+		ZIndex = 5,
+	})
+	local scale = Instance.new("UIScale")
+	scale.Parent = mapMenu
+	local function fit()
+		local camera = workspace.CurrentCamera
+		local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+		scale.Scale = math.clamp(math.min((viewport.X - 24) / width, (viewport.Y - 24) / 392), 0.45, 1)
+	end
+	fit()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
+	UIKit.label(mapMenu, "CHOOSE A MAP", {
+		Position = UDim2.fromOffset(16, 10),
+		Size = UDim2.new(1, -140, 0, 30),
+		TextSize = 22,
+		Font = UIKit.Fonts.Title,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	mapHint = UIKit.label(mapMenu, "", {
+		Position = UDim2.fromOffset(16, 40),
+		Size = UDim2.new(1, -140, 0, 18),
+		TextSize = 13,
+		Font = UIKit.Fonts.Light,
+		TextColor3 = UIKit.Colors.Muted,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	UIKit.button(mapMenu, "CLOSE (M)", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -16, 0, 12),
+		Size = UDim2.fromOffset(110, 32),
+		TextSize = 14,
+		BackgroundColor3 = UIKit.Colors.PanelLight,
+		TextColor3 = UIKit.Colors.Text,
+	}, function()
+		setMapMenu(false)
+	end)
+	for i, id in choices do
+		local campaign = Campaigns.get(id)
+		local color = if campaign then campaign.Color else UIKit.Colors.Muted
+		local card = UIKit.button(mapMenu, "", {
+			Name = "Map_" .. id,
+			Position = UDim2.fromOffset(16 + (i - 1) * (cardWidth + gap), 70),
+			Size = UDim2.fromOffset(cardWidth, 306),
+			BackgroundColor3 = UIKit.Colors.PanelLight,
+			LayoutOrder = i,
+		}, function()
+			local _, canChange = mapChoice()
+			if not canChange then
+				showBanner("The squad's host picks the map", UIKit.Colors.Muted, 2)
+				return
+			end
+			Remotes.get("SquadAction"):FireServer("SetCampaign", id)
+			task.delay(0.35, function()
+				if mapMenu.Visible then
+					setMapMenu(false)
+				end
+			end)
+		end)
+		local stroke = card:FindFirstChildOfClass("UIStroke") :: UIStroke
+		local band = UIKit.frame(card, {
+			Size = UDim2.new(1, 0, 0, 64),
+			BackgroundColor3 = color,
+			BackgroundTransparency = 0.15,
+		})
+		UIKit.corner(band, 3)
+		UIKit.label(band, string.upper(Campaigns.displayName(id)), {
+			Position = UDim2.fromOffset(12, 6),
+			Size = UDim2.new(1, -24, 0, 32),
+			TextSize = 24,
+			Font = UIKit.Fonts.Title,
+			TextColor3 = Color3.fromRGB(16, 18, 20),
+			TextXAlignment = Enum.TextXAlignment.Left,
+		})
+		UIKit.label(band, if campaign then campaign.Region else "Any of the three", {
+			Position = UDim2.fromOffset(12, 38),
+			Size = UDim2.new(1, -24, 0, 18),
+			TextSize = 13,
+			Font = UIKit.Fonts.Body,
+			TextColor3 = Color3.fromRGB(30, 32, 34),
+			TextXAlignment = Enum.TextXAlignment.Left,
+		})
+		UIKit.label(card, if campaign then campaign.Description else "One of Low Tide, Cold Iron or Green Silence, picked when you set out.", {
+			Position = UDim2.fromOffset(12, 74),
+			Size = UDim2.new(1, -24, 0, 96),
+			TextSize = 13,
+			Font = UIKit.Fonts.Light,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+		})
+		local boss = if campaign then bossOf(id) else nil
+		UIKit.label(card, if boss then "BOSS: " .. string.upper(boss) else (if campaign then "" else "BOSS: ?"), {
+			Position = UDim2.fromOffset(12, 176),
+			Size = UDim2.new(1, -24, 0, 18),
+			TextSize = 13,
+			Font = UIKit.Fonts.Heading,
+			TextColor3 = UIKit.Colors.Orange,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		})
+		UIKit.label(card, if campaign then "WEATHER: " .. string.upper(WEATHER[campaign.Weather] or campaign.Weather) else "", {
+			Position = UDim2.fromOffset(12, 198),
+			Size = UDim2.new(1, -24, 0, 18),
+			TextSize = 12,
+			Font = UIKit.Fonts.Heading,
+			TextColor3 = UIKit.Colors.Shield,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		})
+		local progress = UIKit.label(card, "", {
+			Position = UDim2.fromOffset(12, 222),
+			Size = UDim2.new(1, -24, 0, 36),
+			TextSize = 12,
+			Font = UIKit.Fonts.Light,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+		})
+		local tag = UIKit.label(card, "", {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -10),
+			Size = UDim2.new(1, -24, 0, 24),
+			TextSize = 16,
+			Font = UIKit.Fonts.Title,
+		})
+		mapCards[id] = { Button = card, Stroke = stroke, Tag = tag, Progress = progress }
+	end
+end
+
+setMapMenu = function(open: boolean)
+	mapMenu.Visible = open
+	ClientState.setMenu("MapMenu", open)
+	if open then
+		if heroMenu.Visible then
+			setHeroMenu(false)
+		end
+		refreshMapMenu()
+		UIKit.focusFirst(mapMenu)
+	else
+		UIKit.releaseFocus(mapMenu)
+	end
 end
 
 local function updateSquad()
@@ -401,9 +620,7 @@ local function updateSquad()
 		button.Active = canHost
 		button.AutoButtonColor = canHost
 	end
-	stageButton.Text = stageText(stageId)
-	stageButton.Active = canHost
-	stageButton.AutoButtonColor = canHost
+	stageButton.Text = stageText(stageId, canHost) .. (if canHost then "" else "  ·  host decides")
 	stageButton.BackgroundTransparency = if canHost then 0 else 0.5
 	stageDescription.Text = stageBlurb(stageId)
 	paintDifficulty(difficultyButton, folder:GetAttribute("Difficulty"), canHost)
@@ -421,6 +638,7 @@ function LobbyUI.init()
 	buildHeroMenu()
 	buildSquadPanel()
 	buildDeployCard()
+	buildMapMenu()
 
 	local header = UIKit.panel(gui, {
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -433,7 +651,7 @@ function LobbyUI.init()
 		TextSize = 16,
 		Font = UIKit.Fonts.Title,
 	})
-	UIKit.label(header, "1 · Choose a hero (H)     2 · SET OUT     — or step onto a squad pad with friends.", {
+	UIKit.label(header, "1 · Choose a hero (H)     2 · Choose a map (M)     3 · SET OUT     — or step onto a squad pad with friends.", {
 		Position = UDim2.fromOffset(0, 32),
 		Size = UDim2.new(1, 0, 0, 18),
 		TextSize = 13,
@@ -497,13 +715,15 @@ function LobbyUI.init()
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not processed and input.KeyCode == Enum.KeyCode.H then
 			setHeroMenu(not heroMenu.Visible)
+		elseif not processed and input.KeyCode == Enum.KeyCode.M then
+			setMapMenu(not mapMenu.Visible)
 		end
 	end)
 
 	-- The class menu stays closed until asked for (H or CLASSES); arriving shows the safehouse and a hint.
 	task.delay(1.5, function()
 		if not heroMenu.Visible then
-			showBanner("Press H to choose your hero, then SET OUT or step onto a squad pad", UIKit.Colors.Text, 6)
+			showBanner("Press H to choose your hero and M to choose the map, then SET OUT or step onto a squad pad", UIKit.Colors.Text, 6)
 		end
 	end)
 
@@ -522,6 +742,9 @@ function LobbyUI.init()
 		heroLabel.TextColor3 = if class then class.Color else UIKit.Colors.Muted
 		heroButton.Visible = not heroMenu.Visible
 		updateSquad()
+		if mapMenu.Visible then
+			refreshMapMenu()
+		end
 	end)
 end
 

@@ -15,7 +15,7 @@ that makes every light matter. Names, maps, characters, enemies and stories here
 
 | Step | What happens |
 | --- | --- |
-| Lobby | Pick a hero, then Quick Deploy or a squad pad. The host picks the campaign, difficulty and modifiers and whether bots fill the squad. |
+| Lobby | Pick a hero (H) and a map (M: Random, Low Tide, Cold Iron or Green Silence, each card with its region, boss, weather and your progress), then SET OUT or a squad pad. In a squad the host picks the map, difficulty and modifiers and whether bots fill the squad. |
 | Insertion | The squad spawns at the campaign's insertion point. The radio contact briefs them. The first beacon is marked. |
 | Power the beacon | Walk to the act's beacon and hold E to feed it scrip (the squad's scrip is pooled at the beacon). When paid, the beacon lights a circle about 55 studs across and the act starts. Act I's beacon is free. |
 | Act | The act's rounds are fought inside the circle. Standing outside the light hurts ("the Dark": after 2 s, 6 HP/s rising to 20 HP/s). The infected come from outside it. |
