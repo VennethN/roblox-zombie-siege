@@ -1,0 +1,4 @@
+# Toolchain (https://github.com/LPGhatguy/aftman); rokit reads this file too.
+[tools]
+rojo = "rojo-rbx/rojo@7.4.4"
+lune = "lune-org/lune@0.10.4"
