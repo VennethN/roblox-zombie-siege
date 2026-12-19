@@ -2,13 +2,13 @@
 -- scripts list exists as a ModuleScript where Main expects it, the shared modules and configs are there,
 -- no folder holds two children with the same name (Roblox would pick one at random), and no script text
 -- uses an uploaded asset id or a deprecated global. Build first, then run from the repository root:
---   rojo build default.project.json -o build/WildTable.rbxl
---   lune run tests/validate_place.luau build/WildTable.rbxl
+--   rojo build default.project.json -o build/FlipAndStack.rbxl
+--   lune run tests/validate_place.luau build/FlipAndStack.rbxl
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox") :: any
 
-local path = process.args[1] or "build/WildTable.rbxl"
+local path = process.args[1] or "build/FlipAndStack.rbxl"
 if not fs.isFile(path) then
 	print("No place file at " .. path .. " (build it with rojo first)")
 	process.exit(1)
@@ -75,10 +75,10 @@ end
 -- Shared
 local shared = child(ReplicatedStorage, "Shared")
 check(shared, "ReplicatedStorage.Shared is missing")
-for _, name in { "Types", "Remotes", "Signal", "Util", "Quality", "PantryMath" } do
+for _, name in { "Types", "Remotes", "Signal", "Util", "Cooking", "Scoring", "Orders" } do
 	check(child(shared, name), "Shared." .. name .. " is missing")
 end
-for _, name in { "Items", "Recipes", "Stations", "Zones", "Animals", "Crops", "Tools", "Upgrades", "Customers", "Economy", "Goals", "Shops" } do
+for _, name in { "Menu", "Stations", "Customers", "Regulars", "Upgrades", "Economy", "Goals", "Reviews" } do
 	check(child(child(shared, "Config"), name), "Shared.Config." .. name .. " is missing")
 end
 check(child(child(shared, "UI"), "Kit") and child(child(shared, "UI"), "Theme"), "Shared.UI.Kit or Theme is missing")

@@ -43,8 +43,8 @@ Stations.Fryer = {
 	SaltTargets = { None = 0, Normal = 1, Extra = 2 },
 	SaltBand = 0.25,
 	FillRate = { S = 0.75, M = 0.6, L = 0.5 }, -- fill per second of scooping, by carton size
-	FillBand = 0.05,
-	FillZero = 0.4,
+	FillBand = 0.08,
+	FillZero = 0.45,
 	Spill = 1.15, -- overfilled from here
 	Weights = { Cook = 0.6, Salt = 0.2, Fill = 0.2 },
 	WrongSize = 30, -- points off for the wrong carton
@@ -54,13 +54,13 @@ Stations.Fryer = {
 -- centre. Clicking drops what it holds at the current offset. A piece scores 100 within Bullseye of the
 -- centre, falling to 0 at Miss. Sauces: hold the bottle, Squeeze per second, target 1 (SauceBand).
 Stations.Build = {
-	Swing = 1.2,
-	Period = 2.2,
-	SteadyPeriod = 2.9, -- with the Steady Arm upgrade
-	Bullseye = 0.08,
-	Miss = 0.9,
+	Swing = 1.1,
+	Period = 2.4,
+	SteadyPeriod = 3.0, -- with the Steady Arm upgrade
+	Bullseye = 0.12, -- about 84 ms of perfect around the centre (105 ms with the Steady Arm)
+	Miss = 1.0,
 	SqueezeRate = 1.0,
-	SauceBand = 0.15,
+	SauceBand = 0.2,
 	SauceZero = 0.8,
 	Weights = { Order = 0.5, Placement = 0.35, Sauce = 0.15 },
 }
@@ -69,13 +69,13 @@ Stations.Build = {
 -- foam stands Foam above the drink; after you let go it settles over Settle seconds. Over 1 spills. Ice
 -- (pressed before pouring) adds IceLevel. Fill scores 100 within FillBand of the line, 0 at FillZero.
 Stations.Drinks = {
-	Pour = { S = 0.5, M = 0.38, L = 0.31 },
+	Pour = { S = 0.42, M = 0.34, L = 0.28 },
 	Line = 0.9,
 	Foam = 0.12,
 	Settle = 1.2,
 	IceLevel = 0.15,
-	FillBand = 0.03,
-	FillZero = 0.3,
+	FillBand = 0.06,
+	FillZero = 0.35,
 	Weights = { Cup = 0.2, Fill = 0.7, Ice = 0.1 },
 }
 

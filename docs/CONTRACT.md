@@ -160,3 +160,49 @@ headings, PatrickHand for handwritten tickets.
 - A plain-English header comment on every file. Typed Luau.
 - Type check: `rojo sourcemap default.project.json -o <somewhere>/sourcemap.json` then `luau-lsp analyze
   --definitions=@roblox=/opt/tools/globalTypes.d.luau --sourcemap=<that file> <your files>`.
+
+## As built: station protocols and extras
+
+What each part added while building, beyond the sections above. Handlers check argument types, `Stations.diner`, the rate,
+and that items are unlocked; every `At` goes through `Cooking.actionTime`.
+
+**"Register"**: "Take" (owner at the Register station; the customer at the front of the line).
+
+**"Service"**: "Open"; "Serve" { Ticket } (at the Register station, ticket Ready); "Rename" { Name } (3–24 letters,
+filtered); "GoHome" (steps away from a station, else back to the diner's Home).
+
+**"Grill"**: "Place" { Slot, Kind, Ticket?, At? } (the ticket's doneness becomes the patty's Target); "Flip" { Slot, At }
+(0.25 s apart, at most 40); "Season" { Slot, At } (within SeasonWindow, once); "Remove" { Slot, At } (onto the first free
+warming-tray spot; bumps PattiesCooked, PerfectPatties at 95+ against the Target); "Trash" { Slot } or { Tray }.
+A plain click on a patty flips it; "Take off" is the button on its meter or Space while pointing at it.
+
+**"Fryer"**: "Load" { Basket, Kind }; "Drop" { Basket, Kind?, At }; "Lift" { Basket, At } (tips into the hopper after
+0.45 s if it's free, else "Tip" { Basket }); "SaltStart" / "SaltStop" { At }; "Carton" { Size }; "FillStart" / "FillStop"
+{ At } (a press is capped at 6 s); "Box" { Ticket }; "Trash" { Basket } | { Hopper = true } | { Carton = true }.
+
+**"Build"**: "Bun" { Bun, Ticket } (bottom bun, one burger at a time); "Pick" { Item } (the bun again gives the top bun);
+"PickPatty" { Slot } (from the warming tray via Grill.takeFromTray); "Drop" { At }; "SauceStart" { Sauce, At } /
+"SauceStop" { At } (a squeeze stops itself after 3 s); "Wrap" { Ticket? } (sets the ticket's Grill and Build parts);
+"Trash" {} (the held piece, else the whole burger).
+
+**"Drinks"**: "Cup" { Size, Ticket }; "Place" { Flavor } (cup still empty); "Ice" {} (before pouring); "PourStart" { At } /
+"PourStop" { At } (a pour stops itself after 6 s); "Lid" { Ticket? }; "Trash" {}.
+
+**"StationFx"** events: ("Grill", "Removed", { Slot, Tray, Score, Target, A, B, Kind, Perfect }), ("Fryer", "Boxed",
+{ Ticket, Score, Result }), ("Build", "Wrapped", { Ticket, Build, Grill }), ("Drinks", "Lidded", { Ticket, Score, Level }),
+(station, "Say", { Text }), and from Service ("Register", "Front", { Present, Ready, Name?, Kind?, Regular?, Badge?, Line }),
+("Register", "Said", { Ticket, Name, Kind, Regular?, Line, Order }), ("Register", "Walkout", { Name, Kind, Regular?, Ticket? }).
+
+**Live models.** `Live.Grill.Kit` (invisible click targets Slot1..n, Tray1..8, Bin_<kind>, Shaker) and `Live.Grill.Patties`
+(patty models with Kind, PlacedAt, Flips, Heat, Slot/Tray, Seasoned, Target, Ticket, then RemovedAt, Since, A, B, Score);
+`Live.Fryer.Kit` and `Live.Fryer.Food` (Fries<i>, Pile, Carton; presses as "start:stop,start:"). Build and Drinks tag
+their models (Build_DropArm, Build_Burger, Build_Role, Drinks_Cup, Drinks_Role) with a `Diner` attribute; clients match
+it against their `Plot`. Tickets keeps trays under `Live/Tray<id>`. Baskets are moved between Up and Down by clients only.
+
+**Extra APIs.** Core: `Data.Changed(player, profile)`, `Data.isSaved`, `Data.setSpawnPoint`, `Notify.others(except, text,
+kind?)`, `Progression.badge(player, regularId)`, `Progression.best(player, key, value)`, `Shop.buy`, `HUD.setBadge(id, text?)`,
+`GoalsUI.toggle`, `ShopUI.open/close/toggle`, `CustomerBook.open/toggle`. Tickets: `open`, `serve`, `takeTray`, `cancel`,
+`clear`, and `Patience` on a ServerTicket. Service: `take`, `serve`, `day`.
+
+**Rules the parts settled.** Negative XP never drops below the start of the current rank (no rank-downs). A customer still
+in line after about 114 s walks out, so an idle day still ends. Ticket ids keep counting up through a session.
