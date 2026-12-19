@@ -7,24 +7,24 @@ local Remotes = {}
 
 Remotes.Names = {
 	-- server -> client
-	"Profile", -- (profile: Types.Profile) the whole saved profile, after it loads and after changes
-	"Notify", -- (text: string, kind: string?) a toast: "info", "good", "bad", "money", "rep"
-	"Catch", -- (payload: Types.CatchPayload) an ingredient arrived
-	"Orders", -- (orders: { Types.Order }) your restaurant's current orders
-	"Review", -- ({ Name: string, Dish: string, Rating: number, Text: string }) a critic's review
-	"FishingState", -- (state: string, data: table) see Fishing in the contract
-	"KitchenState", -- (state: string, data: table) see Kitchen in the contract
-	"BowFx", -- (shooter: Player, origin: Vector3, velocity: Vector3) another player's arrow, to draw it
-	"OpenShop", -- (shopId: string) open a shop page (the server sends it when a counter's prompt is used)
+	"Profile", -- (profile: Types.Profile) the whole profile, after it loads and after changes
+	"Notify", -- (text: string, kind: string?) a toast: "info", "good", "bad", "money", "rank"
+	"Tickets", -- (tickets: { Types.Ticket }) your diner's open tickets, after any change
+	"Day", -- (day: Types.DayState) your diner's day, after any change
+	"Rated", -- (rated: Types.Rated) a customer was served
+	"Summary", -- (summary: Types.Summary) the day is over
+	"Review", -- ({ Name: string, Paper: string, Total: number, Text: string }) a critic's review
+	"StationFx", -- (station: string, event: string, data: table?) station feedback: chimes, beeps, perfect pops
+	"OpenShop", -- () open the upgrade shop
 	-- client -> server
-	"Gear", -- (toolId: string?) the gathering tool in your hands ("Rod", "Bow", "Snare", "Can" or nil), for others to see
-	"Fishing", -- (action: string, data: table?) Cast, Hook, Reel, Cancel
-	"Bow", -- (action: string, data: table) Shoot
-	"Snare", -- (action: string, data: table) Place, Collect, Remove
-	"Garden", -- (action: string, data: table) Plant, Water, Harvest
-	"Shop", -- (action: string, data: table) Buy, Sell, Learn, Upgrade
-	"Restaurant", -- (action: string, data: table?) Open, Close, SetMenu, Rename, GoHome
-	"Kitchen", -- (action: string, data: table?) Start, Step, Cancel, Drop, PassPut, PassTake
+	"Station", -- (action: "Enter" | "Exit", data: { Station: string }?) work at a station
+	"Register", -- (action: string, data: table?) "Take": take the next customer's order
+	"Grill", -- (action: string, data: table) see the Grill station in the contract
+	"Fryer", -- (action: string, data: table)
+	"Build", -- (action: string, data: table)
+	"Drinks", -- (action: string, data: table)
+	"Service", -- (action: string, data: table?) "Open", "Serve" { Ticket }, "Rename" { Name }, "GoHome"
+	"Shop", -- (action: string, data: table) "Buy" { Id }
 }
 
 local folder: Folder

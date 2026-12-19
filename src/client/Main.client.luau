@@ -10,22 +10,19 @@ local ORDER = {
 	-- core interface (docs/CONTRACT.md: Core)
 	"Toasts",
 	"HUD",
-	"CatchPopup",
-	"PantryUI",
-	"ShopUI",
-	"JournalUI",
 	"GoalsUI",
-	-- the world
+	"ShopUI",
+	"CustomerBook",
+	-- stations: the shared frame first
+	"StationUI",
+	"GrillController",
+	"FryerController",
+	"BuildController",
+	"DrinksController",
+	-- customers, the register, serving and the day
+	"ServiceUI",
+	-- the street
 	"Ambience",
-	-- gathering
-	"GearController",
-	"FishingController",
-	"HuntingController",
-	"GardenUI",
-	-- the restaurant
-	"Minigames",
-	"KitchenController",
-	"RestaurantUI",
 }
 
 local loaded = {}

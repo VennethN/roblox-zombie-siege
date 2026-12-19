@@ -1,5 +1,5 @@
 {
-  "name": "WildTable",
+  "name": "FlipAndStack",
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
@@ -35,7 +35,15 @@
       "$className": "Workspace"
     },
     "Lighting": {
-      "$className": "Lighting"
+      "$className": "Lighting",
+      "$properties": {
+        "Technology": "Future",
+        "GlobalShadows": true,
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "Brightness": 2.5,
+        "ClockTime": 13.5
+      }
     },
     "SoundService": {
       "$className": "SoundService"

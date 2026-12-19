@@ -1,4 +1,4 @@
--- Server entry point. Builds the valley, then starts every system in a fixed order: each system module
+-- Server entry point. Builds the street and its diners, then starts every system in a fixed order: each system module
 -- may have init(ctx) (set up; may use systems earlier in the list) and start() (connect players, begin
 -- loops). A system file that is missing is skipped with a warning, so a partial build still runs.
 --
@@ -13,22 +13,19 @@ local ORDER = {
 	"Data",
 	"Notify",
 	"Wallet",
-	"Pantry",
 	"Progression",
 	"Goals",
 	"Plots",
 	"Shop",
-	-- the world's clock
-	"DayNight",
-	-- gathering
-	"Fishing",
-	"Wildlife",
-	"Hunting",
-	"Foraging",
-	"Garden",
-	-- the restaurant
-	"Kitchen",
-	"Restaurant",
+	-- tickets and stations
+	"Tickets",
+	"Stations",
+	"Grill",
+	"Fryer",
+	"Build",
+	"Drinks",
+	-- customers and the day
+	"Service",
 }
 
 local World = require(Server:WaitForChild("World"):WaitForChild("World"))

@@ -4,6 +4,7 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox") :: any
+local Random = require("./random")
 
 local environment = {
 	Color3 = roblox.Color3,
@@ -13,7 +14,7 @@ local environment = {
 	UDim = roblox.UDim,
 	UDim2 = roblox.UDim2,
 	Enum = roblox.Enum,
-	Random = roblox.Random,
+	Random = Random,
 	math = math,
 	string = string,
 	table = table,

@@ -1,6 +1,6 @@
--- The client's copy of what the server knows about you: your saved profile (sent whole by the "Profile"
--- remote after it loads and after each change) and your restaurant's current orders ("Orders"). Controllers
--- read it and listen to its signals; nothing here talks back to the server.
+-- The client's copy of what the server knows about you: your saved profile ("Profile"), your diner's open
+-- tickets ("Tickets") and its day ("Day"). Controllers read it and listen to its signals; nothing here talks
+-- back to the server.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -10,18 +10,19 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Signal = require(Shared:WaitForChild("Signal"))
 local Types = require(Shared:WaitForChild("Types"))
 local Economy = require(Shared.Config.Economy)
-local PantryMath = require(Shared:WaitForChild("PantryMath"))
+local Menu = require(Shared.Config.Menu)
+local Upgrades = require(Shared.Config.Upgrades)
 
 local State = {}
 
 State.Player = Players.LocalPlayer
 State.Profile = nil :: Types.Profile?
-State.Orders = {} :: { Types.Order }
-State.Carrying = nil :: Types.Dish? -- the dish in your hands (set by the kitchen controller)
+State.Tickets = {} :: { Types.Ticket }
+State.Day = nil :: Types.DayState?
 
 State.ProfileChanged = Signal.new() -- (profile: Types.Profile, previous: Types.Profile?)
-State.OrdersChanged = Signal.new() -- (orders: { Types.Order })
-State.CarryingChanged = Signal.new() -- (dish: Types.Dish?)
+State.TicketsChanged = Signal.new() -- (tickets: { Types.Ticket })
+State.DayChanged = Signal.new() -- (day: Types.DayState)
 State.Loaded = Signal.new() -- () once, when the first profile arrives
 
 local started = false
@@ -44,12 +45,19 @@ function State.start()
 			State.Loaded:Fire()
 		end
 	end)
-	Remotes.get("Orders").OnClientEvent:Connect(function(orders)
-		if typeof(orders) ~= "table" then
+	Remotes.get("Tickets").OnClientEvent:Connect(function(tickets)
+		if typeof(tickets) ~= "table" then
 			return
 		end
-		State.Orders = orders
-		State.OrdersChanged:Fire(orders)
+		State.Tickets = tickets
+		State.TicketsChanged:Fire(tickets)
+	end)
+	Remotes.get("Day").OnClientEvent:Connect(function(day)
+		if typeof(day) ~= "table" then
+			return
+		end
+		State.Day = day
+		State.DayChanged:Fire(day)
 	end)
 end
 
@@ -66,32 +74,54 @@ function State.isLoaded(): boolean
 	return loaded
 end
 
-function State.setCarrying(dish: Types.Dish?)
-	State.Carrying = dish
-	State.CarryingChanged:Fire(dish)
-end
-
 function State.coins(): number
 	return if State.Profile then State.Profile.Coins else 0
 end
 
-function State.stars(): number
-	return if State.Profile then Economy.stars(State.Profile.XP) else 0
+function State.rank(): number
+	return if State.Profile then Economy.rank(State.Profile.XP) else 1
 end
 
-function State.count(itemId: string): number
-	return if State.Profile then PantryMath.count(State.Profile.Pantry, itemId) else 0
+-- Whether your diner owns an upgrade (Config.Upgrades id).
+function State.owns(upgradeId: string): boolean
+	return State.Profile ~= nil and State.Profile.Upgrades[upgradeId] == true
 end
 
-function State.canMake(recipeId: string): boolean
-	return if State.Profile then PantryMath.canMake(State.Profile.Pantry, recipeId) else false
+-- Menu items unlocked at your rank.
+function State.unlocked(): { [string]: boolean }
+	return Menu.unlocked(State.rank())
 end
 
-function State.knows(recipeId: string): boolean
-	return State.Profile ~= nil and State.Profile.Recipes[recipeId] == true
+function State.grillSlots(): number
+	return Upgrades.grillSlots(if State.Profile then State.Profile.Upgrades else {})
 end
 
--- The server's clock (for order deadlines).
+function State.baskets(): number
+	return Upgrades.baskets(if State.Profile then State.Profile.Upgrades else {})
+end
+
+function State.ticket(id: number?): Types.Ticket?
+	if not id then
+		return nil
+	end
+	for _, ticket in State.Tickets do
+		if ticket.Id == id then
+			return ticket
+		end
+	end
+	return nil
+end
+
+-- Your diner's Model (workspace.World.Diners["Diner" .. your Plot attribute]), or nil.
+function State.diner(): Model?
+	local index = State.Player:GetAttribute("Plot")
+	local world = Workspace:FindFirstChild("World")
+	local diners = world and world:FindFirstChild("Diners")
+	local diner = if typeof(index) == "number" and diners then diners:FindFirstChild("Diner" .. index) else nil
+	return if diner and diner:IsA("Model") then diner else nil
+end
+
+-- The server's clock (the same one timing actions are measured on).
 function State.now(): number
 	return Workspace:GetServerTimeNow()
 end

@@ -6,7 +6,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Theme = require(script.Parent.Theme)
-local Items = require(script.Parent.Parent.Config.Items)
+local Menu = require(script.Parent.Parent.Config.Menu)
 
 local Kit = {}
 local C = Theme.Colors
@@ -160,7 +160,7 @@ end
 -- An ingredient's icon: a coloured rounded tile with its emoji, and its quality stars underneath when
 -- `stars` is given. Size is the tile's side in pixels.
 function Kit.icon(parent: Instance?, itemId: string, size: number, stars: number?, props: { [string]: any }?): Frame
-	local item = Items.get(itemId)
+	local item = Menu.get(itemId)
 	local tile = Instance.new("Frame")
 	tile.Name = "Icon_" .. itemId
 	tile.Size = UDim2.fromOffset(size, size)

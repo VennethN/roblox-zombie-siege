@@ -1,59 +1,96 @@
--- Restaurant upgrades, sold at the Builder's Yard (docs/DESIGN.md, "Growing the restaurant").
---   Stations: the oven and the grill (the prep board, stove and plating pass come with every restaurant).
---   Tables: more seats, so more guests at once.
---   Pantry: how many ingredients you can keep.
---   Beds: garden beds behind the restaurant.
---   Decor: ambiance points. Ambiance brings guests sooner, makes them more patient and tip more.
---   Waiter: carries dishes left on the pass to their table.
--- Every restaurant plot has a slot for each of these from the start (the world builds them hidden), so
--- buying one just reveals it.
+-- Diner upgrades, bought in the Upgrades shop between shifts (docs/DESIGN.md, "Upgrades"). Equipment changes
+-- how the stations play; Lobby upgrades add waiting seats and comfort; Decor adds comfort (comfort stretches
+-- patience and raises tips: Config.Customers). Each diner has a slot for every one of these from the start
+-- (the world builds them hidden), so buying one reveals it.
 local Upgrades = {}
 
-export type Decor = { Id: string, Name: string, Price: number, Stars: number, Ambiance: number, Blurb: string }
-
-Upgrades.Stations = {
-	Oven = { Price = 500, Stars = 0 },
-	Grill = { Price = 900, Stars = 0 },
-} :: { [string]: { Price: number, Stars: number } }
-
--- Tables: Prices[n] is the price of the n-th table.
-Upgrades.Tables = { Start = 2, Max = 8, Prices = { [3] = 200, [4] = 400, [5] = 800, [6] = 1500, [7] = 2800, [8] = 5000 } }
-
--- Pantry levels: capacity counts every ingredient unit you hold.
-Upgrades.Pantry = {
-	{ Level = 1, Name = "Larder", Capacity = 40, Price = 0, Stars = 0 },
-	{ Level = 2, Name = "Cold Cellar", Capacity = 80, Price = 300, Stars = 0 },
-	{ Level = 3, Name = "Walk-in Cooler", Capacity = 150, Price = 1200, Stars = 1 },
-	{ Level = 4, Name = "Grand Pantry", Capacity = 300, Price = 4000, Stars = 3 },
+export type Upgrade = {
+	Id: string,
+	Name: string,
+	Emoji: string,
+	Group: "Grill" | "Fryer" | "Build" | "Drinks" | "Lobby" | "Decor",
+	Price: number,
+	Rank: number,
+	Comfort: number?, -- comfort points (lobby and decor)
+	Requires: string?, -- another upgrade that must be owned first
+	Blurb: string,
 }
 
--- Garden beds: Prices[n] is the price of the n-th bed.
-Upgrades.Beds = { Start = 2, Max = 8, Prices = { [3] = 150, [4] = 300, [5] = 600, [6] = 1200, [7] = 2400, [8] = 4000 } }
+Upgrades.List = {
+	-- Grill
+	{ Id = "grill_six", Name = "Wider Grill", Emoji = "🔥", Group = "Grill", Price = 350, Rank = 2, Blurb = "Six patties on the grill at once." },
+	{ Id = "grill_eight", Name = "Double Flat-Top", Emoji = "🔥", Group = "Grill", Price = 1200, Rank = 7, Requires = "grill_six", Blurb = "Eight patties at once." },
+	{ Id = "grill_chime", Name = "Doneness Chime", Emoji = "🔔", Group = "Grill", Price = 400, Rank = 3, Blurb = "A soft ding when a side reaches the order's doneness." },
+	{ Id = "hot_plate", Name = "Hot Plate", Emoji = "♨️", Group = "Grill", Price = 900, Rank = 6, Blurb = "Cooks 20% faster. Mind the burn." },
+	{ Id = "heat_lamp", Name = "Heat Lamp", Emoji = "💡", Group = "Grill", Price = 600, Rank = 4, Blurb = "Patties on the warming tray never cool." },
+	-- Fryer
+	{ Id = "fryer_third", Name = "Third Basket", Emoji = "🍟", Group = "Fryer", Price = 700, Rank = 5, Blurb = "Fry three batches at once." },
+	{ Id = "fryer_timer", Name = "Fryer Timer", Emoji = "⏲️", Group = "Fryer", Price = 350, Rank = 2, Blurb = "A beep when a basket turns golden." },
+	-- Build
+	{ Id = "build_guide", Name = "Order Guide", Emoji = "📋", Group = "Build", Price = 250, Rank = 1, Blurb = "Lights up the bin of the next ingredient." },
+	{ Id = "steady_arm", Name = "Steady Arm", Emoji = "🦾", Group = "Build", Price = 1000, Rank = 8, Blurb = "The drop arm swings slower." },
+	-- Drinks
+	{ Id = "fill_glow", Name = "Fill-Line Glow", Emoji = "✨", Group = "Drinks", Price = 300, Rank = 3, Blurb = "The fill line glows as the drink nears it." },
+	{ Id = "foam_guard", Name = "Foam Guard Nozzles", Emoji = "🥤", Group = "Drinks", Price = 800, Rank = 9, Blurb = "Half the foam: easier to stop on the line." },
+	-- Lobby
+	{ Id = "seats_6", Name = "More Stools", Emoji = "🪑", Group = "Lobby", Price = 200, Rank = 1, Comfort = 4, Blurb = "Six waiting seats instead of four." },
+	{ Id = "seats_8", Name = "Corner Booth", Emoji = "🛋️", Group = "Lobby", Price = 600, Rank = 4, Comfort = 6, Requires = "seats_6", Blurb = "Eight waiting seats." },
+	{ Id = "seats_10", Name = "Window Booths", Emoji = "🛋️", Group = "Lobby", Price = 1500, Rank = 8, Comfort = 8, Requires = "seats_8", Blurb = "Ten waiting seats." },
+	-- Decor
+	{ Id = "plants", Name = "Potted Plants", Emoji = "🪴", Group = "Decor", Price = 180, Rank = 1, Comfort = 4, Blurb = "A little green by the window." },
+	{ Id = "posters", Name = "Retro Posters", Emoji = "🖼️", Group = "Decor", Price = 250, Rank = 2, Comfort = 4, Blurb = "Old ads for sodas that never existed." },
+	{ Id = "neon_sign", Name = "Neon Sign", Emoji = "🌟", Group = "Decor", Price = 450, Rank = 3, Comfort = 6, Blurb = "Your diner's name in pink neon." },
+	{ Id = "checker_floor", Name = "Checkered Floor", Emoji = "🏁", Group = "Decor", Price = 600, Rank = 5, Comfort = 7, Blurb = "Black and white, polished to a shine." },
+	{ Id = "jukebox", Name = "Jukebox", Emoji = "🎵", Group = "Decor", Price = 1100, Rank = 6, Comfort = 10, Blurb = "Bubbling lights and golden oldies." },
+	{ Id = "chrome_trim", Name = "Chrome Trim", Emoji = "✨", Group = "Decor", Price = 1600, Rank = 9, Comfort = 10, Blurb = "Shiny chrome edges on every counter." },
+	{ Id = "fish_tank", Name = "Fish Tank", Emoji = "🐠", Group = "Decor", Price = 2500, Rank = 11, Comfort = 12, Blurb = "A calm tank of bright little fish." },
+	{ Id = "milkshake_bar", Name = "Milkshake Bar Look", Emoji = "🥛", Group = "Decor", Price = 4000, Rank = 14, Comfort = 15, Blurb = "Pastel stools and a shake-bar counter front." },
+} :: { Upgrade }
 
-Upgrades.Decor = {
-	{ Id = "flowers", Name = "Wildflower Vases", Price = 150, Stars = 0, Ambiance = 5, Blurb = "Fresh meadow flowers on every table." },
-	{ Id = "lanterns", Name = "String Lanterns", Price = 300, Stars = 0, Ambiance = 8, Blurb = "Warm light strung across the ceiling." },
-	{ Id = "rug", Name = "Woven Rug", Price = 450, Stars = 1, Ambiance = 8, Blurb = "A thick rug in valley colours." },
-	{ Id = "paintings", Name = "Valley Paintings", Price = 800, Stars = 1, Ambiance = 12, Blurb = "The lake, the pines and the cove, framed." },
-	{ Id = "hearth", Name = "Stone Hearth", Price = 2500, Stars = 2, Ambiance = 20, Blurb = "A crackling fire in a stone fireplace." },
-	{ Id = "aquarium", Name = "Lake Aquarium", Price = 6000, Stars = 3, Ambiance = 25, Blurb = "A tank of shimmering Stillwater perch." },
-	{ Id = "chandelier", Name = "Iron Chandelier", Price = 9000, Stars = 4, Ambiance = 30, Blurb = "Candlelight from a wrought-iron crown." },
-} :: { Decor }
+local byId: { [string]: Upgrade } = {}
+for _, upgrade in Upgrades.List do
+	byId[upgrade.Id] = upgrade
+end
+Upgrades.ById = byId
 
-Upgrades.Waiter = { Price = 2500, Stars = 2, Delay = 4 } -- seconds from the pass to the table
+Upgrades.Groups = { "Grill", "Fryer", "Build", "Drinks", "Lobby", "Decor" }
+Upgrades.BaseSeats = 4
 
-function Upgrades.decor(id: string?): Decor?
-	for _, decor in Upgrades.Decor do
-		if decor.Id == id then
-			return decor
-		end
-	end
-	return nil
+function Upgrades.get(id: string?): Upgrade?
+	return if id then byId[id] else nil
 end
 
-function Upgrades.pantryLevel(level: number?): { Level: number, Name: string, Capacity: number, Price: number, Stars: number }
-	local levels = Upgrades.Pantry
-	return levels[math.clamp(level or 1, 1, #levels)]
+-- Comfort points from a set of owned upgrade ids.
+function Upgrades.comfort(owned: { [string]: boolean }): number
+	local total = 0
+	for id, has in owned do
+		local upgrade = byId[id]
+		if has and upgrade and upgrade.Comfort then
+			total += upgrade.Comfort
+		end
+	end
+	return total
+end
+
+-- Waiting seats for a set of owned upgrade ids.
+function Upgrades.seats(owned: { [string]: boolean }): number
+	if owned.seats_10 then
+		return 10
+	elseif owned.seats_8 then
+		return 8
+	elseif owned.seats_6 then
+		return 6
+	end
+	return Upgrades.BaseSeats
+end
+
+-- Grill slots and fryer baskets for a set of owned upgrade ids.
+function Upgrades.grillSlots(owned: { [string]: boolean }): number
+	return if owned.grill_eight then 8 elseif owned.grill_six then 6 else 4
+end
+
+function Upgrades.baskets(owned: { [string]: boolean }): number
+	return if owned.fryer_third then 3 else 2
 end
 
 return Upgrades

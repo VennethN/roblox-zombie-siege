@@ -1,123 +1,140 @@
-# Wild Table: design
+# Flip & Stack: design
 
-*Working title.* A cozy co-op Roblox game: you run your own gourmet restaurant in Fernhollow Valley, and every dish on your
-menu starts with an ingredient you caught, hunted, foraged or grew yourself.
+*Working title.* A 3D Roblox restaurant game in the style of order-and-station cooking games: you run your own burger diner
+on Maple Street. Customers line up and order at the counter; you work each ticket through the stations (grill, fryer,
+build board, drink fountain) where every action is timed and every station is scored; then you serve, they rate you, and
+they tip. Days get busier, customers get pickier, and you rank up, unlock new ingredients and upgrade your diner.
 
-## The pitch
+Everything is original: the name, the town, the characters, the look (a bright 3D retro diner: chrome, checkered floors,
+cherry-red booths, teal tiles). No ingredients are gathered: the kitchen is stocked, and new ingredients unlock with rank.
 
-Morning mist on the lake, a rod in your hand. A rabbit darts into the pines; you follow with your bow. You come back with
-a basket of chanterelles, a trout and a pheasant, light the stove, open your doors, and the valley comes to eat. The
-better the ingredient and the better you cook it, the more they pay, and the more the valley talks about your table.
+## A day
 
-Tone: warm, bright, grown-up cozy. Food is beautiful, nature is calm, nobody gets hurt: a caught animal vanishes in a puff
-of leaves and leaves a neat parcel behind. No blood, no alcohol.
+1. Press **Open** (the sign by the door, or the HUD button). The day's customers start arriving: a calm start, a rush in
+   the middle, a calm end (Economy.Arrival). The number grows with the day (Economy.dayCustomers: 4 on day 1, up to 14).
+2. Customers queue at the counter. At the **Order** station (the register), take the order of the customer at the front:
+   they tell you what they want and a ticket prints and hangs on the rail. They go and sit in the lobby.
+3. Work the ticket through the stations, in any order, switching freely (tabs or keys 1–5). Several tickets can be in
+   progress at once: pick which ticket you're working on at each station from the ticket strip.
+4. When every part of a ticket is on its serve tray, the ticket is **Ready**: serve it from the Order station. The customer
+   walks up, collects the tray, and rates each station. You get a tip and rank XP.
+5. When the last customer has been served (or has left), the day ends with a summary: customers served, average score,
+   tips, the day's wage, XP and any rank-ups and unlocks. Then shop for upgrades and open the next day when ready.
 
-## The loop
+## Stations
 
-1. **Gather** anywhere in the valley, any time:
-   - **Fish** at Stillwater Lake, from the Saltspray pier, and (at 2 stars) in the Highland river.
-   - **Hunt** in Whispering Pines, the lake reeds and (2 stars) the Highland Meadow, with a bow or with snares.
-   - **Forage** mushrooms, berries, herbs, nuts, honey and (with a truffle hound) truffles in the pines; clams, mussels,
-     sea lettuce, sea salt and lobster at the cove; strawberries and fennel in the highlands.
-   - **Grow** vegetables and herbs in the garden beds behind your restaurant. They grow in real time, even while you're away.
-   - **Buy** staples (flour, butter, eggs, cream, oil, rice, pasta, sugar, lemons, cheese) at the market.
-2. **Cook and serve** when you choose to open your doors:
-   - Put up to 3–7 dishes on your menu (more as your reputation grows).
-   - Guests walk in, sit, and order a dish you can make right now. Each has a patience bar.
-   - Cook it: walk between the prep board, stove, oven, grill and plating pass, playing a short minigame at each.
-   - Carry the plate to the table. They pay, tip, and the valley's opinion of you rises or falls.
-3. **Grow** your restaurant: better tools reach rarer ingredients, new recipes earn more, more tables seat more guests,
-   decor brings more and happier guests, and reputation stars open new parts of the valley.
+Each station is a close-up 3D view of real equipment in your kitchen. You click on things and hold buttons; what you see
+(the colour of a patty, the gold of the fries, the swing of the drop arm, the drink rising) comes from the same rules that
+score you (Shared.Cooking, Shared.Scoring).
 
-## The valley
+### Grill
 
-| Place | What you find there | Opens at |
-| --- | --- | --- |
-| **Fernhollow** village | Gourmet Row (six restaurant lots), the plaza, the Market, the Outfitter, the Builder's Yard, the Recipe Library | start |
-| **Stillwater Lake** | perch, rainbow trout, mirror carp, pike, golden eel (night only); ducks in the reeds | start |
-| **Whispering Pines** | rabbits, pheasants, wild boar, red deer; chanterelles, porcini, wild garlic, blackberries, pine nuts, thyme, wild honey, truffles (hound) | start |
-| **Saltspray Cove** | mackerel, sea bass, red snapper, octopus and bluefin tuna (master rod) off the pier; clams, mussels, sea lettuce, sea salt, lobster in the rock pools | start |
-| **Highland Meadow and river** | brook trout, arctic char, wild salmon; deer, pheasants and the rare elk; wild strawberries, fennel | 2 stars |
+- Take a raw patty from the cooler (click the bin of the patty kind on the ticket) and click an empty grill slot to lay it
+  down. Slots: 4, 6 or 8 with upgrades.
+- The side facing down cooks. Each patty shows a doneness meter for both sides with marks for **rare, medium and well
+  done**. Click a patty to **flip** it when the down side reaches the ticket's doneness; let the other side get there
+  too; then click **take off** to slide it onto the warming tray.
+- Optional: season a patty in its first 6 seconds on the grill (click the shaker, then the patty) for +5 points.
+- Each side scores 100 at the target doneness, 60 at the edge of its band, 0 further off, and 0 if burnt. A patty's score
+  is the mean of its sides. Patties cook at different speeds (chicken slower, veggie faster); some only come in one
+  doneness (chicken well done, veggie medium); wagyu has a narrow band.
+- Patties left on the warming tray more than 20 seconds start to cool and lose points (the Heat Lamp upgrade stops this).
 
-## Gathering
+### Fryer
 
-- **Fishing.** Equip the rod (1), aim at the water and hold the mouse button to cast; release to throw. Wait for the bite,
-  click when the bobber dips (about a second), then reel: hold to reel in while the line tension stays out of the red,
-  let go when the fish pulls. Better rods cast further, get bites sooner, can land rarer fish and land bigger ones.
-  A fish's size sets its quality.
-- **Hunting.** Equip the bow (2), hold to draw, release to shoot. Animals wander, and bolt when you come close
-  (crouch-walk to get nearer). A head shot is a clean 3-star catch, a body shot 2 stars. **Snares** (3) are set on the
-  ground in a hunting zone and catch small game (rabbits, pheasants, ducks) on their own over time; come back to collect.
-- **Foraging.** Walk up to a mushroom patch, bush, herb clump, hive, rock pool or salt pan and hold E. It grows back after
-  a while. Quality is luck of the pick.
-- **Garden.** Each bed takes one crop: pay for the seeds, water it (4) to speed it up and raise its quality, harvest when grown.
+- Pick a basket, click the frozen bag of the fries kind on the ticket, then lower the basket into the oil.
+- The fries go from pale to **golden** to burnt. Lift the basket when they're golden (a meter shows where they are; the
+  Fryer Timer upgrade beeps at golden).
+- Tip them into the hopper, **salt** them (hold the shaker: none, normal or extra, as the ticket says), pick the carton
+  size, and **fill** it (hold the scoop until the fries reach the line; overfilling spills).
+- Score: 60% the cook, 20% the salt, 20% the fill; the wrong carton costs 30 points; the wrong kind of fries scores a third.
 
-## Cooking
+### Build
 
-A recipe is a list of steps, each at a station. The kitchen shows the next station; walk to it and press E to play its
-minigame:
+- Click the bun on the ticket: the bottom bun goes on the board. Then, in the ticket's order from the bottom up, click
+  each ingredient's bin (patties come from the warming tray): the **drop arm** picks it up and swings it back and forth
+  over the bun. **Click to drop** it when it's over the centre.
+- Sauces: click the bottle and **hold** to squeeze; let go at the right amount (a meter shows the target).
+- Finish with the top bun (dropped the same way), then wrap the burger: it goes on the ticket's serve tray.
+- Score: 50% the right ingredients in the right order, 35% how centred each piece landed, 15% sauce amounts. The burger's
+  patties also give the ticket its grill score. Made a mess? Throw it away and start again.
 
-| Station | Minigame | How it plays |
-| --- | --- | --- |
-| Prep board | **Chop** | markers slide to a line: press Space or click as each crosses it |
-| Stove | **Sear** | a needle sweeps: stop it in the golden zone |
-| Stove | **Simmer** | keep the heat needle inside the band: hold to raise the heat, let go to lower it |
-| Oven | **Bake** | like Simmer, slower and longer, with a narrower band |
-| Grill | **Flip** | flip when the char meter reaches the mark, then do the other side |
-| Plating pass | **Plate** | click the garnish spots in the order shown, before time runs out |
+### Drinks
 
-Each minigame scores 0–1. The dish's quality is 70% cooking and 30% ingredients, shown as a 1–5 star rating.
+- Pick the cup size, put it under the tap of the ticket's flavour, press the ice lever first if the ticket wants ice, then
+  **hold** to pour. While pouring, foam rides on top; after you let go it settles. Stop so the drink (not the foam) ends
+  on the fill line. Over the top spills. Put a lid on: it goes on the tray.
+- Score: 20% the right cup and flavour, 70% the fill, 10% the ice.
 
-## Quality
+### Order (the register)
 
-- Ingredients have 1–3 stars: fish by size, game by the shot (head 3, body 2, snare 1–2), forage by luck, garden crops
-  by watering (none 1, once 2, twice 3), market staples are always 2.
-- Perfect cooking with 1-star ingredients rates 4 stars; perfect cooking with 3-star ingredients rates 5.
-- A rating sets the price (×0.6 at 1 star up to ×1.5 at 5), the tip (none below 3 stars) and the reputation earned
-  (a 1-star dish loses reputation).
+- Take the next customer's order (they must be at the front of the line), and serve Ready tickets.
+- Waiting score: customers lose patience in the line after about 12 seconds, and after ordering once the wait passes
+  45 seconds plus 12 per item on the ticket, stretched by their kind's patience and your lobby's comfort.
 
-## Service
+## Scoring, tips and XP
 
-- Open and close with the sign by your door or the Restaurant panel (R).
-- Guests arrive faster with more stars, more ambiance and a longer menu; they only order dishes you can make right now.
-- Kinds of guest: villagers, travellers (pay more, less patient), food lovers (1 star+, pay much more, want harder dishes)
-  and food critics (1 star+, rare): a critic's review moves your reputation a lot, for good or bad.
-- A guest who waits too long leaves, and costs reputation.
-- Finished dishes can wait on the pass. A hired waiter (2 stars) carries them out for you.
+- A customer's total is the weighted mean of the stations their order used (Waiting 15%, Grill 25%, Fryer 15%, Build 30%,
+  Drinks 15%), judged by their kind: some weigh one station more (picky eaters the build, grill fans the grill) and the
+  harshest count bad scores double.
+- The tip grows with the size of the order and with the square of the score, times the kind's tip and your comfort bonus
+  and their loyalty badge. Rank XP is the total times the kind's XP multiplier (critics ×3).
+- Excellent: 90+. Perfect: 95+ (a gold pop).
 
-## Growing the restaurant
+## Customers
 
-| Where | What |
+- **Kinds**: walk-ins; kids (simple, very patient, small tips); lunch rushers (impatient, tip well); picky eaters (judge the
+  build); big appetites (2–3 patties, large sides); grill fans (judge the grill); health nuts (veggie, greens, small
+  sides); food critics (rank 5+, at most one a day, judge everything, triple XP, write a review); celebrities (rank 9+, rare,
+  triple tips).
+- **Regulars**: 16 named townsfolk (a mail carrier, a skateboarder, a night-shift doctor, a retired sailor, a retired
+  baker, a marathon runner, a gym teacher, a firefighter, an architect, a florist, a taxi driver, a librarian, a trucker, a
+  streamer, a visiting chef, a surf instructor) who start visiting at different ranks and always order their favourite
+  (using only what you've unlocked). Loyalty points (their scores) earn bronze, silver and gold badges with bigger tips.
+  The Customer Book lists who you've met, their favourite and their badge.
+
+## Ranks and unlocks
+
+Rank XP thresholds rise steadily (Economy.rankXP: rank 2 at 450, rank 5 at 3,860, rank 10 at 13,520, rank 20 at about
+43,000). Ranks unlock ingredients (Config.Menu: brioche at 4, chicken at 6, wagyu at 12 ...), customer kinds, regulars and
+upgrades. A rank-up shows what's new.
+
+## Upgrades
+
+| Group | Upgrades |
 | --- | --- |
-| Outfitter | rods (willow, carbon, master's, tidecaller), bows (hunting, recurve, yew longbow), extra snares (up to 6), the truffle hound (3 stars) |
-| Builder's Yard | oven, grill, tables (2 → 8), pantry (40 → 300 ingredients), garden beds (2 → 8), decor (ambiance), a waiter |
-| Recipe Library | recipe cards for tiers 1–4, each unlocked by reputation stars |
-| Market | staples to buy; any ingredient to sell (the fallback income) |
+| Grill | wider grill (6 slots), double flat-top (8), doneness chime, hot plate (cooks 20% faster), heat lamp |
+| Fryer | third basket, fryer timer |
+| Build | order guide (lights the next bin), steady arm (slower swing) |
+| Drinks | fill-line glow, foam-guard nozzles (half the foam) |
+| Lobby | more waiting seats (4 → 6 → 8 → 10), with comfort |
+| Decor | plants, posters, neon sign, checkered floor, jukebox, chrome trim, fish tank, milkshake-bar look: comfort |
 
-Reputation stars: 250, 1,000, 3,000, 7,500 and 16,000 XP. Two stars open the Highlands.
+Comfort stretches every customer's patience (up to +30%) and raises tips (up to +50%).
 
-## Goals
+## The street
 
-A short list of goals in the corner teaches the game (catch a fish, forage, plant, hunt, open, serve) and then points at
-the next steps (a 5-star dish, a critic, the stars), each with a coin reward.
+Maple Street: six diners side by side (one per player in the server), a sidewalk with lamp posts and trees, parked cars,
+a supply store front (opens the upgrade shop), and the town beyond. Each diner: a glass front with the door, the lobby
+(queue line to the counter, booths and stools), the counter with the register and the pick-up spot, the ticket rail over
+the pass, and the open kitchen behind (grill, warming tray, fryer, build board with its bins and bottles and drop arm,
+drink fountain).
 
 ## Controls
 
 | Action | Keys |
 | --- | --- |
-| Rod / bow / snare / watering can | 1 / 2 / 3 / 4 (again to put away) |
-| Cast, shoot | hold and release the left mouse button |
-| Interact (forage, stations, tables, beds, shops, sign) | E |
-| Pantry / Journal / Goals / Restaurant | P / J / G / R |
-| Minigames | Space or click |
-| Close a window | Escape or the × |
+| Walk, jump, look | as usual on Roblox |
+| Work a station / switch station / step away | E at the station, then 1–5, Q |
+| Click / hold on the equipment | left mouse (or touch); Space also holds |
+| Shop, Customer Book, Goals | HUD buttons (and B, C, G) |
 
 ## Saving
 
-Your coins, reputation, pantry, tools, upgrades, recipes, menu, journal, goals and garden are saved (DataStore) and
-come back next time, in whichever server you join; you get a free restaurant lot on Gourmet Row each time.
+Coins, rank XP, the next day number, upgrades, regulars met and their loyalty, stats, goals and records are saved
+(DataStore). You get a free diner on Maple Street whenever you join a server.
 
 ## Later ideas
 
-Seasons (what grows and bites changes), weather, co-op cooking in a friend's kitchen, daily specials and food festivals,
-a smokehouse and a dessert station, more regions (a mountain lake, a mangrove), staff beyond the waiter, a sound track.
+Milkshake and dessert stations, holidays with seasonal ingredients, a second shift (dinner), co-op cooking in a friend's
+kitchen, daily challenges, customer requests mid-order, costumes for the chef.

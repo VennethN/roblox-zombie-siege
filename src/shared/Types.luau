@@ -1,61 +1,78 @@
--- Types shared by the server and the client: the saved profile (also what the client mirrors) and the
--- payloads of the remotes (docs/CONTRACT.md, "Remotes").
+-- Types shared by the server and the client: the saved profile and the payloads of the remotes
+-- (docs/CONTRACT.md, "Remotes"). Orders themselves are Shared.Orders types.
+local Orders = require(script.Parent.Orders)
+
 local Types = {}
 
--- Counts of one ingredient by quality: { [1] = n, [2] = n, [3] = n } (always three entries).
-export type Stacks = { number }
+export type Order = Orders.Order
 
-export type BedState = { Crop: string, Planted: number, Ready: number, Water: number, LastWater: number }
+export type RegularRecord = { Visits: number, Points: number, Best: number }
 
 export type Profile = {
 	Version: number,
-	Name: string, -- the restaurant's name
+	Name: string, -- the diner's name
 	Coins: number,
-	XP: number, -- reputation XP (Economy.stars turns it into stars)
-	Pantry: { [string]: Stacks }, -- item id -> counts by quality
-	Tools: { Rod: string, Bow: string, Snares: number, Hound: boolean },
-	Upgrades: {
-		Oven: boolean,
-		Grill: boolean,
-		Tables: number,
-		Pantry: number, -- level
-		Beds: number,
-		Waiter: boolean,
-		Decor: { [string]: boolean },
-	},
-	Recipes: { [string]: boolean }, -- known recipes
-	Menu: { string }, -- recipe ids on the menu, in order
-	Journal: { [string]: { N: number, Best: number? } }, -- item or recipe id -> times got, best size (cm) or rating
+	XP: number, -- rank XP (Economy.rank)
+	Day: number, -- the next day to play (1 for a new diner)
+	Upgrades: { [string]: boolean }, -- Config.Upgrades ids owned
+	Regulars: { [string]: RegularRecord }, -- regulars met (Config.Regulars ids)
 	Stats: { [string]: number }, -- Config.Goals.Stats counters
 	Goals: { [string]: boolean }, -- goals done (reward paid)
-	Garden: { [string]: BedState }, -- bed index as a string -> the crop growing there
+	Best: { DayTips: number, Score: number }, -- records
 	Created: number,
 }
 
--- An ingredient arriving in the pantry (the "Catch" popup).
-export type CatchPayload = {
-	Item: string,
-	Quality: number,
-	Count: number,
-	Source: "Fish" | "Hunt" | "Snare" | "Forage" | "Garden" | "Market",
-	Size: number?, -- fish: length in cm
-	Record: boolean?, -- the biggest of its kind so far
-	Lost: number?, -- how many did not fit in the pantry
+-- A ticket as the owner's client sees it (the "Tickets" remote sends a list of these).
+export type Ticket = {
+	Id: number,
+	Name: string, -- the customer's name
+	Kind: string, -- Config.Customers kind
+	Regular: string?, -- Config.Regulars id, for regulars
+	Order: Order,
+	State: "Waiting" | "Ready" | "Served", -- Ready: everything is on the serve tray
+	Done: { Grill: boolean, Fryer: boolean, Build: boolean, Drinks: boolean }, -- parts finished (Grill: all patties off the grill)
+	TakenAt: number, -- server time the order was taken
+	Patience: number, -- the waiting allowance (seconds) after TakenAt before the score drops
 }
 
--- A guest's order, as the client shows it (the "Orders" remote sends a list of these).
-export type Order = {
-	Id: number, -- the guest
-	Recipe: string,
-	Kind: string, -- Config.Customers kind id
-	Name: string, -- the guest's name
-	Table: number, -- table slot index
-	Ends: number, -- workspace:GetServerTimeNow() when their patience runs out
-	Patience: number, -- their full patience (seconds), for the bar
-	State: "Walking" | "Waiting" | "Eating" | "Leaving",
+-- The diner's day, as the owner's client sees it ("Day" remote).
+export type DayState = {
+	Day: number,
+	Phase: "Closed" | "Open" | "Closing", -- Closing: no more arrivals, serving the last customers
+	Expected: number, -- customers coming today
+	Arrived: number,
+	Served: number,
+	Tips: number, -- coins in tips so far today
+	Queue: number, -- customers waiting to order
 }
 
--- A plated dish waiting to be served (carried, or on the pass).
-export type Dish = { Recipe: string, Quality: number, Rating: number }
+-- A customer's result, shown when they're served ("Rated" remote).
+export type Rated = {
+	Ticket: number,
+	Name: string,
+	Kind: string,
+	Regular: string?,
+	Scores: { [string]: number }, -- Waiting, Grill, Fryer?, Build, Drinks?
+	Total: number,
+	Tip: number,
+	XP: number,
+	Line: string, -- what they say
+	Badge: string?, -- a loyalty badge earned with this visit
+}
+
+-- The end of a day ("Summary" remote).
+export type Summary = {
+	Day: number,
+	Served: number,
+	Walkouts: number,
+	Average: number, -- mean total score
+	Tips: number,
+	Wage: number,
+	XP: number,
+	RankBefore: number,
+	RankAfter: number,
+	Best: { Station: string, Score: number }?, -- the station with the best mean score today
+	Unlocked: { string }, -- Menu ids unlocked by a rank-up today
+}
 
 return Types
