@@ -31,8 +31,26 @@ With [aftman](https://github.com/LPGhatguy/aftman) or rokit, `aftman install` fe
 
 ## Checks
 
+The game data and the shared cooking and scoring rules:
+
 ```bash
 lune run tests/check_rules.luau
+```
+
+Saved-profile defaults and repairs:
+
+```bash
+lune run tests/check_profile.luau
+```
+
+A built place file (every system and controller present, no duplicate names, no asset ids):
+
+```bash
+rojo build default.project.json -o build/FlipAndStack.rbxl
+```
+
+```bash
+lune run tests/validate_place.luau build/FlipAndStack.rbxl
 ```
 
 Type checking uses [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp) with Roblox's type definitions:
